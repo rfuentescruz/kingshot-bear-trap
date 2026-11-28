@@ -41,16 +41,52 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-It's one static file, `index.html`, with no build step, so any static host works.
+The page is one static file, `index.html`, with no build step. It works on any static host, and keeps everything in the browser's local storage.
 
-**GitHub Pages**
-1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`.
-3. The site appears at `https://<user>.github.io/kingshot-bear-trap/`.
+Sign-in and saved settings need the Cloudflare Worker in `worker/`. When the page is served without it (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
 
-**Cloudflare Pages**
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
-2. Framework preset: **None**. Build command: leave empty. Build output directory: `/`.
-3. Deploy. The site appears at `https://<project>.pages.dev/`.
+### With sign-in (Cloudflare Workers + D1)
 
-The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository; Cloudflare ignores it.
+Players sign in with Discord. Only their Discord ID and display name are stored, plus their planner settings as one JSON row in D1. Everything fits in Cloudflare's free plan.
+
+**1. Create the Discord app**
+1. Go to <https://discord.com/developers/applications> and click **New Application**.
+2. Under **OAuth2**, copy the **Client ID** and reset/copy the **Client Secret**.
+3. Under **OAuth2 → Redirects**, add `https://kingshot.auberon.ph/auth/discord/callback`. For local testing, also add `http://localhost:8787/auth/discord/callback`.
+
+**2. Create the database and deploy**
+```sh
+npm install
+npx wrangler login
+npx wrangler d1 create kingshot-bear-trap     # copy the database_id it prints into wrangler.jsonc
+# put the Discord Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc
+npx wrangler secret put DISCORD_CLIENT_SECRET  # paste the Discord Client Secret
+openssl rand -base64 32 | npx wrangler secret put SESSION_SECRET
+npm run deploy                                 # applies migrations/ to D1, then deploys
+```
+The site is then live at `https://kingshot-bear-trap.<your-subdomain>.workers.dev`. Add that address's `/auth/discord/callback` to the Discord redirects too if you want to sign in there.
+
+**3. Point the domain at it**
+1. The domain's DNS must be on Cloudflare.
+2. In the Cloudflare dashboard, open **Workers & Pages → kingshot-bear-trap → Settings → Domains & Routes → Add → Custom domain**, and enter `kingshot.auberon.ph`.
+3. Remove the old record that pointed the name at GitHub Pages, and turn off GitHub Pages for the repository.
+
+To redeploy after changes, run `npm run deploy`. To connect the repository instead, so every push to `main` deploys, use **Workers & Pages → kingshot-bear-trap → Settings → Build → Connect** with deploy command `npm run deploy`.
+
+**Run it locally**
+```sh
+printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\n' > .dev.vars
+npm run dev    # http://localhost:8787
+```
+
+**How saving works**
+- Signed out, the page saves to the browser as before.
+- On the first sign-in, this device's settings are uploaded. On a new device with nothing saved, the saved settings are loaded.
+- Changes save about 1.5 seconds after you stop editing.
+- Every save carries a version number. If another device saved in the meantime, the page asks whether to use the saved settings or keep this device's, instead of silently overwriting either.
+
+### Without sign-in
+
+**GitHub Pages:** in **Settings → Pages**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository.
+
+**Any other static host:** serve `index.html`.

@@ -34,6 +34,9 @@ h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
 header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
 .profiles{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .profiles .ghost{padding:6px 8px}
+.sync{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted);min-height:34px;margin-left:auto}
+.sync #syncStatus.err{color:var(--warn)}
+.conflict{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
 .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -142,8 +145,17 @@ td.miss{color:var(--warn);font-family:var(--body)}
           <button type="button" id="viewAdv" aria-pressed="false">Advanced</button>
         </div>
       </div>
+      <span class="sync" id="syncBox" hidden>
+        <button id="signIn" type="button">Sign in with Discord</button>
+        <span id="signedIn" hidden><span id="syncWho"></span> · <span id="syncStatus"></span> · <button id="signOut" type="button" class="ghost">Sign out</button></span>
+      </span>
     </div>
   </header>
+  <div id="syncConflict" class="warnbox conflict" hidden>
+    <span>Your saved settings differ from the ones on this device.</span>
+    <button id="useSaved" type="button" class="primary">Use saved settings</button>
+    <button id="keepLocal" type="button">Keep this device's</button>
+  </div>
   <div id="saveAsRow" class="row" hidden style="margin-bottom:14px">
     <label class="f" for="newName">New account name<input id="newName" type="text" placeholder="e.g. Farm account" style="width:220px"></label>
     <button id="saveAsOk" type="button" class="primary">Save</button>
@@ -295,13 +307,17 @@ const DEFAULT_PROFILES={'Example account':EXAMPLE};
 const KEY='kingshot-bear-planner-v1';
 let store={profiles:JSON.parse(JSON.stringify(DEFAULT_PROFILES)),current:'Example account'};
 try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s&&s.profiles&&Object.keys(s.profiles).length){store=s}}}catch(e){}
+function normalize(store){
 if(!store.profiles[store.current])store.current=Object.keys(store.profiles)[0];
 for(const p of Object.values(store.profiles))(p.leaders||[]).forEach(l=>{if(l.on===undefined){l.on=l.count>0;if(!(l.count>0))l.count=1}});
 // older saves grouped similar leaders with a count; give each its own row
 for(const p of Object.values(store.profiles))if(p.leaders&&p.leaders.some(l=>l.count>1))p.leaders=p.leaders.flatMap(l=>{const n=Math.round(l.count)||1;return Array.from({length:Math.max(1,n)},(_,k)=>({...l,count:1,name:n>1?`${l.name} ${k+1}`:l.name}))});
+return store}
+normalize(store);
 let S=JSON.parse(JSON.stringify(store.profiles[store.current]));
 if(store.advanced===undefined)store.advanced=Object.values(store.profiles).some(p=>(p.leaders||[]).some(l=>l.at));
-function persist(){store.profiles[store.current]=JSON.parse(JSON.stringify(S));try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function saveLocal(fromServer){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}if(!fromServer&&Sync)Sync.changed()}
+function persist(){store.profiles[store.current]=JSON.parse(JSON.stringify(S));saveLocal()}
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
@@ -828,14 +844,14 @@ $('viewSimple').addEventListener('click',()=>{readInputs();store.advanced=false;
 $('viewAdv').addEventListener('click',()=>{readInputs();store.advanced=true;renderToggles();persist();compute()});
 $('modeRot').addEventListener('click',()=>{readInputs();S.mode='rot';renderToggles();persist();compute()});
 $('modeSync').addEventListener('click',()=>{readInputs();S.mode='sync';renderToggles();persist();compute()});
-$('profileSel').addEventListener('change',e=>{readInputs();persist();store.current=e.target.value;S=JSON.parse(JSON.stringify(store.profiles[store.current]));try{localStorage.setItem(KEY,JSON.stringify(store))}catch(err){}renderInputs();compute()});
+$('profileSel').addEventListener('change',e=>{readInputs();persist();store.current=e.target.value;S=JSON.parse(JSON.stringify(store.profiles[store.current]));saveLocal();renderInputs();compute()});
 $('saveAsBtn').addEventListener('click',()=>{$('saveAsRow').hidden=false;$('newName').focus()});
 $('saveAsCancel').addEventListener('click',()=>{$('saveAsRow').hidden=true});
 $('saveAsOk').addEventListener('click',()=>{const n=$('newName').value.trim();if(!n)return;readInputs();store.profiles[n]=JSON.parse(JSON.stringify(S));store.current=n;persist();$('saveAsRow').hidden=true;$('newName').value='';renderProfiles()});
 $('delBtn').addEventListener('click',()=>{const names=Object.keys(store.profiles);if(names.length<2)return;
   if($('delBtn').dataset.armed!=='1'){$('delBtn').dataset.armed='1';$('delBtn').textContent='Tap again to delete';setTimeout(()=>{$('delBtn').dataset.armed='';$('delBtn').textContent='Delete'},3000);return}
   delete store.profiles[store.current];store.current=Object.keys(store.profiles)[0];S=JSON.parse(JSON.stringify(store.profiles[store.current]));
-  try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}$('delBtn').dataset.armed='';$('delBtn').textContent='Delete';renderInputs();compute()});
+  saveLocal();$('delBtn').dataset.armed='';$('delBtn').textContent='Delete';renderInputs();compute()});
 $('alts').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;readInputs();S.planChoice=b.dataset.plan;persist();compute()});
 $('backBest').addEventListener('click',()=>{readInputs();S.planChoice='';persist();compute()});
 $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measured)return;
@@ -850,7 +866,87 @@ $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measu
 $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textContent='Copied';setTimeout(()=>$('toast').textContent='',2000)};
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
 
-renderInputs();compute();renderMeasure();
+/* ---------- sign-in and saved settings (only when served with the Worker; hidden on plain static hosting) ---------- */
+var Sync=(()=>{
+  const META='kingshot-bear-sync-v1';
+  let meta={uid:null,version:0,dirty:false};
+  try{Object.assign(meta,JSON.parse(localStorage.getItem(META)||'{}'))}catch(e){}
+  let user=null,timer=null,inFlight=false,again=false,edits=0,pending=null;
+  const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){}};
+  const status=(t,err)=>{$('syncStatus').textContent=t;$('syncStatus').className=err?'err':''};
+  function render(){
+    $('syncBox').hidden=false;$('signIn').hidden=!!user;$('signedIn').hidden=!user;
+    if(user)$('syncWho').textContent=user.name;
+  }
+  async function api(method,body){
+    const r=await fetch('/api/settings',{method,credentials:'same-origin',
+      headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+    let j=null;try{j=await r.json()}catch(e){}
+    return {status:r.status,j};
+  }
+  // replace this device's settings with the saved ones
+  function adopt(data,version){
+    store=normalize(JSON.parse(JSON.stringify(data)));if(store.advanced===undefined)store.advanced=Object.values(store.profiles).some(p=>(p.leaders||[]).some(l=>l.at));S=JSON.parse(JSON.stringify(store.profiles[store.current]));
+    saveLocal(true);meta={uid:user.id,version,dirty:false};saveMeta();
+    $('syncConflict').hidden=true;renderInputs();compute();renderMeasure();status('Saved');
+  }
+  function conflict(data,version){
+    pending={data,version};$('syncConflict').hidden=false;status('Not saved',true);
+  }
+  async function pull(){
+    status('Loading…');
+    let r;try{r=await api('GET')}catch(e){status('Offline',true);return}
+    if(r.status===401){user=null;render();return}
+    if(r.status!==200){status('Couldn\'t load',true);return}
+    const {data,version}=r.j;
+    const same=data&&JSON.stringify(data)===JSON.stringify(store);
+    if(!data){meta={uid:user.id,version:0,dirty:true};saveMeta();push();return}           // first sign-in: upload this device
+    if(same){meta={uid:user.id,version,dirty:false};saveMeta();status('Saved');return}
+    if(meta.uid===user.id&&!meta.dirty){adopt(data,version);return}                      // nothing new here: take the saved copy
+    if(meta.uid===user.id&&meta.dirty&&meta.version===version){push();return}           // edited here since last save: upload
+    if(meta.uid!==user.id&&!localStorage.getItem(KEY)){adopt(data,version);return}       // new device with nothing on it
+    conflict(data,version);                                                              // both changed: ask
+  }
+  async function push(){
+    if(!user||pending)return;
+    if(inFlight){again=true;return}
+    inFlight=true;again=false;const sent=edits;status('Saving…');
+    let r;try{r=await api('PUT',{data:store,version:meta.version})}catch(e){r=null}
+    inFlight=false;
+    if(!r){status('Offline, will retry',true);clearTimeout(timer);timer=setTimeout(push,30000);return}
+    if(r.status===200){meta.version=r.j.version;meta.dirty=edits!==sent;saveMeta();status('Saved');if(meta.dirty||again)schedule();return}
+    if(r.status===409){conflict(r.j.data,r.j.version);return}
+    if(r.status===401){user=null;render();return}
+    status('Couldn\'t save',true);
+  }
+  function schedule(){clearTimeout(timer);timer=setTimeout(push,1500)}
+  function changed(){edits++;meta.dirty=true;saveMeta();if(user&&!pending){status('Saving…');schedule()}}
+  async function init(){
+    let r;try{r=await fetch('/api/me',{credentials:'same-origin'})}catch(e){return}
+    if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;   // no Worker behind this page
+    try{user=(await r.json()).user}catch(e){return}
+    render();
+    const q=new URLSearchParams(location.search);
+    if(q.has('signin')){history.replaceState(null,'',location.pathname);if(!user){$('syncBox').title='Sign-in didn\'t complete. Try again.';$('signIn').textContent='Sign-in failed, try again'}}
+    if(user)await pull();
+  }
+  $('signIn').addEventListener('click',()=>{location.href='/auth/discord/login'});
+  $('signOut').addEventListener('click',async()=>{
+    if(meta.dirty&&user&&!pending){clearTimeout(timer);await push()}
+    try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
+    user=null;pending=null;$('syncConflict').hidden=true;render()});
+  $('useSaved').addEventListener('click',()=>{const p=pending;pending=null;adopt(p.data,p.version)});
+  $('keepLocal').addEventListener('click',()=>{const p=pending;pending=null;$('syncConflict').hidden=true;meta={uid:user.id,version:p.version,dirty:true};saveMeta();push()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='hidden'||!user||pending||!meta.dirty||inFlight)return;
+    clearTimeout(timer);
+    try{fetch('/api/settings',{method:'PUT',keepalive:true,credentials:'same-origin',headers:{'content-type':'application/json'},
+      body:JSON.stringify({data:store,version:meta.version})}).then(r=>r.ok&&r.json()).then(j=>{if(j&&j.version){meta.version=j.version;meta.dirty=false;saveMeta();status('Saved')}}).catch(()=>{})}catch(e){}
+  });
+  return {init,changed};
+})();
+
+renderInputs();compute();renderMeasure();Sync.init();
 })();
 </script>
 </body>
