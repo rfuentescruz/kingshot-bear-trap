@@ -966,7 +966,7 @@ $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measu
 $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textContent='Copied';setTimeout(()=>$('toast').textContent='',2000)};
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
 
-/* ---------- sign-in and saved settings (only when served with the Worker; hidden on plain static hosting) ---------- */
+/* ---------- sign-in and saved settings (only when served with the Cloudflare Pages Functions; hidden on plain static hosting) ---------- */
 var Sync=(()=>{
   const META='kingshot-bear-sync-v1';
   let meta={uid:null,version:0,dirty:false};
@@ -1023,7 +1023,7 @@ var Sync=(()=>{
   function changed(){edits++;meta.dirty=true;saveMeta();if(user&&!pending){status('Saving…');schedule()}}
   async function init(){
     let r;try{r=await fetch('/api/me',{credentials:'same-origin'})}catch(e){return}
-    if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;   // no Worker behind this page
+    if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;   // no server behind this page
     try{user=(await r.json()).user}catch(e){return}
     render();
     const q=new URLSearchParams(location.search);

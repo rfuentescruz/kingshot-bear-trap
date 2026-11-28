@@ -2,8 +2,9 @@
   "name": "kingshot-bear-trap",
   "private": true,
   "scripts": {
-    "dev": "wrangler d1 migrations apply kingshot-bear-trap --local && wrangler dev",
-    "deploy": "wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler deploy"
+    "build": "rm -rf public && mkdir public && cp index.html public/",
+    "dev": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --local && wrangler pages dev",
+    "deploy": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler pages deploy"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

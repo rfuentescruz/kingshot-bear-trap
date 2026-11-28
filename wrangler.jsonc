@@ -1,14 +1,9 @@
 {
-  // Cloudflare Worker that serves the planner page and its sign-in / settings API.
+  // Cloudflare Pages project: static page from ./public (copied by `npm run build`),
+  // sign-in and settings API from ./functions.
   "name": "kingshot-bear-trap",
-  "main": "worker/index.js",
+  "pages_build_output_dir": "./public",
   "compatibility_date": "2026-11-01",
-  "assets": {
-    "directory": ".",
-    "binding": "ASSETS",
-    // only these paths run the Worker; everything else is served straight from the static files
-    "run_worker_first": ["/api/*", "/auth/*"]
-  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -20,5 +15,5 @@
   "vars": {
     "DISCORD_CLIENT_ID": "REPLACE_WITH_DISCORD_CLIENT_ID"
   }
-  // secrets (set with `npx wrangler secret put NAME`): DISCORD_CLIENT_SECRET, SESSION_SECRET
+  // secrets (set with `npx wrangler pages secret put NAME`): DISCORD_CLIENT_SECRET, SESSION_SECRET
 }
