@@ -1,0 +1,11 @@
+{
+  "name": "kingshot-bear-trap",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler d1 migrations apply kingshot-bear-trap --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
