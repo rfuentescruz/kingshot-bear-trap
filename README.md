@@ -43,40 +43,41 @@ This is a community model, not official game data. Measure strengths from your o
 
 The page is one static file, `index.html`, with no build step. It works on any static host, and keeps everything in the browser's local storage.
 
-Sign-in and saved settings need the Cloudflare Worker in `worker/`. When the page is served without it (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
+Sign-in and saved settings need the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`). When the page is served without them (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
 
-### With sign-in (Cloudflare Workers + D1)
+### With sign-in (Cloudflare Pages + D1)
 
-Players sign in with Discord. Only their Discord ID and display name are stored, plus their planner settings as one JSON row in D1. Everything fits in Cloudflare's free plan.
+Players sign in with Discord. Only their Discord ID and display name are stored, plus their planner settings as one JSON row in D1. Everything fits in Cloudflare's free plan, and the domain's DNS stays where it is: a subdomain only needs a CNAME.
 
 **1. Create the Discord app**
 1. Go to <https://discord.com/developers/applications> and click **New Application**.
 2. Under **OAuth2**, copy the **Client ID** and reset/copy the **Client Secret**.
-3. Under **OAuth2 → Redirects**, add `https://kingshot.auberon.ph/auth/discord/callback`. For local testing, also add `http://localhost:8787/auth/discord/callback`.
+3. Under **OAuth2 → Redirects**, add `https://kingshot.auberon.ph/auth/discord/callback` and `https://kingshot-bear-trap.pages.dev/auth/discord/callback`. For local testing, also add `http://localhost:8788/auth/discord/callback`.
 
-**2. Create the database and deploy**
+**2. Create the database and the Pages project**
 ```sh
 npm install
 npx wrangler login
-npx wrangler d1 create kingshot-bear-trap     # copy the database_id it prints into wrangler.jsonc
-# put the Discord Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc
-npx wrangler secret put DISCORD_CLIENT_SECRET  # paste the Discord Client Secret
-openssl rand -base64 32 | npx wrangler secret put SESSION_SECRET
-npm run deploy                                 # applies migrations/ to D1, then deploys
+npx wrangler d1 create kingshot-bear-trap        # copy the database_id it prints into wrangler.jsonc
+# put the Discord Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc, commit both
+npx wrangler pages project create kingshot-bear-trap --production-branch main
+npx wrangler pages secret put DISCORD_CLIENT_SECRET --project-name kingshot-bear-trap
+openssl rand -base64 32 | npx wrangler pages secret put SESSION_SECRET --project-name kingshot-bear-trap
+npm run deploy                                    # applies migrations/ to D1, then deploys
 ```
-The site is then live at `https://kingshot-bear-trap.<your-subdomain>.workers.dev`. Add that address's `/auth/discord/callback` to the Discord redirects too if you want to sign in there.
+The site is then live at `https://kingshot-bear-trap.pages.dev`.
 
-**3. Point the domain at it**
-1. The domain's DNS must be on Cloudflare.
-2. In the Cloudflare dashboard, open **Workers & Pages → kingshot-bear-trap → Settings → Domains & Routes → Add → Custom domain**, and enter `kingshot.auberon.ph`.
-3. Remove the old record that pointed the name at GitHub Pages, and turn off GitHub Pages for the repository.
+To deploy on every push instead, connect the repository in **Workers & Pages → kingshot-bear-trap → Settings → Builds** with build command `npm run build` and output directory `public`. Run `npx wrangler d1 migrations apply kingshot-bear-trap --remote` yourself whenever a new file appears in `migrations/`.
 
-To redeploy after changes, run `npm run deploy`. To connect the repository instead, so every push to `main` deploys, use **Workers & Pages → kingshot-bear-trap → Settings → Build → Connect** with deploy command `npm run deploy`.
+**3. Point kingshot.auberon.ph at it (DNS stays where it is)**
+1. In **Workers & Pages → kingshot-bear-trap → Custom domains**, add `kingshot.auberon.ph`. Do this first: a CNAME added before this step won't resolve.
+2. At your DNS provider, change the `kingshot` record to a CNAME pointing at `kingshot-bear-trap.pages.dev`.
+3. Once the custom domain shows **Active**, turn off GitHub Pages for the repository and delete the `CNAME` file.
 
 **Run it locally**
 ```sh
 printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\n' > .dev.vars
-npm run dev    # http://localhost:8787
+npm run dev    # http://localhost:8788
 ```
 
 **How saving works**
