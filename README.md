@@ -8,7 +8,9 @@ Everything runs in the browser. There is no server, no build step and no trackin
 
 - **Best plan.** Decides which leaders to pin a march to (join the moment their rally opens), how many marches should rotate (join whichever rally leaves next with room), and how many troops of each tier go into each preset.
 - **Presets.** Troop counts per march, in the game's order (highest tier first, then Infantry, Cavalry, Archers), with a Copy button.
-- **Other plans.** Close alternatives ranked by damage. Tap one to use its presets instead.
+- **Other plans.** Close alternatives ranked by damage. Tap one to use its presets instead. Plans that need the same effort and land within 0.5% of each other are listed once.
+- **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from each leader's opens-at time and only uses an extra shared march if it adds at least 2%.
+- **Formations.** Set how many presets you want to use for bear. If a plan needs more, marches of similar weight share one preset.
 - **Caps and minimums.** Joiner caps and minimums, per-leader overrides, and your own march's maximum. Rotating marches skip rallies whose minimum is above their size.
 - **Measure leader strengths.** Paste the presets you used and your hits after a bear, and it works out each leader's strength relative to your own rally and updates the leader list.
 - **Projected damage.** Once calibrated from your own rally's hits, the headline shows expected damage per event with a ±5% range, since leaders' own buffs, which joiner hero skills get into each rally, and normal hit-to-hit variation all move the result.
@@ -16,10 +18,14 @@ Everything runs in the browser. There is no server, no build step and no trackin
 ## How to use it
 
 1. **Troops:** enter your troop counts from Troops Preview.
-2. **Your marches:** march queues (your own rally doesn't use one), whether you lead a rally, how many hits your rally gets (5 if you open within the first ~3.5 minutes, otherwise 4), your march maximum if you have one, and the attack and lethality buffs you'll have running (None, +10% or +20% each).
+2. **Your marches:** march queues (your own rally doesn't use one), how many formations you want to use, whether you lead a rally, when your first rally opens on the event timer, your march maximum if you have one, and the attack and lethality buffs you'll have running (None, +10% or +20% each).
 3. **Leaders you join:** one row per leader with their strength (you = 1.00). Untick **Joining** for anyone not playing. Tick **Full early** if their rally fills before your rotating marches can get in.
-4. **How rallies launch:** staggered (rotate late) or all at once, rallies per leader, hits per rotating march, joiner cap and minimum.
-5. After the event, use **Measure leader strengths** to update the strengths from your actual hits.
+4. **How rallies launch:** staggered or all at once, plus the joiner cap and minimum.
+5. After the event, use **Measure leader strengths** (Advanced) to update the strengths from your actual hits.
+
+**Simple and Advanced.** Simple shows the essentials. Advanced adds per-leader Min, Cap and Opens at, rally timing, shared marches and strength measuring. Simple ignores the settings it hides, so nothing you can't see changes the result.
+
+**Hits come from times.** The event runs from 30:00 to 0:00 and leaders resend as soon as their march is back, so a rally opens every wait + travel (5:20 by default) and counts if it hits before 0:00. Your rally's hits come from its opens-at time, each leader's from theirs (or 30:00 if blank), and a rotating march's from how much time is usually left on a rally when it joins (3:30 by default, about 7 hits).
 
 Use **Save as new** to keep separate accounts.
 

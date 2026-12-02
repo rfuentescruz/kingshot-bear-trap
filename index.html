@@ -69,10 +69,14 @@ button:hover{border-color:var(--accent)}
 .leaders{display:flex;flex-direction:column;gap:8px}
 .leaders{container-type:inline-size}
 .lrow{display:grid;grid-template-columns:minmax(0,1fr) 70px 56px 26px;gap:4px 6px;align-items:center}
-.lopts{grid-column:1/-1;display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+.lopts{grid-column:1/-1;display:grid;grid-template-columns:64px 78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
 .lrow.head .lopts{padding-bottom:0;border-bottom:0}
 .lrow.head span{white-space:nowrap}
-@container (min-width:600px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,1fr) 70px 54px 80px 84px 84px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
+@container (min-width:720px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,1fr) 70px 54px 64px 80px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
+.simple .adv-only{display:none!important}
+.simple .lopts{grid-template-columns:78px}
+/* Simple view has fewer columns, so its one-line layout fits a narrower card */
+@container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,1fr) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
 .lrow.off input[type=text],.lrow.off input[type=number]{opacity:.45}
 .lrow.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .lrow .cb{display:flex;justify-content:center}
@@ -132,6 +136,12 @@ td.miss{color:var(--warn);font-family:var(--body)}
       </label>
       <button id="saveAsBtn" type="button">Save as new</button>
       <button id="delBtn" type="button" class="ghost">Delete</button>
+      <div class="f"><span>View</span>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" id="viewSimple" aria-pressed="true" title="Hides, and ignores, per-leader Min and Cap, shared marches and strength measuring">Simple</button>
+          <button type="button" id="viewAdv" aria-pressed="false">Advanced</button>
+        </div>
+      </div>
     </div>
   </header>
   <div id="saveAsRow" class="row" hidden style="margin-bottom:14px">
@@ -152,6 +162,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
         <div class="card-head"><h2 id="h-you">2 · Your marches</h2></div>
         <div class="row">
           <label class="f" for="marches">March queues<input id="marches" type="number" min="1" max="8" step="1" class="w-s"></label>
+          <label class="f" for="formations">Formations to use<input id="formations" type="number" min="1" max="10" step="1" class="w-s"></label>
           <div class="f"><span>Leading a rally?</span>
             <div class="seg" role="group" aria-label="Leading a rally">
               <button type="button" id="leadYes" aria-pressed="true">Yes</button>
@@ -159,15 +170,16 @@ td.miss{color:var(--warn);font-family:var(--body)}
             </div>
           </div>
         </div>
+        <p class="hint">Formations to use is how many presets you want to use for bear (1 to 10), counting your rally's. With fewer formations than the plan needs, marches of similar weight share one preset.</p>
         <div class="grp lead-only">
           <h3 class="sub">Your rally</h3>
           <div class="row">
             <label class="f" for="ownK">Strength<input id="ownK" type="number" min="0" step="0.01" class="w-s"></label>
-            <label class="f" for="leadHits">Hits<input id="leadHits" type="number" min="1" max="10" step="1" class="w-s"></label>
+            <label class="f" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
             <label class="f" for="leadCap">March max<input id="leadCap" type="number" min="0" step="1000" class="w-m" placeholder="no limit"></label>
             <label class="f" for="lowTier">Low tiers go here<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
           </div>
-          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. Hits: 5 if you open within the first ~3.5 minutes, 4 if later. Your rally doesn't use a march queue.</p>
+          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. Opens at is the event timer when your first rally opens; the planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span> with this time. Your rally doesn't use a march queue.</p>
         </div>
         <div class="grp">
           <h3 class="sub">Your buffs</h3>
@@ -182,10 +194,10 @@ td.miss{color:var(--warn);font-family:var(--body)}
       <section class="card" aria-labelledby="h-leaders">
         <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
-        <p class="hint">Fill in strengths with <b>Measure leader strengths</b> below after each bear. Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader. Rotating marches skip any rally whose minimum is above their size.</p>
+        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Opens at</b> is the event timer when their first rally opens (for example 28:30), which lets the planner find two leaders one march can alternate between. </span><span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
       </section>
 
-      <section class="card" aria-labelledby="h-measure">
+      <section class="card adv-only" aria-labelledby="h-measure">
         <div class="card-head"><h2 id="h-measure">Measure leader strengths</h2></div>
         <p class="hint">After a bear, paste the presets you used (same format as Copy presets) and your hits from the damage list, one per line, like "Leader 1 5,866,987". Hits from your own rally go under your name. Each hit is compared with what that preset should do, so different preset sizes and mixes are accounted for.</p>
         <div class="row"><label class="f" for="meName">Your name in the hit list<input id="meName" type="text" style="width:200px" placeholder="your in-game name"></label></div>
@@ -205,10 +217,8 @@ td.miss{color:var(--warn);font-family:var(--body)}
               <button type="button" id="modeSync" aria-pressed="false">All at once</button>
             </div>
           </div>
-          <label class="f" for="rounds">Rallies per leader<input id="rounds" type="number" min="1" max="10" step="1" class="w-s"></label>
-          <label class="f" id="rotHitsF" for="rotHits">Max hits per rotating march<input id="rotHits" type="number" min="1" max="20" step="0.5" class="w-s"></label>
         </div>
-        <p class="hint" id="launchHint"><b>Staggered:</b> rallies open a few seconds apart, so a free march can join whichever rally leaves next. Max hits per rotating march depends on how close to launch you can still get in: about 6.5 when you can only join 3–4 minutes out, about 10 in the last minute. <b>All at once:</b> every rally opens and launches together, so each march joins one leader every round.</p>
+        <p class="hint" id="launchHint"><b>Staggered:</b> rallies open a few seconds apart, so a free march can join whichever rally leaves next. <b>All at once:</b> every rally opens and launches together, so each march joins one leader every round. <span id="hitsNote"></span></p>
         <div class="grp">
           <h3 class="sub">Joiner march size</h3>
           <div class="row">
@@ -216,6 +226,18 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="joinCap">Cap<input id="joinCap" type="number" min="0" step="1000" class="w-m" placeholder="no cap"></label>
           </div>
           <p class="hint">Applies to every leader unless their Min or Cap says otherwise.</p>
+        </div>
+        <div class="grp rot-only adv-only">
+          <h3 class="sub">Rally timing</h3>
+          <div class="row">
+            <label class="f" for="tWait">Rally wait<input id="tWait" type="text" inputmode="numeric" class="w-s" placeholder="5:00"></label>
+            <label class="f" for="tTravel">Hit and return<input id="tTravel" type="text" inputmode="numeric" class="w-s" placeholder="0:20"></label>
+            <label class="f" id="rotJoinF" for="rotJoin">Time left when you join<input id="rotJoin" type="text" inputmode="numeric" class="w-s" placeholder="3:30"></label>
+            <label class="f" for="tJoinBy">Join by<input id="tJoinBy" type="text" inputmode="numeric" class="w-s" placeholder="1:00"></label>
+            <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
+            <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
+          </div>
+          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. Enter each leader's <b>Opens at</b> time to use this; it assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. Each extra shared march is only used if it adds at least 2% damage.</p>
         </div>
         <details>
           <summary>Advanced: your troop stats</summary>
@@ -278,6 +300,7 @@ for(const p of Object.values(store.profiles))(p.leaders||[]).forEach(l=>{if(l.on
 // older saves grouped similar leaders with a count; give each its own row
 for(const p of Object.values(store.profiles))if(p.leaders&&p.leaders.some(l=>l.count>1))p.leaders=p.leaders.flatMap(l=>{const n=Math.round(l.count)||1;return Array.from({length:Math.max(1,n)},(_,k)=>({...l,count:1,name:n>1?`${l.name} ${k+1}`:l.name}))});
 let S=JSON.parse(JSON.stringify(store.profiles[store.current]));
+if(store.advanced===undefined)store.advanced=Object.values(store.profiles).some(p=>(p.leaders||[]).some(l=>l.at));
 function persist(){store.profiles[store.current]=JSON.parse(JSON.stringify(S));try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 
 const $=id=>document.getElementById(id);
@@ -298,7 +321,7 @@ function renderTroops(){
   $('troopGrid').innerHTML=h;
 }
 function renderLeaders(){
-  let h='<div class="lrow head"><span>Name</span><span>Strength</span><span style="text-align:center">Joining</span><span class="delh"></span><div class="lopts"><span style="text-align:center"><span class="rot-only">Full early</span></span><span>Min</span><span>Cap</span></div></div>';
+  let h='<div class="lrow head"><span>Name</span><span>Strength</span><span style="text-align:center">Joining</span><span class="delh"></span><div class="lopts"><span class="adv-only"><span class="rot-only">Opens at</span></span><span style="text-align:center"><span class="rot-only">Full early</span></span><span class="adv-only">Min</span><span class="adv-only">Cap</span></div></div>';
   S.leaders.forEach((l,i)=>{
     h+=`<div class="lrow${l.on===false?' off':''}">
       <input type="text" id="ln-${i}" aria-label="Leader name" value="${esc(l.name)}">
@@ -306,9 +329,10 @@ function renderLeaders(){
       <span class="cb"><input type="checkbox" id="lo-${i}" aria-label="Joining this event"${l.on!==false?' checked':''}></span>
       <button type="button" class="ghost" data-del="${i}" aria-label="Remove leader">✕</button>
       <div class="lopts">
+        <span class="adv-only"><input type="text" inputmode="numeric" class="rot-only" id="lr-${i}" aria-label="First rally opens at" placeholder="mm:ss" value="${esc(l.at||'')}"></span>
         <span class="cb"><input type="checkbox" class="rot-only" id="le-${i}" aria-label="Full early"${l.early?' checked':''}></span>
-        <input type="number" id="lm-${i}" aria-label="Minimum" min="0" step="1000" placeholder="min" value="${l.min||''}">
-        <input type="number" id="lp-${i}" aria-label="Cap" min="0" step="1000" placeholder="cap" value="${l.cap}">
+        <span class="adv-only"><input type="number" id="lm-${i}" aria-label="Minimum" min="0" step="1000" placeholder="min" value="${l.min||''}"></span>
+        <span class="adv-only"><input type="number" id="lp-${i}" aria-label="Cap" min="0" step="1000" placeholder="cap" value="${l.cap}"></span>
       </div></div>`;
   });
   $('leaders').innerHTML=h;
@@ -320,27 +344,33 @@ function renderStats(){
   $('statsGrid').innerHTML=h;
 }
 function renderToggles(){
+  document.body.classList.toggle('simple',!store.advanced);$('viewSimple').setAttribute('aria-pressed',!store.advanced);$('viewAdv').setAttribute('aria-pressed',!!store.advanced);
   $('leadYes').setAttribute('aria-pressed',S.leading);$('leadNo').setAttribute('aria-pressed',!S.leading);
   document.querySelectorAll('.lead-only').forEach(e=>e.hidden=!S.leading);
   const rot=S.mode==='rot';
   $('modeRot').setAttribute('aria-pressed',rot);$('modeSync').setAttribute('aria-pressed',!rot);
   document.querySelectorAll('.rot-only').forEach(e=>e.hidden=!rot);
-  $('rotHits').disabled=!rot;$('rotHitsF').style.opacity=rot?'':'.45';
+  $('rotJoin').disabled=!rot;$('rotJoinF').style.opacity=rot?'':'.45';
 }
 function renderInputs(){
   renderProfiles();renderTroops();renderLeaders();renderStats();
-  $('marches').value=S.marches;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('leadHits').value=S.leadHits||S.rounds;$('lowTier').value=String(S.lowTier||0);
-  $('rounds').value=S.rounds;$('rotHits').value=S.rotHits;$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
+  $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
+  $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
+  $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
   $('meName').value=S.meName||'';$('mPresets').value=S.mPresets||'';$('mHits').value=S.mHits||'';
   renderToggles();
 }
+// times are typed as m:ss or plain seconds
+function secs(v,d){v=String(v||'').trim();if(!v)return d;const m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];const x=parseFloat(v);return isFinite(x)&&x>=0?x:d}
+const mss=x=>`${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,'0')}`;
 function readInputs(){
   for(let tier=1;tier<=TIERS;tier++)for(const t of TYPES){const e=$(`tr-${t}-${tier}`);if(e)S.troops[t][tier-1]=Math.max(0,Math.round(num(e.value,0)))}
-  S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));
-  S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.leadHits=Math.max(1,Math.round(num($('leadHits').value,5)));S.lowTier=parseInt($('lowTier').value,10)||0;
-  S.rounds=Math.max(1,Math.round(num($('rounds').value,5)));S.rotHits=Math.max(0.5,num($('rotHits').value,6.5));
+  S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(10,Math.round(num($('formations').value,4))));
+  S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.ownAt=$('ownAt').value.trim();S.lowTier=parseInt($('lowTier').value,10)||0;
+  S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
+  S.rotJoin=$('rotJoin').value.trim();deriveHits();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
-  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
+  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value;l.at=$(`lr-${i}`).value.trim()});
   for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0)}
   S.meName=$('meName').value;S.mPresets=$('mPresets').value;S.mHits=$('mHits').value;
 }
@@ -369,16 +399,24 @@ const minVal=v=>{const x=parseFloat(v);return isFinite(x)&&x>0?x:0};
 
 function enumeratePlans(T){
   const jc=capVal(S.joinCap),lc=capVal(S.leadCap),jm=minVal(S.joinMin);
-  const rows=S.leaders.map((l,i)=>({...l,i,count:l.on===false?0:l.count,capN:capVal(l.cap)<Infinity?capVal(l.cap):jc,minN:minVal(l.min)||jm})).filter(r=>r.count>0&&r.k>0&&r.minN<=r.capN);
+  const adv=!!store.advanced;   // Simple view ignores settings it doesn't show
+  const rows=S.leaders.map((l,i)=>({...l,i,count:l.on===false?0:l.count,n:ralliesFor(l),capN:adv&&capVal(l.cap)<Infinity?capVal(l.cap):jc,minN:(adv&&minVal(l.min))||jm})).filter(r=>r.count>0&&r.n>0&&r.k>0&&r.minN<=r.capN);
   const avail=S.marches-(S.leading&&S.leadQueue?1:0);
-  const LH=S.leadHits||S.rounds;
+  const LH=S.leadHits??S.rounds;
   const leadG=S.leading?[{role:'lead',label:'Your rally',m:1,hits:LH,k:S.ownK,w:LH*S.ownK,cap:lc}]:[];
   const plans=[];
+  const pairs=S.mode==='rot'&&store.advanced&&shareOn()?sharePairs(rows):[];
+  let shared=[];   // pairs currently sharing one march, as indexes into pairs
   const push=(pins,nRot,hits,kPool,rotMin=0,avoid=[])=>{
     const groups=[...leadG];
-    pins.forEach((p,ri)=>{if(p>0){const r=rows[ri];groups.push({role:'pin',label:r.name||'Leader',m:p,hits:S.rounds,k:r.k,w:S.rounds*r.k,cap:r.capN,lo:r.minN})}});
+    pins.forEach((p,ri)=>{if(p>0){const r=rows[ri];groups.push({role:'pin',label:r.name||'Leader',m:p,hits:r.n,k:r.k,w:r.n*r.k,cap:r.capN,lo:r.minN})}});
+    for(const pi of shared){const {a,b,late}=pairs[pi],A=rows[a],B=rows[b];
+      const w=A.n*A.k+B.n*B.k,h=A.n+B.n;
+      groups.push({role:'share',label:`${A.name||'Leader'} + ${B.name||'Leader'}`,m:1,hits:h,k:w/h,w,cap:Math.min(A.capN,B.capN),lo:Math.max(A.minN,B.minN),late})}
     if(nRot>0)groups.push({role:'rot',label:'Rotating',m:nRot,hits,k:kPool,w:hits*kPool,cap:jc,lo:rotMin,avoid});
     if(!groups.length)return;
+    const fitted=fitFormations(groups);if(!fitted)return;
+    groups.splice(0,groups.length,...fitted);
     const wf=waterfill(groups,T);
     if(!wf)return;
     plans.push({groups,proxy:wf.v});
@@ -397,28 +435,118 @@ function enumeratePlans(T){
     const rec=(ri,used)=>{
       if(ri===rows.length){
         // rotating marches only join rallies whose minimum they meet: try each minimum level as the rotating march's floor
-        const cand=rows.filter((r,j)=>!r.early&&r.count-pins[j]>0);
+        const cand=rows.filter((r,j)=>!r.early&&r.count-pins[j]-taken[j]>0);
         const levels=[...new Set(cand.map(r=>r.minN))].sort((a,b)=>a-b);
         push(pins.slice(),0,0,0);
         for(const th of levels){
-          let poolN=0,poolK=0;const avoid=[];
-          rows.forEach((r,j)=>{const u=r.count-pins[j];if(r.early||u<=0)return;if(r.minN<=th){poolN+=u;poolK+=u*r.k}else avoid.push(r.name)});
-          if(!poolN)continue;
-          const kPool=poolK/poolN;
+          // rotating marches share the remaining leaders' rallies; strength is averaged over those rallies
+          let poolR=0,poolK=0;const avoid=[];
+          rows.forEach((r,j)=>{const u=r.count-pins[j]-taken[j];if(r.early||u<=0)return;if(r.minN<=th){poolR+=u*r.n;poolK+=u*r.n*r.k}else avoid.push(r.name)});
+          if(!poolR)continue;
+          const kPool=poolK/poolR;
           for(let nRot=1;nRot<=avail-used;nRot++){
-            const hits=Math.min(S.rotHits,S.rounds*poolN/nRot);
+            const hits=Math.min(S.rotHits,poolR/nRot);
             push(pins.slice(),nRot,hits,kPool,th,avoid);
           }
         }
         return;
       }
-      for(let p=0;p<=Math.min(rows[ri].count,avail-used);p++){pins[ri]=p;rec(ri+1,used+p)}
+      for(let p=0;p<=Math.min(rows[ri].count-taken[ri],avail-used);p++){pins[ri]=p;rec(ri+1,used+p)}
       pins[ri]=0;
     };
-    rec(0,0);
+    // first choose which pairs (if any) share a march, at most two, then pin and rotate around them
+    const taken=rows.map(()=>0);
+    const recPairs=(start,used)=>{
+      rec(0,used);
+      if(used>=avail)return;
+      for(let pi=start;pi<pairs.length;pi++){const {a,b}=pairs[pi];
+        if(taken[a]>=rows[a].count||taken[b]>=rows[b].count)continue;
+        taken[a]++;taken[b]++;shared.push(pi);
+        recPairs(pi+1,used+1);
+        shared.pop();taken[a]--;taken[b]--;}
+    };
+    recPairs(0,0);
   }
   plans.sort((a,b)=>b.proxy-a.proxy);
   return plans;
+}
+
+// Merge marches onto shared presets until the plan uses no more formations than wanted. Your rally keeps its own.
+// Marches sharing one preset are one group: value = (sum of m*w) * f(preset), so its weight is the m-weighted mean.
+function fitFormations(groups){
+  const F=S.formations??4;
+  const lead=groups.filter(g=>g.role==='lead'),rest=groups.filter(g=>g.role!=='lead').sort((a,b)=>b.w-a.w);
+  const room=F-lead.length;
+  if(rest.length&&room<1)return null;
+  while(rest.length>room){
+    let j=0;for(let i=1;i<rest.length-1;i++)if(rest[i].w/rest[i+1].w<rest[j].w/rest[j+1].w)j=i;   // closest weights
+    const a=rest[j],b=rest[j+1],m=a.m+b.m,parts=[...(a.parts||[a]),...(b.parts||[b])];
+    const g={role:'mix',parts,label:parts.map(partName).join(', '),m,w:(a.m*a.w+b.m*b.w)/m,hits:(a.m*a.hits+b.m*b.hits)/m,
+      cap:Math.min(a.cap,b.cap),lo:Math.max(a.lo||0,b.lo||0)};
+    g.k=g.hits?g.w/g.hits:0;
+    if(g.lo>g.cap)return null;
+    rest.splice(j,2,g);
+  }
+  return [...lead,...rest];
+}
+function partName(g){return g.role==='rot'?`Joiner ×${g.m}`:g.role==='share'?g.label:`${g.label}${g.m>1?' ×'+g.m:''}`}
+
+// Hit counts come from times. The event runs from 30:00 to 0:00; leaders resend as soon as their march is back,
+// so a rally opens every wait+travel and counts if it hits before 0:00. Simple view uses the default timings.
+const EVENT=1800;
+function timing(){const a=!!store.advanced;return {W:a?(S.tWait??300):300,T:a?(S.tTravel??20):20}}
+function ralliesAt(t){const {W,T}=timing();return Math.max(0,Math.floor((t-W-T/2)/(W+T))+1)}
+function deriveHits(){
+  const {W,T}=timing();
+  S.rounds=ralliesAt(EVENT);                                   // leaders without a time open at 30:00
+  S.leadHits=ralliesAt(Math.min(EVENT,secs(S.ownAt,EVENT)));
+  // a rotating march joins with `left` on the clock, so it is busy left+travel per hit;
+  // its first chance is the first rally (opened at 30:00) once it is down to `left`
+  const left=Math.max(0,Math.min(W,store.advanced?secs(S.rotJoin,210):210)),first=EVENT-(W-left);
+  S.rotHits=Math.max(1,Math.floor((first-left-T/2)/(left+T))+1);
+  const n1=$('ownHitsNote');if(n1)n1.textContent=S.leadHits;
+  const n2=$('hitsNote');if(n2)n2.textContent=`With these times: up to ${S.rounds} rallies per leader, and up to ${S.rotHits} hits per rotating march.`;
+}
+
+// older saves had a number of shared marches; 0 meant none
+function shareOn(){return S.shareOn!==undefined?!!S.shareOn:S.maxShare!==0}
+const SHARE_GAIN=1.02;   // each extra shared march must add at least 2%
+function shareCount(p){return p.groups.reduce((n,g)=>n+(g.role==='share'?1:g.role==='mix'?g.parts.filter(x=>x.role==='share').length:0),0)}
+// the most shared marches worth their trouble: step up only while the best plan with more shares beats the current pick by 2%
+function shareLimit(plans){
+  const best=[];for(const p of plans){const k=shareCount(p);if(!(best[k]>=p.proxy))best[k]=p.proxy}
+  let pick=0;for(let k=1;k<best.length;k++)if(best[k]!==undefined&&(best[pick]===undefined||best[k]>=best[pick]*SHARE_GAIN))pick=k;
+  return pick;
+}
+
+// How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
+// one per wait+travel since leaders resend straight away; otherwise the Rallies per leader setting.
+function ralliesFor(l){
+  if(!store.advanced||!l.at)return S.rounds;
+  const t=secs(l.at,NaN);if(!isFinite(t))return S.rounds;
+  return Math.min(S.rounds,ralliesAt(t));
+}
+
+// Two leaders can share one march when it can alternate between their rallies:
+// join A, hit, come back, join B before it launches, hit, come back, join A's next rally, and so on.
+// Leaders resend as soon as their march is back, so each leader opens a rally every wait+travel.
+function sharePairs(rows){
+  const W=S.tWait??300,T=S.tTravel??20,by=S.tJoinBy??60,slack=S.tSlack??10;
+  const cycle=W+T;
+  // must be in a rally at least `by` before it launches, even after the two leaders drift apart by `slack` every round
+  const latest=W-by-Math.max(0,S.rounds-1)*slack;
+  const timed=rows.map((r,i)=>({r,i,t:r.at?secs(r.at,NaN):NaN})).filter(x=>!x.r.early&&x.r.k>0&&isFinite(x.t));
+  const out=[];
+  for(let x=0;x<timed.length;x++)for(let y=x+1;y<timed.length;y++){
+    const A=timed[x],B=timed[y];
+    const gap=(((A.t-B.t)%cycle)+cycle)%cycle;   // event timers count down: B opens `gap` after A (within a cycle)
+    if(!gap)continue;
+    // back from A just as A reopens, so B has been open cycle-gap; back from B, A's next rally has been open gap
+    const lateB=cycle-gap,lateA=gap;
+    if(lateA<=latest&&lateB<=latest)out.push({a:A.i,b:B.i,late:Math.max(lateA,lateB),score:A.r.k+B.r.k});
+  }
+  // strongest pairs first; keep the search small
+  return out.sort((p,q)=>q.score-p.score).slice(0,10);
 }
 
 function planName(p){
@@ -426,6 +554,8 @@ function planName(p){
   for(const g of p.groups){
     if(g.role==='lead')parts.push('Lead');
     else if(g.role==='pin')parts.push(`Pin ${g.label}${g.m>1?' ×'+g.m:''}`);
+    else if(g.role==='share')parts.push(`Share ${g.label}`);
+    else if(g.role==='mix')parts.push(`[${g.parts.map(x=>x.role==='rot'?`${x.m} rotating`:x.role==='share'?`Share ${x.label}`:`Pin ${partName(x)}`).join(' + ')}: one preset]`);
     else parts.push(`${g.m} rotating${g.avoid&&g.avoid.length?` (skip ${g.avoid.join(', ')})`:''}`);
   }
   return parts.join(' + ');
@@ -539,6 +669,7 @@ function equalValue(plan,its,M){
 /* ---------- results ---------- */
 let lastText='';
 function compute(){
+  deriveHits();
   const its=items(),T=its.reduce((a,b)=>a+b.n,0);
   $('troopTotal').textContent=fmt(T);
   const warn=[];
@@ -547,7 +678,8 @@ function compute(){
   if(!plans.length){$('warnings').innerHTML='<p class="warnbox">Add at least one leader, or turn on leading your own rally.</p>';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('gain').textContent='–';return}
   const M=typeMult();
   // refine the top few plans with the full tier model, pick the best
-  const top=plans.slice(0,4).map(p=>{const r=optimize(p,its,M);return {p,r}});
+  const lim=shareLimit(plans),pool=plans.filter(p=>shareCount(p)<=lim);
+  const top=pool.slice(0,4).map(p=>{const r=optimize(p,its,M);return {p,r}});
   top.sort((a,b)=>b.r.value-a.r.value);
   const bestTop=top[0];let best=bestTop,chosen=false;
   if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=plans.find(p=>planName(p)===S.planChoice);if(cp){best={p:cp,r:optimize(cp,its,M)};chosen=true}}
@@ -557,7 +689,7 @@ function compute(){
   $('gain').textContent=(gain>=0.05?'+':'')+gain.toFixed(gain<10?1:0)+'%';
   $('gain').className='big'+(gain>0.05?' pos':'');
   $('gainNote').textContent=gain>0.05?'more damage than splitting troops equally across the same marches':'equal split is already as good as it gets';
-  if(!S.calScale)$('gainNote').textContent+=' · to see projected damage, add your own rally\'s hits under Measure leader strengths';
+  if(!S.calScale)$('gainNote').textContent+=store.advanced?' · to see projected damage, add your own rally\'s hits under Measure leader strengths':' · to see projected damage, switch to Advanced and add your own rally\'s hits under Measure leader strengths';
   const used=best.r.groups.slice(0,-1).reduce((s,g)=>s+(g.role==='lead'&&!S.leadQueue?0:g.m),0);
   $('planLine').textContent=`${used} of ${S.marches} march queues used`;
 
@@ -567,20 +699,21 @@ function compute(){
   G.forEach((g,gi)=>{
     if(g.role==='home')return;
     const sz=P[gi].reduce((a,b)=>a+b,0);
-    const chip=g.role==='lead'?'<span class="chip lead">Your rally</span>':g.role==='pin'?'<span class="chip pin">Pinned · join at open</span>':'<span class="chip rot">Rotating · next with room</span>';
-    const name=g.role==='lead'?'Lead preset':g.role==='pin'?esc(g.label):'Joiner preset';
-    cards+=`<div class="march">${chip}<span class="name">${name}${g.m>1?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span><span class="math">${(+g.hits).toFixed(g.hits%1?1:0)} hits × ${(+g.k).toFixed(2)} = ${(g.hits*g.k).toFixed(1)} weight${g.lo?` · min ${fmt(g.lo)}`:''}${g.cap<Infinity?` · cap ${fmt(g.cap)}`:''}</span>${g.avoid&&g.avoid.length?`<span class="math">Skip: ${esc(g.avoid.join(', '))}</span>`:''}</div>`;
+    const chip=g.role==='lead'?'<span class="chip lead">Your rally</span>':g.role==='pin'?'<span class="chip pin">Pinned · join at open</span>':g.role==='share'?'<span class="chip pin">Shared · alternate between them</span>':g.role==='mix'?'<span class="chip pin">One preset for all of these</span>':'<span class="chip rot">Rotating · next with room</span>';
+    const name=g.role==='lead'?'Lead preset':g.role==='pin'||g.role==='share'||g.role==='mix'?esc(g.label):'Joiner preset';
+    cards+=`<div class="march">${chip}<span class="name">${name}${g.m>1&&g.role!=='mix'?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span><span class="math">${g.role==='mix'?'avg ':''}${(+g.hits).toFixed(g.hits%1?1:0)} hits × ${(+g.k).toFixed(2)} = ${(g.hits*g.k).toFixed(1)} weight${g.lo?` · min ${fmt(g.lo)}`:''}${g.cap<Infinity?` · cap ${fmt(g.cap)}`:''}${g.role==='share'?` · joins each rally up to ${mss(g.late)} after it opens`:''}</span>${g.avoid&&g.avoid.length?`<span class="math">Skip: ${esc(g.avoid.join(', '))}</span>`:''}</div>`;
   });
   $('marchCards').innerHTML=cards;
   const home=P[G.length-1].reduce((a,b)=>a+b,0);
   if(home>50)warn.push(`${fmt(home)} troops stay home because every march is at its cap. Raise a cap or use another march queue to send them.`);
+  if(S.leading&&(S.formations??4)<2)warn.push('With 1 formation your rally uses it, so no joining marches are planned. Use at least 2 formations to join rallies too.');
   const idle=S.marches-used;
-  if(idle>0&&S.leaders.length)warn.push(`${idle} march queue${idle>1?'s':''} left empty. Another rotating march would only split the same rallies across more marches, which lowers damage.`);
+  if(idle>0&&S.leaders.length&&!(S.leading&&(S.formations??4)<2))warn.push(`${idle} march queue${idle>1?'s':''} left empty. Another rotating march would only split the same rallies across more marches, which lowers damage.`);
   $('warnings').innerHTML=warn.map(w=>`<p class="warnbox">${esc(w)}</p>`).join('');
 
   // preset table
   const cols=G.map((g,gi)=>({g,gi})).filter(({g,gi})=>g.role!=='home'||P[gi].some(x=>x>0));
-  const colName=g=>g.role==='lead'?'Lead':g.role==='pin'?esc(g.label)+(g.m>1?` ×${g.m}`:''):g.role==='rot'?`Joiner ×${g.m}`:'Left home';
+  const colName=g=>g.role==='mix'?esc(g.label):g.role==='lead'?'Lead':g.role==='pin'||g.role==='share'?esc(g.label)+(g.m>1?` ×${g.m}`:''):g.role==='rot'?`Joiner ×${g.m}`:'Left home';
   let th='<thead><tr><th>Troop</th>'+cols.map(({g})=>`<th>${colName(g)}</th>`).join('')+'</tr></thead><tbody>';
   const lines=[];
   its.forEach((it,i)=>{th+=`<tr><td>T${it.tier} ${TNAME[it.t]}</td>`+cols.map(({gi})=>`<td>${fmt(P[gi][i])}</td>`).join('')+'</tr>'});
@@ -592,10 +725,17 @@ function compute(){
   lastText=lines.join('\n');
 
   // alternatives
-  const seen=new Set(),alts=[];
-  for(const p of plans){const n=planName(p);if(seen.has(n))continue;seen.add(n);alts.push({n,v:p.proxy});if(alts.length>=10)break}
-  if(chosen&&!seen.has(planName(best.p)))alts.push({n:planName(best.p),v:best.p.proxy});
-  const bestName=planName(best.p),topName=planName(bestTop.p),bp=Math.max(...alts.map(a=>a.v));
+  // Skip a plan when one already listed needs the same effort (presets to set up, plus shared marches to juggle)
+  // and does within half a percent of its damage. The best plan and the one in use are always listed.
+  const seen=new Set(),alts=[],kept=[],ref=bestTop.p.proxy;
+  const effort=p=>p.groups.filter(g=>g.role!=='home').length+p.groups.filter(g=>g.role==='share').length;
+  const keep=new Set([planName(bestTop.p),planName(best.p)]);
+  for(const p of plans){const n=planName(p);if(seen.has(n))continue;seen.add(n);
+    const pct=100*p.proxy/ref,e=effort(p);
+    if(!keep.has(n)&&kept.some(k=>k.e===e&&Math.abs(k.pct-pct)<0.5))continue;
+    kept.push({e,pct});alts.push({n,v:p.proxy});if(alts.length>=8)break}
+  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.p.proxy});
+  const bestName=planName(best.p),topName=planName(bestTop.p),bp=bestTop.p.proxy;
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
@@ -654,7 +794,7 @@ function renderMeasure(){
   const rows=[];
   for(const [k,g] of groups){
     const isMe=sameName(k,me);
-    const preset=isMe?leadP:(ps.find(p=>{const n=cleanName(p.name);return !isLead(n)&&!isRot(n)&&sameName(n,k)})||rotP);
+    const preset=isMe?leadP:(ps.find(p=>{const n=cleanName(p.name);return !isLead(n)&&!isRot(n)&&n.split('+').some(x=>sameName(x.trim(),k))})||rotP);
     const d=g.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
     const used=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d;
     const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,M):0;
@@ -684,6 +824,8 @@ $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]')
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
 $('leadNo').addEventListener('click',()=>{readInputs();S.leading=false;renderToggles();persist();compute()});
+$('viewSimple').addEventListener('click',()=>{readInputs();store.advanced=false;renderToggles();persist();compute()});
+$('viewAdv').addEventListener('click',()=>{readInputs();store.advanced=true;renderToggles();persist();compute()});
 $('modeRot').addEventListener('click',()=>{readInputs();S.mode='rot';renderToggles();persist();compute()});
 $('modeSync').addEventListener('click',()=>{readInputs();S.mode='sync';renderToggles();persist();compute()});
 $('profileSel').addEventListener('change',e=>{readInputs();persist();store.current=e.target.value;S=JSON.parse(JSON.stringify(store.profiles[store.current]));try{localStorage.setItem(KEY,JSON.stringify(store))}catch(err){}renderInputs();compute()});
