@@ -26,7 +26,7 @@
   --accent:#86A6F3; --accent-soft:#1F2C45; --gold:#E2BC55; --gold-soft:#332A14; --good:#6CC48F; --warn:#E59A5C; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
-.wrap{max-width:1240px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1920px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
 h1{font-size:2rem;line-height:1.1}
 h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
@@ -34,7 +34,7 @@ h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
 header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
 .profiles{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .profiles .ghost{padding:6px 8px}
-.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
 .results{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
@@ -68,15 +68,15 @@ button:hover{border-color:var(--accent)}
 /* leaders */
 .leaders{display:flex;flex-direction:column;gap:8px}
 .leaders{container-type:inline-size}
-.lrow{display:grid;grid-template-columns:minmax(0,1fr) 70px 56px 26px;gap:4px 6px;align-items:center}
+.lrow{display:grid;grid-template-columns:minmax(0,260px) 70px 56px 26px;gap:4px 6px;align-items:center}
 .lopts{grid-column:1/-1;display:grid;grid-template-columns:64px 78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
 .lrow.head .lopts{padding-bottom:0;border-bottom:0}
 .lrow.head span{white-space:nowrap}
-@container (min-width:720px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,1fr) 70px 54px 64px 80px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
+@container (min-width:600px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,240px) 70px 54px 62px 72px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
 .simple .adv-only{display:none!important}
 .simple .lopts{grid-template-columns:78px}
 /* Simple view has fewer columns, so its one-line layout fits a narrower card */
-@container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,1fr) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
+@container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,260px) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
 .lrow.off input[type=text],.lrow.off input[type=number]{opacity:.45}
 .lrow.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .lrow .cb{display:flex;justify-content:center}
