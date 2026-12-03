@@ -742,7 +742,7 @@ function compute(){
   let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,M)});
   $('gainPm').hidden=$('gainWhy').hidden=!S.calScale;
   if(S.calScale){const est=bestRaw*S.calScale;$('gain').textContent=fmtM(est);$('gainPmV').textContent=est*0.05>=1e6?(est*0.05/1e6).toFixed(1)+'M':fmtM(est*0.05);$('gain').className='big';
-    $('gainNote').textContent=`expected per event${gain>0.05?` · ${gain.toFixed(1)}% more than an even split across the same marches`:''}${S.buffA||S.buffL?` · includes +${S.buffA||0}% attack, +${S.buffL||0}% lethality buffs`:''}`}
+    $('gainNote').textContent=`expected per event${gain>0.05?` · ${gain.toFixed(1)}% more than an even split across the same marches`:''}${S.buffA||S.buffL?` · includes +${S.buffA||0}% attack, +${S.buffL||0}% lethality buffs`:''}${S.calHit?` · calibrated on your rally averaging ${fmtM(S.calHit)} a hit`:''}`}
   if(chosen)$('gainNote').textContent+=` · ${(100*best.r.value/bestTop.r.value).toFixed(1)}% of the best plan`;
 }
 
