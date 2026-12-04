@@ -18,7 +18,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 ## How to use it
 
 1. **Troops:** enter your troop counts from Troops Preview.
-2. **Your marches:** march queues (your own rally doesn't use one), how many formations you want to use, whether you lead a rally, when your first rally opens on the event timer, your march maximum if you have one, and the attack and lethality buffs you'll have running (None, +10% or +20% each).
+2. **Your marches:** march queues (your own rally doesn't use one), how many formations you want to use, whether you lead a rally, when your first rally opens on the event timer, your march maximum if you have one, which low tiers may top up your rally with (only into room left after better troops), and the attack and lethality buffs you'll have running (None, +10% or +20% each).
 3. **Leaders you join:** one row per leader with their strength (you = 1.00). Untick **Joining** for anyone not playing. Tick **Full early** if their rally fills before your rotating marches can get in.
 4. **How rallies launch:** staggered or all at once, plus the joiner cap and minimum.
 5. After the event, use **Measure leader strengths** (Advanced) to update the strengths from your actual hits.

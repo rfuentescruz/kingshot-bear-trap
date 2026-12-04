@@ -177,7 +177,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="ownK">Strength<input id="ownK" type="number" min="0" step="0.01" class="w-s"></label>
             <label class="f" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
             <label class="f" for="leadCap">March max<input id="leadCap" type="number" min="0" step="1000" class="w-m" placeholder="no limit"></label>
-            <label class="f" for="lowTier">Low tiers go here<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
+            <label class="f" for="lowTier">Low tiers, if room<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
           </div>
           <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. Opens at is the event timer when your first rally opens; the planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span> with this time. Your rally doesn't use a march queue.</p>
         </div>
@@ -580,16 +580,16 @@ function optimize(plan,its,M){
   const wf=waterfill(groups.slice(0,G-1),T);
   // inventory held by each group per item
   const inv=groups.map(()=>Array(I).fill(0));
-  // low tiers the user wants in their own rally stay fixed there
+  // low tiers only ever go in your own rally, and only into room left once everything else is placed:
+  // they wait at home during the search and never push better troops out
   const leadIdx=groups.findIndex(g=>g.role==='lead');
   const fixed=its.map(it=>leadIdx>=0&&it.tier<=(S.lowTier||0));
   const fixedSum=its.reduce((s,it,i)=>s+(fixed[i]?it.n:0),0);
   const Tfree=T-fixedSum;
   const tgt=wf.n.map((n,g)=>groups[g].m*n);
-  if(leadIdx>=0)tgt[leadIdx]=Math.max(0,tgt[leadIdx]-fixedSum);
   const tsum=tgt.reduce((a,b)=>a+b,0),scale=tsum>Tfree&&tsum>0?Tfree/tsum:1;
   its.forEach((it,i)=>{
-    if(fixed[i]){inv[leadIdx][i]=it.n;return}
+    if(fixed[i]){inv[G-1][i]=it.n;return}
     let used=0;for(let g=0;g<G-1;g++){const x=Tfree>0?tgt[g]*scale*it.n/Tfree:0;inv[g][i]=x;used+=x}inv[G-1][i]=Math.max(0,it.n-used)});
   const per=g=>inv[g].map(x=>x/groups[g].m);
   const size=g=>inv[g].reduce((a,b)=>a+b,0)/groups[g].m;
@@ -617,10 +617,17 @@ function optimize(plan,its,M){
     gv[a]=na;gv[b]=nb;
     for(const g of [a,b])gr[g]=groups[g].role==='home'?Array(I).fill(0):grads(per(g),its,M).map(x=>x*groups[g].w);
   }
+  // now fill whatever room your rally has left with low tiers, highest tier first
+  if(leadIdx>=0&&fixedSum>0){
+    let room=(groups[leadIdx].cap-size(leadIdx))*groups[leadIdx].m;
+    its.map((it,i)=>i).filter(i=>fixed[i]).sort((x,y)=>its[y].tier-its[x].tier).forEach(i=>{
+      const a=Math.max(0,Math.min(inv[G-1][i],room));inv[leadIdx][i]+=a;inv[G-1][i]-=a;room-=a});
+    gv[leadIdx]=gval(leadIdx);
+  }
   // integer presets
   const presets=groups.map(()=>Array(I).fill(0));
   its.forEach((it,i)=>{
-    if(fixed[i]){presets[leadIdx][i]=it.n;return}
+    if(fixed[i]){const v=Math.floor(inv[leadIdx][i]+1e-6);presets[leadIdx][i]=v;presets[G-1][i]=it.n-v;return}
     let used=0;
     for(let g=0;g<G-1;g++){const p=inv[g][i]/groups[g].m;const v=groups[g].m>1?Math.floor(p+1e-6):Math.round(p);presets[g][i]=Math.max(0,v);used+=presets[g][i]*groups[g].m}
     // troops the optimizer left home stay home; only the rounding remainder is spread below
