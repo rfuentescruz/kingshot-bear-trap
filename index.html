@@ -69,14 +69,25 @@ button:hover{border-color:var(--accent)}
 .leaders{display:flex;flex-direction:column;gap:8px}
 .leaders{container-type:inline-size}
 .lrow{display:grid;grid-template-columns:minmax(0,260px) 70px 56px 26px;gap:4px 6px;align-items:center}
-.lopts{grid-column:1/-1;display:grid;grid-template-columns:64px 78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+.lopts{grid-column:1/-1;display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
 .lrow.head .lopts{padding-bottom:0;border-bottom:0}
 .lrow.head span{white-space:nowrap}
-@container (min-width:600px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,240px) 70px 54px 62px 72px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
+@container (min-width:600px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,240px) 70px 54px 80px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
 .simple .adv-only{display:none!important}
+body:not(.simple) .simple-only{display:none!important}
 .simple .lopts{grid-template-columns:78px}
 /* Simple view has fewer columns, so its one-line layout fits a narrower card */
 @container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,260px) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
+.olist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.orow{display:grid;grid-template-columns:34px 52px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 10px 5px 4px;border-top:1px solid var(--line);background:var(--surface)}
+.orow:first-child{border-top:0}
+.orow.off .oname{opacity:.5}
+.orow.dragging{box-shadow:0 4px 14px rgba(0,0,0,.18);position:relative;z-index:2}
+.ohandle{cursor:grab;touch-action:none;background:none;border:0;padding:4px;color:var(--muted);font-size:1.1rem;line-height:1}
+.otime{font-family:var(--mono,monospace);font-size:.88rem}
+.oname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.owith{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.odiv{padding:6px 10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-top:1px solid var(--line)}
 .lrow.off input[type=text],.lrow.off input[type=number]{opacity:.45}
 .lrow.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .lrow .cb{display:flex;justify-content:center}
@@ -175,11 +186,11 @@ td.miss{color:var(--warn);font-family:var(--body)}
           <h3 class="sub">Your rally</h3>
           <div class="row">
             <label class="f" for="ownK">Strength<input id="ownK" type="number" min="0" step="0.01" class="w-s"></label>
-            <label class="f" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
+            <label class="f simple-only" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
             <label class="f" for="leadCap">March max<input id="leadCap" type="number" min="0" step="1000" class="w-m" placeholder="no limit"></label>
             <label class="f" for="lowTier">Low tiers, if room<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
           </div>
-          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. Opens at is the event timer when your first rally opens; the planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span> with this time. Your rally doesn't use a march queue.</p>
+          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. <span class="simple-only">Opens at is the event timer when your first rally opens; </span>the planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span><span class="adv-only"> (from your place in the launch order)</span>. Your rally doesn't use a march queue.</p>
         </div>
         <div class="grp">
           <h3 class="sub">Your buffs</h3>
@@ -194,7 +205,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
       <section class="card" aria-labelledby="h-leaders">
         <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
-        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Opens at</b> is the event timer when their first rally opens (for example 28:30), which lets the planner find two leaders one march can alternate between. </span><span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
+        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
       </section>
 
       <section class="card adv-only" aria-labelledby="h-measure">
@@ -228,6 +239,15 @@ td.miss{color:var(--warn);font-family:var(--body)}
           <p class="hint">Applies to every leader unless their Min or Cap says otherwise.</p>
         </div>
         <div class="grp rot-only adv-only">
+          <h3 class="sub">Launch order</h3>
+          <div class="row">
+            <label class="f" for="oFirst">First rally at<input id="oFirst" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
+            <label class="f" for="oStagger">Stagger<input id="oStagger" type="text" inputmode="numeric" class="w-s" placeholder="0:45"></label>
+          </div>
+          <div id="orderList" class="olist" aria-label="Launch order"></div>
+          <p class="hint">Drag leaders into the order their first rallies open; each opens one stagger after the one above. Tick <b>with above</b> when two open at the same time. Leaders below the line rally whenever: they're treated as opening at 30:00 and never share a march.</p>
+        </div>
+        <div class="grp rot-only adv-only">
           <h3 class="sub">Rally timing</h3>
           <div class="row">
             <label class="f" for="tWait">Rally wait<input id="tWait" type="text" inputmode="numeric" class="w-s" placeholder="5:00"></label>
@@ -237,7 +257,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
-          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. Enter each leader's <b>Opens at</b> time to use this; it assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. Each extra shared march is only used if it adds at least 2% damage.</p>
+          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. Each extra shared march is only used if it adds at least 2% damage.</p>
         </div>
         <details>
           <summary>Advanced: your troop stats</summary>
@@ -321,7 +341,7 @@ function renderTroops(){
   $('troopGrid').innerHTML=h;
 }
 function renderLeaders(){
-  let h='<div class="lrow head"><span>Name</span><span>Strength</span><span style="text-align:center">Joining</span><span class="delh"></span><div class="lopts"><span class="adv-only"><span class="rot-only">Opens at</span></span><span style="text-align:center"><span class="rot-only">Full early</span></span><span class="adv-only">Min</span><span class="adv-only">Cap</span></div></div>';
+  let h='<div class="lrow head"><span>Name</span><span>Strength</span><span style="text-align:center">Joining</span><span class="delh"></span><div class="lopts"><span style="text-align:center"><span class="rot-only">Full early</span></span><span class="adv-only">Min</span><span class="adv-only">Cap</span></div></div>';
   S.leaders.forEach((l,i)=>{
     h+=`<div class="lrow${l.on===false?' off':''}">
       <input type="text" id="ln-${i}" aria-label="Leader name" value="${esc(l.name)}">
@@ -329,7 +349,6 @@ function renderLeaders(){
       <span class="cb"><input type="checkbox" id="lo-${i}" aria-label="Joining this event"${l.on!==false?' checked':''}></span>
       <button type="button" class="ghost" data-del="${i}" aria-label="Remove leader">✕</button>
       <div class="lopts">
-        <span class="adv-only"><input type="text" inputmode="numeric" class="rot-only" id="lr-${i}" aria-label="First rally opens at" placeholder="mm:ss" value="${esc(l.at||'')}"></span>
         <span class="cb"><input type="checkbox" class="rot-only" id="le-${i}" aria-label="Full early"${l.early?' checked':''}></span>
         <span class="adv-only"><input type="number" id="lm-${i}" aria-label="Minimum" min="0" step="1000" placeholder="min" value="${l.min||''}"></span>
         <span class="adv-only"><input type="number" id="lp-${i}" aria-label="Cap" min="0" step="1000" placeholder="cap" value="${l.cap}"></span>
@@ -355,7 +374,7 @@ function renderToggles(){
 function renderInputs(){
   renderProfiles();renderTroops();renderLeaders();renderStats();
   $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
-  $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
+  $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
   $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
   $('meName').value=S.meName||'';$('mPresets').value=S.mPresets||'';$('mHits').value=S.mHits||'';
   renderToggles();
@@ -367,10 +386,10 @@ function readInputs(){
   for(let tier=1;tier<=TIERS;tier++)for(const t of TYPES){const e=$(`tr-${t}-${tier}`);if(e)S.troops[t][tier-1]=Math.max(0,Math.round(num(e.value,0)))}
   S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(10,Math.round(num($('formations').value,4))));
   S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.ownAt=$('ownAt').value.trim();S.lowTier=parseInt($('lowTier').value,10)||0;
-  S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
+  S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
   S.rotJoin=$('rotJoin').value.trim();deriveHits();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
-  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value;l.at=$(`lr-${i}`).value.trim()});
+  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
   for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0)}
   S.meName=$('meName').value;S.mPresets=$('mPresets').value;S.mHits=$('mHits').value;
 }
@@ -497,9 +516,10 @@ const EVENT=1800;
 function timing(){const a=!!store.advanced;return {W:a?(S.tWait??300):300,T:a?(S.tTravel??20):20}}
 function ralliesAt(t){const {W,T}=timing();return Math.max(0,Math.floor((t-W-T/2)/(W+T))+1)}
 function deriveHits(){
+  applyOrder();
   const {W,T}=timing();
   S.rounds=ralliesAt(EVENT);                                   // leaders without a time open at 30:00
-  S.leadHits=ralliesAt(Math.min(EVENT,secs(S.ownAt,EVENT)));
+  S.leadHits=ralliesAt(Math.min(EVENT,secs(S.ownAtEff,EVENT)));
   // a rotating march joins with `left` on the clock, so it is busy left+travel per hit;
   // its first chance is the first rally (opened at 30:00) once it is down to `left`
   const left=Math.max(0,Math.min(W,store.advanced?secs(S.rotJoin,210):210)),first=EVENT-(W-left);
@@ -519,10 +539,69 @@ function shareLimit(plans){
   return pick;
 }
 
+/* ---------- launch order (Advanced, Staggered) ----------
+   S.order lists rally leaders by id ('me' is your own rally): sched rows open one stagger apart from oFirst,
+   withPrev rows share the slot above; unscheduled rows rally whenever (treated as 30:00, never shared). */
+function ensureIds(){S.leaders.forEach(l=>{if(!l.id)l.id='l'+Math.random().toString(36).slice(2,9)})}
+function syncOrder(){
+  ensureIds();
+  if(!Array.isArray(S.order)){
+    // first time: build it from any opens-at times already entered, latest-opening last
+    const timed=S.leaders.filter(l=>l.at&&isFinite(secs(l.at,NaN))).map(l=>({id:l.id,t:secs(l.at,0)}));
+    if(S.leading&&S.ownAt&&isFinite(secs(S.ownAt,NaN)))timed.push({id:'me',t:secs(S.ownAt,0)});
+    timed.sort((a,b)=>b.t-a.t);
+    S.order=timed.map((x,k)=>({id:x.id,sched:true,withPrev:k>0&&x.t===timed[k-1].t}));
+    if(timed.length&&S.oFirst===undefined)S.oFirst=timed[0].t;
+  }
+  const ids=new Set(S.leaders.map(l=>l.id));if(S.leading)ids.add('me');
+  S.order=S.order.filter(o=>ids.has(o.id));
+  for(const id of ids)if(!S.order.some(o=>o.id===id))S.order.push({id,sched:false,withPrev:false});
+  // scheduled rows first, then the rest
+  S.order=[...S.order.filter(o=>o.sched),...S.order.filter(o=>!o.sched)];
+}
+function orderTimes(){
+  const first=S.oFirst??1800,stag=S.oStagger??45,out={};let slot=-1,k=0;
+  for(const o of S.order){if(!o.sched)continue;if(!(o.withPrev&&k>0))slot++;out[o.id]=first-slot*stag;k++}
+  return out;
+}
+// Advanced + Staggered: times come from the launch order; otherwise leaders open at 30:00 and you at your Opens at
+function applyOrder(){
+  syncOrder();
+  const on=store.advanced&&S.mode==='rot',t=on?orderTimes():{};
+  S.leaders.forEach(l=>{l.at=on&&t[l.id]!==undefined?mss(t[l.id]):''});
+  S.ownAtEff=on?(t.me!==undefined?mss(t.me):''):S.ownAt;
+}
+let odrag=null;
+function renderOrder(){
+  if(odrag||!$('orderList'))return;
+  syncOrder();const t=orderTimes(),name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
+  const off=id=>id!=='me'&&(S.leaders.find(l=>l.id===id)||{}).on===false;
+  let h='',k=0,div=false;
+  for(const o of S.order){
+    if(!o.sched&&!div){h+='<div class="odiv">Not on the timer</div>';div=true}
+    h+=`<div class="orow${off(o.id)?' off':''}" data-id="${esc(o.id)}">
+      <button type="button" class="ohandle" aria-label="Move ${esc(name(o.id))}" title="Drag, or use the arrow keys">⠿</button>
+      <span class="otime">${o.sched?mss(t[o.id]):'–'}</span>
+      <span class="oname">${esc(name(o.id))}</span>
+      ${o.sched&&k>0?`<label class="owith"><input type="checkbox" data-with${o.withPrev?' checked':''}>with above</label>`:'<span></span>'}
+    </div>`;
+    if(o.sched)k++;
+  }
+  if(!div)h+='<div class="odiv">Not on the timer</div>';
+  $('orderList').innerHTML=h;
+}
+function readOrder(){
+  const rows=[...$('orderList').children];let sched=true;const out=[];
+  for(const r of rows){if(r.classList.contains('odiv')){sched=false;continue}
+    const w=r.querySelector('[data-with]');out.push({id:r.dataset.id,sched,withPrev:sched&&!!(w&&w.checked)})}
+  S.order=out;
+}
+function orderChanged(){readOrder();renderOrder();persist();compute()}
+
 // How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
 // one per wait+travel since leaders resend straight away; otherwise the Rallies per leader setting.
 function ralliesFor(l){
-  if(!store.advanced||!l.at)return S.rounds;
+  if(!store.advanced||S.mode!=='rot'||!l.at)return S.rounds;
   const t=secs(l.at,NaN);if(!isFinite(t))return S.rounds;
   return Math.min(S.rounds,ralliesAt(t));
 }
@@ -676,7 +755,7 @@ function equalValue(plan,its,M){
 /* ---------- results ---------- */
 let lastText='';
 function compute(){
-  deriveHits();
+  deriveHits();renderOrder();
   const its=items(),T=its.reduce((a,b)=>a+b.n,0);
   $('troopTotal').textContent=fmt(T);
   const warn=[];
@@ -828,8 +907,22 @@ function changed(){readInputs();persist();clearTimeout(timer);timer=setTimeout((
 document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed()});
 document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()});
 $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
-$('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});renderLeaders();renderToggles();persist();compute()});
+$('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
+// launch order: drag by the handle (mouse or touch), or arrow keys on the handle; tick "with above" to share a slot
+$('orderList').addEventListener('pointerdown',e=>{const h=e.target.closest('.ohandle');if(!h)return;e.preventDefault();
+  h.setPointerCapture(e.pointerId);odrag=h.closest('.orow');odrag.classList.add('dragging')});
+$('orderList').addEventListener('pointermove',e=>{if(!odrag)return;const list=$('orderList');
+  let before=null;for(const r of list.children){if(r===odrag)continue;const b=r.getBoundingClientRect();if(e.clientY<b.top+b.height/2){before=r;break}}
+  if(before!==odrag.nextSibling)list.insertBefore(odrag,before)});
+const endDrag=()=>{if(!odrag)return;odrag.classList.remove('dragging');odrag=null;orderChanged()};
+$('orderList').addEventListener('pointerup',endDrag);$('orderList').addEventListener('pointercancel',endDrag);
+$('orderList').addEventListener('keydown',e=>{const h=e.target.closest('.ohandle');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const r=h.closest('.orow'),id=r.dataset.id,list=$('orderList');
+  if(e.key==='ArrowUp'&&r.previousElementSibling)list.insertBefore(r,r.previousElementSibling);
+  if(e.key==='ArrowDown'&&r.nextElementSibling)list.insertBefore(r.nextElementSibling,r);
+  orderChanged();const again=[...list.querySelectorAll('.orow')].find(x=>x.dataset.id===id);if(again)again.querySelector('.ohandle').focus()});
+$('orderList').addEventListener('change',e=>{if(e.target.matches('[data-with]'))orderChanged()});
 $('leadNo').addEventListener('click',()=>{readInputs();S.leading=false;renderToggles();persist();compute()});
 $('viewSimple').addEventListener('click',()=>{readInputs();store.advanced=false;renderToggles();persist();compute()});
 $('viewAdv').addEventListener('click',()=>{readInputs();store.advanced=true;renderToggles();persist();compute()});
