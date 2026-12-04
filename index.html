@@ -133,7 +133,7 @@ tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
 .altbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-align:left;cursor:pointer}
 .altbtn:hover{text-decoration:underline}
 .alts li.best .altbtn{color:var(--ink)}
-.alts .tag{font-size:.72rem;color:var(--good);font-weight:600;margin-left:6px}
+.alts .tag{font-size:.72rem;color:var(--good);font-weight:600;margin-left:6px;white-space:nowrap;display:inline-block}
 .alts .tag.muted{color:var(--muted);font-weight:500}
 textarea{font-family:var(--mono);font-size:.8rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;resize:vertical}
 td.miss{color:var(--warn);font-family:var(--body)}
@@ -264,7 +264,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
-          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless one shared march adds at least 2%, or the plan with the most damage adds 3% on top of that.</p>
+          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march to it adds at least 2%, or the plan with the most damage adds 3% on top of that.</p>
         </div>
         <details>
           <summary>Advanced: your troop stats</summary>
@@ -441,11 +441,11 @@ function enumeratePlans(T){
       groups.push({role:'share',label:`${A.name||'Leader'} + ${B.name||'Leader'}`,m:1,hits:h,k:w/h,w,cap:Math.min(A.capN,B.capN),lo:Math.max(A.minN,B.minN),late})}
     if(nRot>0)groups.push({role:'rot',label:'Rotating',m:nRot,hits,k:kPool,w:hits*kPool,cap:jc,lo:rotMin,avoid});
     if(!groups.length)return;
-    const fitted=fitFormations(groups);if(!fitted)return;
+    const raw=groups.slice(),fitted=fitFormations(groups,T,false);if(!fitted)return;
     groups.splice(0,groups.length,...fitted);
     const wf=waterfill(groups,T);
     if(!wf)return;
-    plans.push({groups,proxy:wf.v});
+    plans.push({groups,proxy:wf.v,raw});
   };
   if(S.mode==='sync'){
     const order=rows.map((r,ri)=>ri).sort((a,b)=>rows[b].k-rows[a].k);
@@ -498,20 +498,35 @@ function enumeratePlans(T){
 }
 
 // Merge marches onto shared presets until the plan uses no more formations than wanted. Your rally keeps its own.
-// Marches sharing one preset are one group: value = (sum of m*w) * f(preset), so its weight is the m-weighted mean.
-function fitFormations(groups){
+// Marches sharing one preset are one group: value = (sum of m*w) * f(preset), so its weight is the m-weighted mean,
+// and its cap is the lowest of theirs. The quick pass merges the neighbours most alike in weight and cap; the exact pass
+// (for the plans that get fully optimized) tries every pair and keeps the merge that loses the least damage, so a 70k
+// leader isn't squeezed into a 45k joiner preset when merging two small groups would cost less.
+function mergeGroups(a,b){
+  const m=a.m+b.m,parts=[...(a.parts||[a]),...(b.parts||[b])];
+  const g={role:'mix',parts,label:parts.map(partName).join(', '),m,w:(a.m*a.w+b.m*b.w)/m,hits:(a.m*a.hits+b.m*b.hits)/m,
+    cap:Math.min(a.cap,b.cap),lo:Math.max(a.lo||0,b.lo||0)};
+  g.k=g.hits?g.w/g.hits:0;
+  return g.lo>g.cap?null:g;
+}
+function fitFormations(groups,T,exact){
   const F=S.formations??4;
-  const lead=groups.filter(g=>g.role==='lead'),rest=groups.filter(g=>g.role!=='lead').sort((a,b)=>b.w-a.w);
+  const lead=groups.filter(g=>g.role==='lead');let rest=groups.filter(g=>g.role!=='lead').sort((a,b)=>b.w-a.w);
   const room=F-lead.length;
   if(rest.length&&room<1)return null;
   while(rest.length>room){
-    let j=0;for(let i=1;i<rest.length-1;i++)if(rest[i].w/rest[i+1].w<rest[j].w/rest[j+1].w)j=i;   // closest weights
-    const a=rest[j],b=rest[j+1],m=a.m+b.m,parts=[...(a.parts||[a]),...(b.parts||[b])];
-    const g={role:'mix',parts,label:parts.map(partName).join(', '),m,w:(a.m*a.w+b.m*b.w)/m,hits:(a.m*a.hits+b.m*b.hits)/m,
-      cap:Math.min(a.cap,b.cap),lo:Math.max(a.lo||0,b.lo||0)};
-    g.k=g.hits?g.w/g.hits:0;
-    if(g.lo>g.cap)return null;
-    rest.splice(j,2,g);
+    if(!exact){
+      const unlike=(a,b)=>(a.w/b.w)*(Math.max(a.cap,b.cap)/Math.min(a.cap,b.cap));
+      let j=0;for(let i=1;i<rest.length-1;i++)if(unlike(rest[i],rest[i+1])<unlike(rest[j],rest[j+1]))j=i;
+      const g=mergeGroups(rest[j],rest[j+1]);if(!g)return null;rest.splice(j,2,g);continue}
+    let best=null;
+    for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++){
+      const g=mergeGroups(rest[i],rest[j]);if(!g)continue;
+      const next=rest.filter((_,k)=>k!==i&&k!==j);next.splice(i,0,g);
+      const wf=waterfill([...lead,...next],T);if(!wf)continue;
+      if(!best||wf.v>best.v)best={v:wf.v,next}}
+    if(!best)return null;
+    rest=best.next;
   }
   return [...lead,...rest];
 }
@@ -543,6 +558,7 @@ function pinCount(p){return p.groups.reduce((n,g)=>n+(g.role==='pin'?g.m:g.role=
 // one shared march must add 2% over the simple plan, and the plan with the most damage must add 3% over that pick.
 const SHARE_GAIN=1.02,COMPLEX_GAIN=1.03;
 function isSimple(p){return S.mode==='sync'||(shareCount(p)===0&&pinCount(p)<=2)}
+function isOneShare(p){return shareCount(p)===1&&pinCount(p)<=2}   // the simple plan plus one shared march
 
 
 /* ---------- launch order (Advanced, Staggered) ----------
@@ -796,14 +812,17 @@ function compute(){
   const mUsed=p=>p.groups.reduce((s,g)=>s+(g.role==='lead'?0:g.m),0);
   // also the best two at each effort level (presets plus shared marches), so simpler options show up in Other plans
   const effortOf=p=>p.groups.length+shareCount(p),perEffort={};
-  const perKind={},kindOf=p=>isSimple(p)?'simple':shareCount(p)===1?'share':'other';
+  const perKind={},kindOf=p=>isSimple(p)?'simple':isOneShare(p)?'share':'other';
   for(const pass of [-1,0,1,2])for(const p of plans){if(cands.length>=40)break;const n=planName(p);if(seenC.has(n))continue;
     const key=shareCount(p)+'/'+mUsed(p),e=effortOf(p),k=kindOf(p);
     if(pass===-1&&(perKind[k]||0)>=4)continue;if(pass===0&&(perKey[key]||0)>=3)continue;if(pass===1&&(perEffort[e]||0)>=2)continue;
     perKind[k]=(perKind[k]||0)+1;
     seenC.add(n);perKey[key]=(perKey[key]||0)+1;perEffort[e]=(perEffort[e]||0)+1;cands.push(p)}
-  const opt=cands.map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
-  const kinds={most:opt[0],simple:opt.find(o=>isSimple(o.p)),share:opt.find(o=>shareCount(o.p)===1)};
+  // redo the formation merges exactly for these
+  const refit=p=>{if(!p.raw||p.raw.length===p.groups.length)return p;const g=fitFormations(p.raw,T,true),wf=g&&waterfill(g,T);
+    return wf&&wf.v>p.proxy?{groups:g,proxy:wf.v,raw:p.raw}:p};
+  const opt=[...new Map(cands.map(refit).map(p=>[planName(p),p])).values()].map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
+  const kinds={most:opt[0],simple:opt.find(o=>isSimple(o.p)),share:opt.find(o=>isOneShare(o.p))};
   let bestTop=kinds.simple||kinds.share||kinds.most;
   if(kinds.share&&kinds.share.r.value>=bestTop.r.value*SHARE_GAIN)bestTop=kinds.share;
   if(kinds.most.r.value>=bestTop.r.value*COMPLEX_GAIN)bestTop=kinds.most;
@@ -865,7 +884,7 @@ function compute(){
   if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:[]});
   alts.sort((a,b)=>b.v-a.v);
   const bestName=planName(best.p),topName=planName(bestTop.p);
-  if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p)}]))};
+  if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p),mixes:o.p.groups.filter(g=>g.role==='mix').map(g=>({label:g.label,caps:g.parts.map(x=>x.cap)}))}]))};
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.kinds.map(k=>`<span class="tag muted">${k}</span>`).join('')}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets

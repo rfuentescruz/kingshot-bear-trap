@@ -73,6 +73,7 @@ test('Other plans shows the simple, one-share and most-damage plans, and recomme
     expect(k.simple.shares, at).toBe(0);
     expect(k.simple.pins, at).toBeLessThanOrEqual(2);
     if (k.share) expect(k.share.shares, at).toBe(1);
+    if (k.share) expect(k.share.pins, at).toBeLessThanOrEqual(2);
     if (p.shareOn === false) expect(k.share, at).toBeUndefined();
     let pick = k.simple;
     if (k.share && k.share.v >= pick.v * 1.02) pick = k.share;
@@ -108,4 +109,18 @@ test('Simple view hides advanced settings and Advanced shows them', async ({ pag
   await page.click('#viewAdv');
   await expect(page.locator('#orderList')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// regression: merging plans down to the number of formations used to put a 70k leader into a 45k joiner preset
+test('fitting into fewer formations never squeezes a 70k leader into a 45k preset here (any listed plan)', async ({ page }) => {
+  const st = guild({ marches: 6 });
+  for (const n of ['Raistlin', 'MAGVAI', 'Dipa']) st.leaders.find(l => l.name === n).early = true;
+  await open(page, st);
+  for (const p of [{ rotJoin: '2:45' }, { rotJoin: '3:30' }, { marches: 7, rotJoin: '3:30' }, { formations: 3, rotJoin: '3:30' }]) {
+    const groups = await page.evaluate(p => {
+      const t = window.__plannerTest; Object.assign(t.S, p); t.compute();
+      return Object.values(t.last.kinds).flatMap(k => k.mixes);
+    }, p);
+    for (const g of groups) expect(new Set(g.caps).size, `${JSON.stringify(p)}: ${g.label}`).toBe(1);
+  }
 });
