@@ -126,7 +126,9 @@ tr.total td{font-weight:600;border-top:2px solid var(--line);border-bottom:0}
 tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
 .alts{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:.88rem}
 .alts li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted var(--line);padding:3px 0}
-.alts li.best{font-weight:600}
+.alts li.best .altbtn{font-weight:600}
+.altmain{min-width:0}
+.altdesc{font-size:.8rem;color:var(--muted);margin-top:1px}
 .warnbox{border-left:3px solid var(--warn);padding:6px 10px;background:var(--sunk);font-size:.86rem;color:var(--ink)}
 .notes{font-size:.82rem;color:var(--muted);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .toast{font-size:.8rem;color:var(--good);min-height:1em}
@@ -277,7 +279,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
 
     <div class="col results">
       <section class="card" aria-labelledby="h-plan">
-        <div class="card-head"><h2 id="h-plan">Best plan</h2><span class="hint" id="planLine"></span><button type="button" id="backBest" hidden>Back to best plan</button></div>
+        <div class="card-head"><h2 id="h-plan">Recommended plan</h2><span class="hint" id="planLine"></span><button type="button" id="backBest" hidden>Back to recommended</button></div>
         <div class="verdict"><span class="big" id="gain">–</span><span class="pm mono" id="gainPm" hidden>± <span id="gainPmV"></span></span><span class="hint" id="gainWhy" hidden>(varies with leader and joiner buffs per rally)</span><span class="hint" id="gainNote">more damage than splitting troops equally across the same marches</span></div>
         <div class="marches" id="marchCards"></div>
         <div id="warnings"></div>
@@ -292,7 +294,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
       </section>
 
       <section class="card" aria-labelledby="h-alts">
-        <div class="card-head"><h2 id="h-alts">Other plans</h2><span class="hint">Tap one to use its presets · event damage vs the best plan</span></div>
+        <div class="card-head"><h2 id="h-alts">Plans</h2><span class="hint">Tap one to use its presets · event damage vs the recommended plan</span></div>
         <ul class="alts" id="alts"></ul>
         <ul class="notes">
           <li>Damage per march = leader strength × hits × √troops, separately for each troop type.</li>
@@ -670,6 +672,21 @@ function sharePairs(rows){
   return out.sort((p,q)=>q.score-p.score).slice(0,10);
 }
 
+// plain-words summary of a plan for the Plans card, e.g. "Kohljupp ↔ Jorgen share a march · Pin Raistlin · 3 rotating"
+// or "Pin Jorgen + Pin Raistlin on one preset · 2 rotating"
+function planDesc(p){
+  const skip=g=>g.avoid&&g.avoid.length?` (skip ${g.avoid.join(', ')})`:'';
+  const short=g=>g.role==='rot'?`${g.m} rotating`:g.role==='share'?`${g.label.replace(' + ',' ↔ ')} shared`:`Pin ${partName(g)}`;
+  const parts=[];
+  for(const g of p.groups){
+    if(g.role==='pin')parts.push(`Pin ${g.label}${g.m>1?' ×'+g.m:''}`);
+    else if(g.role==='share')parts.push(`${g.label.replace(' + ',' ↔ ')} share a march`);
+    else if(g.role==='mix')parts.push(`${g.parts.map(short).join(' + ')} on one preset`);
+    else if(g.role==='rot')parts.push(`${g.m} rotating${skip(g)}`);
+  }
+  const t=parts.join(' · ')||'Only your rally';
+  return t[0].toUpperCase()+t.slice(1);
+}
 function planName(p){
   const parts=[];
   for(const g of p.groups){
@@ -810,7 +827,7 @@ function compute(){
   // then the next best overall, up to 40
   const cands=[],seenC=new Set(),perKey={};
   const mUsed=p=>p.groups.reduce((s,g)=>s+(g.role==='lead'?0:g.m),0);
-  // also the best two at each effort level (presets plus shared marches), so simpler options show up in Other plans
+  // also the best two at each effort level (presets plus shared marches), so simpler options show up in Plans
   const effortOf=p=>p.groups.length+shareCount(p),perEffort={};
   const perKind={},kindOf=p=>isSimple(p)?'simple':isOneShare(p)?'share':'other';
   for(const pass of [-1,0,1,2])for(const p of plans){if(cands.length>=40)break;const n=planName(p);if(seenC.has(n))continue;
@@ -828,7 +845,7 @@ function compute(){
   if(kinds.most.r.value>=bestTop.r.value*COMPLEX_GAIN)bestTop=kinds.most;
   let best=bestTop,chosen=false;
   if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=opt.find(o=>planName(o.p)===S.planChoice)||(()=>{const p=plans.find(p=>planName(p)===S.planChoice);return p&&{p,r:optimize(p,its,M)}})();if(cp){best=cp;chosen=true}}
-  $('h-plan').textContent=chosen?'Chosen plan':'Best plan';$('backBest').hidden=!chosen;
+  $('h-plan').textContent=chosen?'Chosen plan':'Recommended plan';$('backBest').hidden=!chosen;
   const eqv=equalValue(best.p,its,M);
   const gain=isFinite(eqv)&&eqv>0?(best.r.value/eqv-1)*100:0;
   $('gain').textContent=(gain>=0.05?'+':'')+gain.toFixed(gain<10?1:0)+'%';
@@ -869,30 +886,25 @@ function compute(){
   for(const {g,gi} of cols){if(g.role==='home')continue;lines.push(`${colName(g).replace(/&amp;/g,'&')} (${fmt(P[gi].reduce((a,b)=>a+b,0))})`);its.forEach((it,i)=>{if(P[gi][i]>0)lines.push(`  T${it.tier} ${TNAME[it.t]}: ${fmt(P[gi][i])}`)});}
   lastText=lines.join('\n');
 
-  // alternatives
-  // Skip a plan when one already listed needs the same effort (presets to set up, plus shared marches to juggle)
-  // and does within half a percent of its damage. The best plan and the one in use are always listed.
-  // Plans with more shared marches than are worth it (under 2% each) can score above the best: they're tagged.
-  // Other plans: the simple plan, the best with one shared march and the one with the most damage (one row each),
+  // Plans card: Simple, Simple + shared march and Max damage (one row each),
   // plus the plan in use if it's none of those
   const bp=bestTop.r.value,alts=[];
   // simplest first; a more complex plan only gets its own row if it beats the simpler ones by more than half a percent
-  for(const [k,label] of [['simple','simple'],['share','one shared march'],['most','most damage']]){const o=kinds[k];if(!o)continue;
+  for(const [k,label] of [['simple','Simple'],['share','Simple + shared march'],['most','Max damage']]){const o=kinds[k];if(!o)continue;
     const n=planName(o.p),a=alts.find(x=>x.n===n);if(a){a.kinds.push(label);continue}
     if(o!==bestTop&&alts.some(x=>o.r.value<x.v*1.005))continue;
-    alts.push({n,v:o.r.value,kinds:[label]})}
-  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:[]});
-  alts.sort((a,b)=>b.v-a.v);
+    alts.push({n,v:o.r.value,kinds:[label],d:planDesc(o.p)})}
+  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:['Your pick'],d:planDesc(best.p)});
   const bestName=planName(best.p),topName=planName(bestTop.p);
   if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p),mixes:o.p.groups.filter(g=>g.role==='mix').map(g=>({label:g.label,caps:g.parts.map(x=>x.cap)}))}]))};
-  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.kinds.map(k=>`<span class="tag muted">${k}</span>`).join('')}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
+  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><div class="altmain"><div><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.kinds[0])}</button>${a.kinds.slice(1).map(k=>`<span class="tag muted">also ${esc(k.toLowerCase())}</span>`).join('')}${a.n===topName?'<span class="tag">recommended</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</div><div class="altdesc">${esc(a.d)}</div></div><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
   let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,M)});
   $('gainPm').hidden=$('gainWhy').hidden=!S.calScale;
   if(S.calScale){const est=bestRaw*S.calScale;$('gain').textContent=fmtM(est);$('gainPmV').textContent=est*0.05>=1e6?(est*0.05/1e6).toFixed(1)+'M':fmtM(est*0.05);$('gain').className='big';
     $('gainNote').textContent=`expected per event${gain>0.05?` · ${gain.toFixed(1)}% more than an even split across the same marches`:''}${S.buffA||S.buffL?` · includes +${S.buffA||0}% attack, +${S.buffL||0}% lethality buffs`:''}${S.calHit?` · calibrated on your rally averaging ${fmtM(S.calHit)} a hit`:''}`}
-  if(chosen)$('gainNote').textContent+=` · ${(100*best.r.value/bestTop.r.value).toFixed(1)}% of the best plan`;
+  if(chosen)$('gainNote').textContent+=` · ${(100*best.r.value/bestTop.r.value).toFixed(1)}% of the recommended plan`;
 }
 
 const fmtM=n=>n>=1e6?(n/1e6).toFixed(2)+'M':Math.round(n/1e3).toLocaleString('en-US')+'k';
