@@ -79,14 +79,20 @@ body:not(.simple) .simple-only{display:none!important}
 /* Simple view has fewer columns, so its one-line layout fits a narrower card */
 @container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,260px) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
 .olist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.orow{display:grid;grid-template-columns:34px 52px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 10px 5px 4px;border-top:1px solid var(--line);background:var(--surface)}
-.orow:first-child{border-top:0}
-.orow.off .oname{opacity:.5}
-.orow.dragging{box-shadow:0 4px 14px rgba(0,0,0,.18);position:relative;z-index:2}
-.ohandle{cursor:grab;touch-action:none;background:none;border:0;padding:4px;color:var(--muted);font-size:1.1rem;line-height:1}
+.oslot{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;padding:6px 10px;min-height:42px;border-top:1px solid var(--line);background:var(--surface)}
+.oslot:first-child{border-top:0}
+.ochips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ochip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 8px;background:var(--bg);color:var(--ink);font:inherit;font-size:.86rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ochip::before{content:'⠿';color:var(--muted);margin-right:6px}
+.ochip.me{border-color:var(--accent);background:var(--accent-soft)}
+.ochip.off{opacity:.5}
+.ochip.lifted{opacity:.3}
+.oghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:grabbing}
+.ohint{color:var(--muted);font-size:.8rem}
+.oslot.onew{background:var(--sunk)}
+.oslot.otarget{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.oslot.ogap{box-shadow:inset 0 3px 0 var(--accent)}
 .otime{font-family:var(--mono,monospace);font-size:.88rem}
-.oname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.owith{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
 .odiv{padding:6px 10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-top:1px solid var(--line)}
 .lrow.off input[type=text],.lrow.off input[type=number]{opacity:.45}
 .lrow.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -128,6 +134,7 @@ tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
 .altbtn:hover{text-decoration:underline}
 .alts li.best .altbtn{color:var(--ink)}
 .alts .tag{font-size:.72rem;color:var(--good);font-weight:600;margin-left:6px}
+.alts .tag.muted{color:var(--muted);font-weight:500}
 textarea{font-family:var(--mono);font-size:.8rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;resize:vertical}
 td.miss{color:var(--warn);font-family:var(--body)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -245,7 +252,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="oStagger">Stagger<input id="oStagger" type="text" inputmode="numeric" class="w-s" placeholder="0:45"></label>
           </div>
           <div id="orderList" class="olist" aria-label="Launch order"></div>
-          <p class="hint">Drag leaders into the order their first rallies open; each opens one stagger after the one above. Tick <b>with above</b> when two open at the same time. Leaders below the line rally whenever: they're treated as opening at 30:00 and never share a march.</p>
+          <p class="hint">Each row is a time slot, one stagger after the row above. Drag a leader onto a row to open with the leaders already there, or between rows to give it a slot of its own; arrow keys move it one step. Leaders under <b>Not on the timer</b> rally whenever: they're treated as opening at 30:00 and never share a march.</p>
         </div>
         <div class="grp rot-only adv-only">
           <h3 class="sub">Rally timing</h3>
@@ -533,8 +540,9 @@ function shareOn(){return S.shareOn!==undefined?!!S.shareOn:S.maxShare!==0}
 const SHARE_GAIN=1.02;   // each extra shared march must add at least 2%
 function shareCount(p){return p.groups.reduce((n,g)=>n+(g.role==='share'?1:g.role==='mix'?g.parts.filter(x=>x.role==='share').length:0),0)}
 // the most shared marches worth their trouble: step up only while the best plan with more shares beats the current pick by 2%
-function shareLimit(plans){
-  const best=[];for(const p of plans){const k=shareCount(p);if(!(best[k]>=p.proxy))best[k]=p.proxy}
+// (judged on fully optimized plans: {p,r})
+function shareLimit(opt){
+  const best=[];for(const o of opt){const k=shareCount(o.p);if(!(best[k]>=o.r.value))best[k]=o.r.value}
   let pick=0;for(let k=1;k<best.length;k++)if(best[k]!==undefined&&(best[pick]===undefined||best[k]>=best[pick]*SHARE_GAIN))pick=k;
   return pick;
 }
@@ -571,32 +579,52 @@ function applyOrder(){
   S.leaders.forEach(l=>{l.at=on&&t[l.id]!==undefined?mss(t[l.id]):''});
   S.ownAtEff=on?(t.me!==undefined?mss(t.me):''):S.ownAt;
 }
+// slots: rows of ids opening together; off: leaders not on the timer
+function orderSlots(){const slots=[],off=[];for(const o of S.order){if(!o.sched){off.push(o.id);continue}
+  if(o.withPrev&&slots.length)slots[slots.length-1].push(o.id);else slots.push([o.id])}return {slots,off}}
+function setSlots(slots,off){S.order=[];slots.filter(x=>x.length).forEach(x=>x.forEach((id,k)=>S.order.push({id,sched:true,withPrev:k>0})));
+  off.forEach(id=>S.order.push({id,sched:false,withPrev:false}))}
 let odrag=null;
 function renderOrder(){
   if(odrag||!$('orderList'))return;
-  syncOrder();const t=orderTimes(),name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
-  const off=id=>id!=='me'&&(S.leaders.find(l=>l.id===id)||{}).on===false;
-  let h='',k=0,div=false;
-  for(const o of S.order){
-    if(!o.sched&&!div){h+='<div class="odiv">Not on the timer</div>';div=true}
-    h+=`<div class="orow${off(o.id)?' off':''}" data-id="${esc(o.id)}">
-      <button type="button" class="ohandle" aria-label="Move ${esc(name(o.id))}" title="Drag, or use the arrow keys">⠿</button>
-      <span class="otime">${o.sched?mss(t[o.id]):'–'}</span>
-      <span class="oname">${esc(name(o.id))}</span>
-      ${o.sched&&k>0?`<label class="owith"><input type="checkbox" data-with${o.withPrev?' checked':''}>with above</label>`:'<span></span>'}
-    </div>`;
-    if(o.sched)k++;
-  }
-  if(!div)h+='<div class="odiv">Not on the timer</div>';
+  syncOrder();const name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
+  const isOff=id=>id!=='me'&&(S.leaders.find(l=>l.id===id)||{}).on===false;
+  const {slots,off}=orderSlots(),first=S.oFirst??1800,stag=S.oStagger??45;
+  const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isOff(id)?' off':''}" data-id="${esc(id)}" title="Drag, or use the arrow keys">${esc(name(id))}</button>`;
+  let h=slots.map((x,i)=>`<div class="oslot" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.map(chip).join('')}</div></div>`).join('');
+  h+=`<div class="oslot onew" data-slot="new"><span class="otime">${mss(Math.max(0,first-slots.length*stag))}</span><div class="ochips"><span class="ohint">Drop here for the next slot</span></div></div>`;
+  h+=`<div class="odiv">Not on the timer</div><div class="oslot ooff" data-slot="off"><span class="otime">–</span><div class="ochips">${off.length?off.map(chip).join(''):'<span class="ohint">Drop here to rally whenever</span>'}</div></div>`;
   $('orderList').innerHTML=h;
 }
-function readOrder(){
-  const rows=[...$('orderList').children];let sched=true;const out=[];
-  for(const r of rows){if(r.classList.contains('odiv')){sched=false;continue}
-    const w=r.querySelector('[data-with]');out.push({id:r.dataset.id,sched,withPrev:sched&&!!(w&&w.checked)})}
-  S.order=out;
+// where a drop at (x,y) lands: {slot:i} joins row i, {gap:i} makes a new row before row i, {off:true} takes it off the timer
+function orderTarget(y){
+  const rows=[...$('orderList').querySelectorAll('.oslot')];
+  for(const r of rows){const b=r.getBoundingClientRect(),k=r.dataset.slot;
+    if(k==='off'){if(y>=b.top-12)return {off:true,el:r};continue}
+    if(k==='new'){if(y<b.bottom)return {gap:+r.previousElementSibling?.dataset.slot+1||0,el:r,gapEl:r};continue}
+    if(y<b.bottom){const i=+k,edge=Math.min(12,b.height*.3);
+      if(y<b.top+edge)return {gap:i,gapEl:r};
+      if(y>b.bottom-edge){const nx=r.nextElementSibling;return {gap:i+1,gapEl:nx}}
+      return {slot:i,el:r}}}
+  return {off:true,el:rows[rows.length-1]};
 }
-function orderChanged(){readOrder();renderOrder();persist();compute()}
+function moveOrder(id,t){
+  const {slots,off}=orderSlots();
+  const strip=a=>{const j=a.indexOf(id);if(j>=0)a.splice(j,1)};slots.forEach(strip);strip(off);   // empties stay so indexes hold
+  if(t.off)off.push(id);else if(t.slot!==undefined)slots[t.slot].push(id);else slots.splice(t.gap,0,[id]);
+  setSlots(slots,off);
+}
+// keyboard: one step walks gap, row, gap, row… then off the timer
+function stepOrder(id,dir){
+  const o=orderSlots();let cur;const si=o.slots.findIndex(x=>x.includes(id)),wasAlone=si>=0&&o.slots[si].length===1;
+  const slots=o.slots.map(x=>x.filter(y=>y!==id)).filter(x=>x.length),off=o.off.filter(y=>y!==id);
+  const P=[];slots.forEach((_,i)=>P.push({gap:i},{slot:i}));P.push({gap:slots.length},{off:true});
+  if(si<0)cur=P.length-1;else if(wasAlone)cur=P.findIndex(p=>p.gap===si);else cur=P.findIndex(p=>p.slot===si);
+  const nx=P[Math.max(0,Math.min(P.length-1,cur+dir))];
+  if(nx.off)off.push(id);else if(nx.slot!==undefined)slots[nx.slot].push(id);else slots.splice(nx.gap,0,[id]);
+  setSlots(slots,off);
+}
+function orderChanged(){renderOrder();persist();compute()}
 
 // How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
 // one per wait+travel since leaders resend straight away; otherwise the Rallies per leader setting.
@@ -763,12 +791,17 @@ function compute(){
   const plans=enumeratePlans(T);
   if(!plans.length){$('warnings').innerHTML='<p class="warnbox">Add at least one leader, or turn on leading your own rally.</p>';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('gain').textContent='–';return}
   const M=typeMult();
-  // refine the top few plans with the full tier model, pick the best
-  const lim=shareLimit(plans),pool=plans.filter(p=>shareCount(p)<=lim);
-  const top=pool.slice(0,4).map(p=>{const r=optimize(p,its,M);return {p,r}});
-  top.sort((a,b)=>b.r.value-a.r.value);
-  const bestTop=top[0];let best=bestTop,chosen=false;
-  if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=plans.find(p=>planName(p)===S.planChoice);if(cp){best={p:cp,r:optimize(cp,its,M)};chosen=true}}
+  // The quick estimate only ranks plans roughly, so refine many with the full tier model (about 5 ms each):
+  // the top few for each mix of marches used and shared marches (the quick estimate overrates extra marches),
+  // then the next best overall, up to 36
+  const cands=[],seenC=new Set(),perKey={};
+  const mUsed=p=>p.groups.reduce((s,g)=>s+(g.role==='lead'?0:g.m),0);
+  for(const pass of [0,1])for(const p of plans){if(cands.length>=36)break;const n=planName(p);if(seenC.has(n))continue;
+    const key=shareCount(p)+'/'+mUsed(p);if(pass===0&&(perKey[key]||0)>=3)continue;seenC.add(n);perKey[key]=(perKey[key]||0)+1;cands.push(p)}
+  const opt=cands.map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
+  const lim=shareLimit(opt);
+  const bestTop=opt.find(o=>shareCount(o.p)<=lim);let best=bestTop,chosen=false;
+  if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=opt.find(o=>planName(o.p)===S.planChoice)||(()=>{const p=plans.find(p=>planName(p)===S.planChoice);return p&&{p,r:optimize(p,its,M)}})();if(cp){best=cp;chosen=true}}
   $('h-plan').textContent=chosen?'Chosen plan':'Best plan';$('backBest').hidden=!chosen;
   const eqv=equalValue(best.p,its,M);
   const gain=isFinite(eqv)&&eqv>0?(best.r.value/eqv-1)*100:0;
@@ -813,16 +846,16 @@ function compute(){
   // alternatives
   // Skip a plan when one already listed needs the same effort (presets to set up, plus shared marches to juggle)
   // and does within half a percent of its damage. The best plan and the one in use are always listed.
-  const seen=new Set(),alts=[],kept=[],ref=bestTop.p.proxy;
-  const effort=p=>p.groups.filter(g=>g.role!=='home').length+p.groups.filter(g=>g.role==='share').length;
+  // Plans with more shared marches than are worth it (under 2% each) can score above the best: they're tagged.
+  const alts=[],kept=[],bp=bestTop.r.value;
+  const effort=p=>p.groups.filter(g=>g.role!=='home').length+shareCount(p);
   const keep=new Set([planName(bestTop.p),planName(best.p)]);
-  for(const p of plans){const n=planName(p);if(seen.has(n))continue;seen.add(n);
-    const pct=100*p.proxy/ref,e=effort(p);
+  for(const o of opt){const n=planName(o.p),pct=100*o.r.value/bp,e=effort(o.p);
     if(!keep.has(n)&&kept.some(k=>k.e===e&&Math.abs(k.pct-pct)<0.5))continue;
-    kept.push({e,pct});alts.push({n,v:p.proxy});if(alts.length>=8)break}
-  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.p.proxy});
-  const bestName=planName(best.p),topName=planName(bestTop.p),bp=bestTop.p.proxy;
-  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
+    kept.push({e,pct});alts.push({n,v:o.r.value,over:shareCount(o.p)>lim&&o.r.value>bp*1.0005});if(alts.length>=8)break}
+  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,over:shareCount(best.p)>lim&&best.r.value>bp*1.0005});
+  const bestName=planName(best.p),topName=planName(bestTop.p);
+  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.over?'<span class="tag muted" title="Each extra shared march has to add 2% to be picked">sharing gains under 2%</span>':''}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
   let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,M)});
@@ -909,20 +942,23 @@ document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()})
 $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
-// launch order: drag by the handle (mouse or touch), or arrow keys on the handle; tick "with above" to share a slot
-$('orderList').addEventListener('pointerdown',e=>{const h=e.target.closest('.ohandle');if(!h)return;e.preventDefault();
-  h.setPointerCapture(e.pointerId);odrag=h.closest('.orow');odrag.classList.add('dragging')});
-$('orderList').addEventListener('pointermove',e=>{if(!odrag)return;const list=$('orderList');
-  let before=null;for(const r of list.children){if(r===odrag)continue;const b=r.getBoundingClientRect();if(e.clientY<b.top+b.height/2){before=r;break}}
-  if(before!==odrag.nextSibling)list.insertBefore(odrag,before)});
-const endDrag=()=>{if(!odrag)return;odrag.classList.remove('dragging');odrag=null;orderChanged()};
+// launch order: drag a leader chip (mouse or touch) onto a row or between rows, or arrow keys on the chip
+$('orderList').addEventListener('pointerdown',e=>{const c=e.target.closest('.ochip');if(!c||e.button>0)return;e.preventDefault();
+  c.setPointerCapture(e.pointerId);odrag={id:c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,ghost:null,t:null}});
+const clearMarks=()=>$('orderList').querySelectorAll('.otarget,.ogap').forEach(x=>x.classList.remove('otarget','ogap'));
+$('orderList').addEventListener('pointermove',e=>{const d=odrag;if(!d)return;
+  if(!d.ghost){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5)return;
+    d.ghost=d.el.cloneNode(true);d.ghost.classList.add('oghost');document.body.appendChild(d.ghost);d.el.classList.add('lifted')}
+  d.ghost.style.transform=`translate(${e.clientX+8}px,${e.clientY-14}px)`;
+  clearMarks();d.t=orderTarget(e.clientY);
+  if(d.t.gapEl)d.t.gapEl.classList.add('ogap');else if(d.t.el)d.t.el.classList.add('otarget')});
+const endDrag=e=>{const d=odrag;if(!d)return;odrag=null;clearMarks();
+  if(d.ghost){d.ghost.remove();if(e.type==='pointerup'&&d.t)moveOrder(d.id,d.t)}
+  orderChanged();if(!d.ghost){const c=[...$('orderList').querySelectorAll('.ochip')].find(x=>x.dataset.id===d.id);if(c)c.focus()}};
 $('orderList').addEventListener('pointerup',endDrag);$('orderList').addEventListener('pointercancel',endDrag);
-$('orderList').addEventListener('keydown',e=>{const h=e.target.closest('.ohandle');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
-  const r=h.closest('.orow'),id=r.dataset.id,list=$('orderList');
-  if(e.key==='ArrowUp'&&r.previousElementSibling)list.insertBefore(r,r.previousElementSibling);
-  if(e.key==='ArrowDown'&&r.nextElementSibling)list.insertBefore(r.nextElementSibling,r);
-  orderChanged();const again=[...list.querySelectorAll('.orow')].find(x=>x.dataset.id===id);if(again)again.querySelector('.ohandle').focus()});
-$('orderList').addEventListener('change',e=>{if(e.target.matches('[data-with]'))orderChanged()});
+$('orderList').addEventListener('keydown',e=>{const c=e.target.closest('.ochip');if(!c||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const id=c.dataset.id;stepOrder(id,e.key==='ArrowUp'?-1:1);orderChanged();
+  const again=[...$('orderList').querySelectorAll('.ochip')].find(x=>x.dataset.id===id);if(again)again.focus()});
 $('leadNo').addEventListener('click',()=>{readInputs();S.leading=false;renderToggles();persist();compute()});
 $('viewSimple').addEventListener('click',()=>{readInputs();store.advanced=false;renderToggles();persist();compute()});
 $('viewAdv').addEventListener('click',()=>{readInputs();store.advanced=true;renderToggles();persist();compute()});

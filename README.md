@@ -9,7 +9,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 - **Best plan.** Decides which leaders to pin a march to (join the moment their rally opens), how many marches should rotate (join whichever rally leaves next with room), and how many troops of each tier go into each preset.
 - **Presets.** Troop counts per march, in the game's order (highest tier first, then Infantry, Cavalry, Archers), with a Copy button.
 - **Other plans.** Close alternatives ranked by damage. Tap one to use its presets instead. Plans that need the same effort and land within 0.5% of each other are listed once.
-- **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order and only uses an extra shared march if it adds at least 2%.
+- **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order and only uses an extra shared march if it adds at least 2%. Plans that would do slightly better by sharing anyway are tagged "sharing gains under 2%" in Other plans.
 - **Formations.** Set how many presets you want to use for bear. If a plan needs more, marches of similar weight share one preset.
 - **Caps and minimums.** Joiner caps and minimums, per-leader overrides, and your own march's maximum. Rotating marches skip rallies whose minimum is above their size.
 - **Measure leader strengths.** Paste the presets you used and your hits after a bear, and it works out each leader's strength relative to your own rally and updates the leader list.
@@ -25,7 +25,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 
 **Simple and Advanced.** Simple shows the essentials. Advanced adds per-leader Min and Cap, the launch order, rally timing, shared marches and strength measuring. Simple ignores the settings it hides, so nothing you can't see changes the result.
 
-**Hits come from times.** The event runs from 30:00 to 0:00 and leaders resend as soon as their march is back, so a rally opens every wait + travel (5:20 by default) and counts if it hits before 0:00. In Advanced, drag rally leaders (and yourself) into the guild's launch order: each opens one stagger (0:45 by default) after the one above, ticked "with above" ones share a slot, and anyone below the line is treated as opening at 30:00. Your rally's hits come from its time (in Simple, from its Opens at field), each leader's from theirs, and a rotating march's from how much time is usually left on a rally when it joins (3:30 by default, about 7 hits).
+**Hits come from times.** The event runs from 30:00 to 0:00 and leaders resend as soon as their march is back, so a rally opens every wait + travel (5:20 by default) and counts if it hits before 0:00. In Advanced, drag rally leaders (and yourself) into the guild's launch order: each row is a time slot one stagger (0:45 by default) after the row above. Drop a leader onto a row to open with the leaders already there, or between rows for a slot of its own; anyone under "Not on the timer" is treated as opening at 30:00. Your rally's hits come from its time (in Simple, from its Opens at field), each leader's from theirs, and a rotating march's from how much time is usually left on a rally when it joins (3:30 by default, about 7 hits).
 
 Use **Save as new** to keep separate accounts.
 
