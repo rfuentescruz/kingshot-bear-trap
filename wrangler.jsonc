@@ -1,0 +1,19 @@
+{
+  // Cloudflare Pages project: static page from ./public (copied by `npm run build`),
+  // sign-in and settings API from ./functions.
+  "name": "kingshot-bear-trap",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kingshot-bear-trap",
+      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "DISCORD_CLIENT_ID": "REPLACE_WITH_DISCORD_CLIENT_ID"
+  }
+  // secrets (set with `npx wrangler pages secret put NAME`): DISCORD_CLIENT_SECRET, SESSION_SECRET
+}

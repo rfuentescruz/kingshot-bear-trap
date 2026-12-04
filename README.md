@@ -41,16 +41,53 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-It's one static file, `index.html`, with no build step, so any static host works.
+The page is one static file, `index.html`, with no build step. It works on any static host, and keeps everything in the browser's local storage.
 
-**GitHub Pages**
-1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`.
-3. The site appears at `https://<user>.github.io/kingshot-bear-trap/`.
+Sign-in and saved settings need the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`). When the page is served without them (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
 
-**Cloudflare Pages**
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
-2. Framework preset: **None**. Build command: leave empty. Build output directory: `/`.
-3. Deploy. The site appears at `https://<project>.pages.dev/`.
+### With sign-in (Cloudflare Pages + D1)
 
-The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository; Cloudflare ignores it.
+Players sign in with Discord. Only their Discord ID and display name are stored, plus their planner settings as one JSON row in D1. Everything fits in Cloudflare's free plan, and the domain's DNS stays where it is: a subdomain only needs a CNAME.
+
+**1. Create the Discord app**
+1. Go to <https://discord.com/developers/applications> and click **New Application**.
+2. Under **OAuth2**, copy the **Client ID** and reset/copy the **Client Secret**.
+3. Under **OAuth2 → Redirects**, add `https://kingshot.auberon.ph/auth/discord/callback` and `https://kingshot-bear-trap.pages.dev/auth/discord/callback`. For local testing, also add `http://localhost:8788/auth/discord/callback`.
+
+**2. Create the database and the Pages project**
+```sh
+npm install
+npx wrangler login
+npx wrangler d1 create kingshot-bear-trap        # copy the database_id it prints into wrangler.jsonc
+# put the Discord Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc, commit both
+npx wrangler pages project create kingshot-bear-trap --production-branch main
+npx wrangler pages secret put DISCORD_CLIENT_SECRET --project-name kingshot-bear-trap
+openssl rand -base64 32 | npx wrangler pages secret put SESSION_SECRET --project-name kingshot-bear-trap
+npm run deploy                                    # applies migrations/ to D1, then deploys
+```
+The site is then live at `https://kingshot-bear-trap.pages.dev`.
+
+To deploy on every push instead, connect the repository in **Workers & Pages → kingshot-bear-trap → Settings → Builds** with build command `npm run build` and output directory `public`. Run `npx wrangler d1 migrations apply kingshot-bear-trap --remote` yourself whenever a new file appears in `migrations/`.
+
+**3. Point kingshot.auberon.ph at it (DNS stays where it is)**
+1. In **Workers & Pages → kingshot-bear-trap → Custom domains**, add `kingshot.auberon.ph`. Do this first: a CNAME added before this step won't resolve.
+2. At your DNS provider, change the `kingshot` record to a CNAME pointing at `kingshot-bear-trap.pages.dev`.
+3. Once the custom domain shows **Active**, turn off GitHub Pages for the repository and delete the `CNAME` file.
+
+**Run it locally**
+```sh
+printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\n' > .dev.vars
+npm run dev    # http://localhost:8788
+```
+
+**How saving works**
+- Signed out, the page saves to the browser as before.
+- On the first sign-in, this device's settings are uploaded. On a new device with nothing saved, the saved settings are loaded.
+- Changes save about 1.5 seconds after you stop editing.
+- Every save carries a version number. If another device saved in the meantime, the page asks whether to use the saved settings or keep this device's, instead of silently overwriting either.
+
+### Without sign-in
+
+**GitHub Pages:** in **Settings → Pages**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository.
+
+**Any other static host:** serve `index.html`.
