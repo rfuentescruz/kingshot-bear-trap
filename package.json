@@ -1,0 +1,11 @@
+{
+  "name": "kingshot-bear-trap",
+  "private": true,
+  "description": "Bear Trap march planner for Kingshot",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

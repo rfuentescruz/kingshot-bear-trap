@@ -1,0 +1,92 @@
+const { test, expect } = require('@playwright/test');
+const { open, guild, troops } = require('./helpers');
+
+// best plan value after changing settings in place
+const valueWith = (page, patch) => page.evaluate(p => {
+  const t = window.__plannerTest; Object.assign(t.S, p); t.compute(); return t.last.value;
+}, patch);
+
+test('example account loads and produces a plan', async ({ page }) => {
+  const errors = await open(page, null);
+  await expect(page.locator('#marchCards .march').first()).toBeVisible();
+  await expect(page.locator('#presetTable tr').nth(1)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('presets use exactly the troops you have and respect every cap', async ({ page }) => {
+  const errors = await open(page, guild({ troops: troops([[9, 60000, 70000, 150000], [8, 20000, 15000, 30000], [5, 275, 275, 103]]) }));
+  const r = await page.evaluate(() => {
+    const { last } = window.__plannerTest;
+    return { its: last.its.map(i => i.n), groups: last.groups.map(g => ({ role: g.role, m: g.m, cap: g.cap })), presets: last.presets };
+  });
+  r.its.forEach((n, i) => {
+    const used = r.groups.reduce((s, g, gi) => s + (g.role === 'home' ? 1 : g.m) * r.presets[gi][i], 0);
+    expect(used, `troop item ${i}`).toBe(n);
+  });
+  r.groups.forEach((g, gi) => {
+    r.presets[gi].forEach(x => expect(x).toBeGreaterThanOrEqual(0));
+    if (g.role !== 'home' && g.cap !== null && isFinite(g.cap)) expect(r.presets[gi].reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(Math.floor(g.cap));
+  });
+  expect(errors).toEqual([]);
+});
+
+test('more march queues never lower damage when sharing is off', async ({ page }) => {
+  await open(page, guild({ shareOn: false }));
+  let prev = 0;
+  for (const marches of [3, 4, 5, 6, 7]) {
+    const v = await valueWith(page, { marches });
+    expect(v, `${marches} queues`).toBeGreaterThanOrEqual(prev * 0.999);
+    prev = v;
+  }
+});
+
+// regression: only the top 4 plans by the quick estimate were refined, so 6 queues could pick a worse plan than 5
+test('more march queues never lower damage in the shared-march case that used to regress', async ({ page }) => {
+  await open(page, guild({ rotJoin: '2:45' }));
+  const v5 = await valueWith(page, { marches: 5 }), v6 = await valueWith(page, { marches: 6 }), v7 = await valueWith(page, { marches: 7 });
+  expect(v6).toBeGreaterThanOrEqual(v5 * 0.999);
+  expect(v7).toBeGreaterThanOrEqual(v6 * 0.999);
+});
+
+test('the chosen plan is the best of every plan, fully optimized', async ({ page }) => {
+  await open(page, guild({ shareOn: false, marches: 6 }));
+  const r = await page.evaluate(() => {
+    const t = window.__plannerTest, its = t.items(), T = its.reduce((a, b) => a + b.n, 0), M = t.typeMult();
+    const seen = new Set(); let best = 0;
+    for (const p of t.enumeratePlans(T)) { const n = t.planName(p); if (seen.has(n)) continue; seen.add(n); best = Math.max(best, t.optimize(p, its, M).value); }
+    return { chosen: t.last.value, best, plans: seen.size };
+  });
+  expect(r.plans).toBeGreaterThan(10);
+  expect(r.chosen).toBeGreaterThanOrEqual(r.best * 0.999);
+});
+
+test('Other plans only beat the best plan when tagged as sharing under 2%', async ({ page }) => {
+  await open(page, guild({ rotJoin: '3:30', marches: 6 }));
+  const rows = await page.$$eval('#alts li', ls => ls.map(l => ({ pct: parseFloat(l.querySelector('.mono').textContent), tagged: /under 2%/.test(l.textContent) })));
+  expect(rows.length).toBeGreaterThan(1);
+  for (const r of rows) if (r.pct > 100.05) expect(r.tagged).toBe(true);
+});
+
+test('low tiers only ever go in your own rally', async ({ page }) => {
+  await open(page, guild({ lowTier: 7, leadCap: '200000', troops: troops([[9, 60000, 70000, 150000], [7, 5000, 5000, 5000]]) }));
+  const r = await page.evaluate(() => {
+    const { last } = window.__plannerTest;
+    return { low: last.its.map((it, i) => it.tier <= 7 ? i : -1).filter(i => i >= 0), groups: last.groups.map(g => g.role), presets: last.presets };
+  });
+  expect(r.low.length).toBe(3);
+  r.groups.forEach((role, gi) => { if (role !== 'lead' && role !== 'home') for (const i of r.low) expect(r.presets[gi][i]).toBe(0); });
+});
+
+test('hits come from the event timings', async ({ page }) => {
+  await open(page, guild({ rotJoin: '3:30' }));
+  await expect(page.locator('#hitsNote')).toContainText('up to 5 rallies per leader');
+  await expect(page.locator('#hitsNote')).toContainText('up to 7 hits per rotating march');
+});
+
+test('Simple view hides advanced settings and Advanced shows them', async ({ page }) => {
+  const errors = await open(page, guild(), { advanced: false });
+  await expect(page.locator('#orderList')).toBeHidden();
+  await page.click('#viewAdv');
+  await expect(page.locator('#orderList')).toBeVisible();
+  expect(errors).toEqual([]);
+});

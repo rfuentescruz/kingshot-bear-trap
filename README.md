@@ -45,12 +45,33 @@ It's one static file, `index.html`, with no build step, so any static host works
 
 **GitHub Pages**
 1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`.
-3. The site appears at `https://<user>.github.io/kingshot-bear-trap/`.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**. The `Test and deploy` workflow then publishes `index.html` on every push to `main`, but only after the tests pass.
+3. The site appears at `https://<user>.github.io/kingshot-bear-trap/` (or your custom domain from `CNAME`).
 
 **Cloudflare Pages**
 1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
-2. Framework preset: **None**. Build command: leave empty. Build output directory: `/`.
+2. Framework preset: **None**. Build command: `mkdir -p _site && cp index.html _site/`. Build output directory: `_site`. (This keeps the tests and config files off the site.)
 3. Deploy. The site appears at `https://<project>.pages.dev/`.
 
 The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository; Cloudflare ignores it.
+
+## Tests
+
+The tests open `index.html` in headless Chromium with [Playwright](https://playwright.dev) and check both the optimizer and the page:
+
+- presets use exactly the troops you have and stay within every cap; low tiers only go in your own rally
+- more march queues never lower damage, and the chosen plan is the best of every plan once fully optimized
+- Other plans only score above the best plan when tagged as sharing under 2%
+- hits come from the event timings; Simple view hides advanced settings
+- the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, and saving
+- no sideways scrolling on a phone
+
+Run them locally:
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+GitHub runs them on every push and pull request (`.github/workflows/test-and-deploy.yml`). On `main`, the site is only published if they pass; failed runs keep screenshots and traces as a `test-results` artifact for a week.

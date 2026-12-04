@@ -624,7 +624,7 @@ function stepOrder(id,dir){
   if(nx.off)off.push(id);else if(nx.slot!==undefined)slots[nx.slot].push(id);else slots.splice(nx.gap,0,[id]);
   setSlots(slots,off);
 }
-function orderChanged(){renderOrder();persist();compute()}
+function orderChanged(){applyOrder();renderOrder();persist();compute()}
 
 // How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
 // one per wait+travel since leaders resend straight away; otherwise the Rallies per leader setting.
@@ -855,6 +855,7 @@ function compute(){
     kept.push({e,pct});alts.push({n,v:o.r.value,over:shareCount(o.p)>lim&&o.r.value>bp*1.0005});if(alts.length>=8)break}
   if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,over:shareCount(best.p)>lim&&best.r.value>bp*1.0005});
   const bestName=planName(best.p),topName=planName(bestTop.p);
+  if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),groups:best.r.groups,presets:best.r.presets,lim,its};
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.over?'<span class="tag muted" title="Each extra shared march has to add 2% to be picked">sharing gains under 2%</span>':''}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
@@ -987,6 +988,8 @@ $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textConten
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
 
 renderInputs();compute();renderMeasure();
+// tests switch this on before the page loads (see tests/), to reach the optimizer directly
+if(window.__plannerTest)Object.assign(window.__plannerTest,{items,typeMult,enumeratePlans,optimize,planName,shareCount,compute,get S(){return S}});
 })();
 </script>
 </body>
