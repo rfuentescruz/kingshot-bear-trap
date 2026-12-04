@@ -8,8 +8,8 @@ Everything runs in the browser. There is no server, no build step and no trackin
 
 - **Best plan.** Decides which leaders to pin a march to (join the moment their rally opens), how many marches should rotate (join whichever rally leaves next with room), and how many troops of each tier go into each preset.
 - **Presets.** Troop counts per march, in the game's order (highest tier first, then Infantry, Cavalry, Archers), with a Copy button.
-- **Other plans.** Close alternatives ranked by damage. Tap one to use its presets instead. Plans that need the same effort and land within 0.5% of each other are listed once.
-- **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order and only uses an extra shared march if it adds at least 2%. Plans that would do slightly better by sharing anyway are tagged "sharing gains under 2%" in Other plans.
+- **Other plans.** At most three: the **simple** plan (up to two pinned leaders, everything else rotating, no shared marches), the best plan with **one shared march**, and the plan with the **most damage**. A more complex one is only listed if it beats the simpler ones by more than 0.5%. The planner recommends the simple plan unless one shared march adds at least 2%, or the most-damage plan adds 3% on top of that. Tap a plan to use its presets instead.
+- **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order.
 - **Formations.** Set how many presets you want to use for bear. If a plan needs more, marches of similar weight share one preset.
 - **Caps and minimums.** Joiner caps and minimums, per-leader overrides, and your own march's maximum. Rotating marches skip rallies whose minimum is above their size.
 - **Measure leader strengths.** Paste the presets you used and your hits after a bear, and it works out each leader's strength relative to your own rally and updates the leader list.
@@ -60,8 +60,8 @@ The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository; C
 The tests open `index.html` in headless Chromium with [Playwright](https://playwright.dev) and check both the optimizer and the page:
 
 - presets use exactly the troops you have and stay within every cap; low tiers only go in your own rally
-- more march queues never lower damage, and the chosen plan is the best of every plan once fully optimized
-- Other plans only score above the best plan when tagged as sharing under 2%
+- more march queues never lower the most damage possible, and the most-damage plan is the best of every plan once fully optimized
+- Other plans lists the simple, one-share and most-damage plans without near-duplicates, and the recommendation follows the 2% / 3% rule
 - hits come from the event timings; Simple view hides advanced settings
 - the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, and saving
 - no sideways scrolling on a phone

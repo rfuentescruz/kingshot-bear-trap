@@ -2,8 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { open, guild, troops } = require('./helpers');
 
 // best plan value after changing settings in place
+// damage of the plan with the most damage after changing settings in place
 const valueWith = (page, patch) => page.evaluate(p => {
-  const t = window.__plannerTest; Object.assign(t.S, p); t.compute(); return t.last.value;
+  const t = window.__plannerTest; Object.assign(t.S, p); t.compute(); return t.last.kinds.most.v;
+}, patch);
+const lastWith = (page, patch) => page.evaluate(p => {
+  const t = window.__plannerTest; Object.assign(t.S, p); t.compute(); return t.last;
 }, patch);
 
 test('example account loads and produces a plan', async ({ page }) => {
@@ -48,23 +52,38 @@ test('more march queues never lower damage in the shared-march case that used to
   expect(v7).toBeGreaterThanOrEqual(v6 * 0.999);
 });
 
-test('the chosen plan is the best of every plan, fully optimized', async ({ page }) => {
+test('the most-damage plan is the best of every plan, fully optimized', async ({ page }) => {
   await open(page, guild({ shareOn: false, marches: 6 }));
   const r = await page.evaluate(() => {
     const t = window.__plannerTest, its = t.items(), T = its.reduce((a, b) => a + b.n, 0), M = t.typeMult();
     const seen = new Set(); let best = 0;
     for (const p of t.enumeratePlans(T)) { const n = t.planName(p); if (seen.has(n)) continue; seen.add(n); best = Math.max(best, t.optimize(p, its, M).value); }
-    return { chosen: t.last.value, best, plans: seen.size };
+    return { chosen: t.last.kinds.most.v, best, plans: seen.size };
   });
   expect(r.plans).toBeGreaterThan(10);
   expect(r.chosen).toBeGreaterThanOrEqual(r.best * 0.999);
 });
 
-test('Other plans only beat the best plan when tagged as sharing under 2%', async ({ page }) => {
-  await open(page, guild({ rotJoin: '3:30', marches: 6 }));
-  const rows = await page.$$eval('#alts li', ls => ls.map(l => ({ pct: parseFloat(l.querySelector('.mono').textContent), tagged: /under 2%/.test(l.textContent) })));
-  expect(rows.length).toBeGreaterThan(1);
-  for (const r of rows) if (r.pct > 100.05) expect(r.tagged).toBe(true);
+test('Other plans shows the simple, one-share and most-damage plans, and recommends the simple one unless another is clearly better', async ({ page }) => {
+  await open(page, guild());
+  const seen = new Set();
+  for (const p of [{ marches: 5, rotJoin: '3:30' }, { marches: 6, rotJoin: '3:30' }, { marches: 6, rotJoin: '2:45' }, { marches: 7, rotJoin: '2:45', formations: 5 }, { marches: 5, shareOn: false }]) {
+    const { kinds: k, top, alts } = await lastWith(page, p), at = JSON.stringify(p);
+    expect(alts.length, at).toBeLessThanOrEqual(3);
+    expect(k.simple.shares, at).toBe(0);
+    expect(k.simple.pins, at).toBeLessThanOrEqual(2);
+    if (k.share) expect(k.share.shares, at).toBe(1);
+    if (p.shareOn === false) expect(k.share, at).toBeUndefined();
+    let pick = k.simple;
+    if (k.share && k.share.v >= pick.v * 1.02) pick = k.share;
+    if (k.most.v >= pick.v * 1.03) pick = k.most;
+    expect(top, at).toBe(pick.n);
+    // no two rows within half a percent of each other
+    const v = alts.map(a => a.v).sort((a, b) => a - b);
+    for (let i = 1; i < v.length; i++) expect(v[i], at).toBeGreaterThanOrEqual(v[i - 1] * 1.005);
+    seen.add(top === k.simple.n ? 'simple' : top === k.share?.n ? 'share' : 'most');
+  }
+  expect(seen.size).toBeGreaterThan(1);   // the cases above exercise more than one kind of pick
 });
 
 test('low tiers only ever go in your own rally', async ({ page }) => {

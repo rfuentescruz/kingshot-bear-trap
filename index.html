@@ -264,7 +264,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
-          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. Each extra shared march is only used if it adds at least 2% damage.</p>
+          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless one shared march adds at least 2%, or the plan with the most damage adds 3% on top of that.</p>
         </div>
         <details>
           <summary>Advanced: your troop stats</summary>
@@ -537,15 +537,13 @@ function deriveHits(){
 
 // older saves had a number of shared marches; 0 meant none
 function shareOn(){return S.shareOn!==undefined?!!S.shareOn:S.maxShare!==0}
-const SHARE_GAIN=1.02;   // each extra shared march must add at least 2%
 function shareCount(p){return p.groups.reduce((n,g)=>n+(g.role==='share'?1:g.role==='mix'?g.parts.filter(x=>x.role==='share').length:0),0)}
-// the most shared marches worth their trouble: step up only while the best plan with more shares beats the current pick by 2%
-// (judged on fully optimized plans: {p,r})
-function shareLimit(opt){
-  const best=[];for(const o of opt){const k=shareCount(o.p);if(!(best[k]>=o.r.value))best[k]=o.r.value}
-  let pick=0;for(let k=1;k<best.length;k++)if(best[k]!==undefined&&(best[pick]===undefined||best[k]>=best[pick]*SHARE_GAIN))pick=k;
-  return pick;
-}
+function pinCount(p){return p.groups.reduce((n,g)=>n+(g.role==='pin'?g.m:g.role==='mix'?g.parts.filter(x=>x.role==='pin').reduce((a,x)=>a+x.m,0):0),0)}
+// Plans come in three kinds. The planner recommends the simple one unless a more complex one is clearly better:
+// one shared march must add 2% over the simple plan, and the plan with the most damage must add 3% over that pick.
+const SHARE_GAIN=1.02,COMPLEX_GAIN=1.03;
+function isSimple(p){return S.mode==='sync'||(shareCount(p)===0&&pinCount(p)<=2)}
+
 
 /* ---------- launch order (Advanced, Staggered) ----------
    S.order lists rally leaders by id ('me' is your own rally): sched rows open one stagger apart from oFirst,
@@ -793,14 +791,23 @@ function compute(){
   const M=typeMult();
   // The quick estimate only ranks plans roughly, so refine many with the full tier model (about 5 ms each):
   // the top few for each mix of marches used and shared marches (the quick estimate overrates extra marches),
-  // then the next best overall, up to 36
+  // then the next best overall, up to 40
   const cands=[],seenC=new Set(),perKey={};
   const mUsed=p=>p.groups.reduce((s,g)=>s+(g.role==='lead'?0:g.m),0);
-  for(const pass of [0,1])for(const p of plans){if(cands.length>=36)break;const n=planName(p);if(seenC.has(n))continue;
-    const key=shareCount(p)+'/'+mUsed(p);if(pass===0&&(perKey[key]||0)>=3)continue;seenC.add(n);perKey[key]=(perKey[key]||0)+1;cands.push(p)}
+  // also the best two at each effort level (presets plus shared marches), so simpler options show up in Other plans
+  const effortOf=p=>p.groups.length+shareCount(p),perEffort={};
+  const perKind={},kindOf=p=>isSimple(p)?'simple':shareCount(p)===1?'share':'other';
+  for(const pass of [-1,0,1,2])for(const p of plans){if(cands.length>=40)break;const n=planName(p);if(seenC.has(n))continue;
+    const key=shareCount(p)+'/'+mUsed(p),e=effortOf(p),k=kindOf(p);
+    if(pass===-1&&(perKind[k]||0)>=4)continue;if(pass===0&&(perKey[key]||0)>=3)continue;if(pass===1&&(perEffort[e]||0)>=2)continue;
+    perKind[k]=(perKind[k]||0)+1;
+    seenC.add(n);perKey[key]=(perKey[key]||0)+1;perEffort[e]=(perEffort[e]||0)+1;cands.push(p)}
   const opt=cands.map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
-  const lim=shareLimit(opt);
-  const bestTop=opt.find(o=>shareCount(o.p)<=lim);let best=bestTop,chosen=false;
+  const kinds={most:opt[0],simple:opt.find(o=>isSimple(o.p)),share:opt.find(o=>shareCount(o.p)===1)};
+  let bestTop=kinds.simple||kinds.share||kinds.most;
+  if(kinds.share&&kinds.share.r.value>=bestTop.r.value*SHARE_GAIN)bestTop=kinds.share;
+  if(kinds.most.r.value>=bestTop.r.value*COMPLEX_GAIN)bestTop=kinds.most;
+  let best=bestTop,chosen=false;
   if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=opt.find(o=>planName(o.p)===S.planChoice)||(()=>{const p=plans.find(p=>planName(p)===S.planChoice);return p&&{p,r:optimize(p,its,M)}})();if(cp){best=cp;chosen=true}}
   $('h-plan').textContent=chosen?'Chosen plan':'Best plan';$('backBest').hidden=!chosen;
   const eqv=equalValue(best.p,its,M);
@@ -847,16 +854,19 @@ function compute(){
   // Skip a plan when one already listed needs the same effort (presets to set up, plus shared marches to juggle)
   // and does within half a percent of its damage. The best plan and the one in use are always listed.
   // Plans with more shared marches than are worth it (under 2% each) can score above the best: they're tagged.
-  const alts=[],kept=[],bp=bestTop.r.value;
-  const effort=p=>p.groups.filter(g=>g.role!=='home').length+shareCount(p);
-  const keep=new Set([planName(bestTop.p),planName(best.p)]);
-  for(const o of opt){const n=planName(o.p),pct=100*o.r.value/bp,e=effort(o.p);
-    if(!keep.has(n)&&kept.some(k=>k.e===e&&Math.abs(k.pct-pct)<0.5))continue;
-    kept.push({e,pct});alts.push({n,v:o.r.value,over:shareCount(o.p)>lim&&o.r.value>bp*1.0005});if(alts.length>=8)break}
-  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,over:shareCount(best.p)>lim&&best.r.value>bp*1.0005});
+  // Other plans: the simple plan, the best with one shared march and the one with the most damage (one row each),
+  // plus the plan in use if it's none of those
+  const bp=bestTop.r.value,alts=[];
+  // simplest first; a more complex plan only gets its own row if it beats the simpler ones by more than half a percent
+  for(const [k,label] of [['simple','simple'],['share','one shared march'],['most','most damage']]){const o=kinds[k];if(!o)continue;
+    const n=planName(o.p),a=alts.find(x=>x.n===n);if(a){a.kinds.push(label);continue}
+    if(o!==bestTop&&alts.some(x=>o.r.value<x.v*1.005))continue;
+    alts.push({n,v:o.r.value,kinds:[label]})}
+  if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:[]});
+  alts.sort((a,b)=>b.v-a.v);
   const bestName=planName(best.p),topName=planName(bestTop.p);
-  if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),groups:best.r.groups,presets:best.r.presets,lim,its};
-  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.over?'<span class="tag muted" title="Each extra shared march has to add 2% to be picked">sharing gains under 2%</span>':''}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
+  if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p)}]))};
+  $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><span><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.n)}</button>${a.n===topName?'<span class="tag">best</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}${a.kinds.map(k=>`<span class="tag muted">${k}</span>`).join('')}</span><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
   let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,M)});
@@ -989,7 +999,7 @@ $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textConten
 
 renderInputs();compute();renderMeasure();
 // tests switch this on before the page loads (see tests/), to reach the optimizer directly
-if(window.__plannerTest)Object.assign(window.__plannerTest,{items,typeMult,enumeratePlans,optimize,planName,shareCount,compute,get S(){return S}});
+if(window.__plannerTest)Object.assign(window.__plannerTest,{items,typeMult,enumeratePlans,optimize,planName,shareCount,pinCount,compute,get S(){return S}});
 })();
 </script>
 </body>
