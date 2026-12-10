@@ -34,7 +34,8 @@ Use **Save as new** to keep separate accounts.
 - Damage per march is modelled as leader strength × hits × √troops, **separately for each troop type**. Extra troops of one type in the same march add less and less.
 - Each march gets troops roughly in proportion to (hits × strength)². A leader twice as strong gets about four times the troops, never all of them.
 - Without caps, every march gets the same mix of troop types. When a march is at its cap, its slots go mostly to archers and cavalry, which hit hardest per troop.
-- Troop base attack values come from the community-published base stat tables (T1–T11). Attack and lethality bonuses come from your stats screen.
+- Troop base attack values come from the community-published base stat tables (T1–T11).
+- Attack and lethality bonuses are the rally captain's, from the Rally Bonus screen. **Your stats** (Advanced, section 2, when you lead) are used for your own rally. **Typical leader stats** (Advanced, section 3) are used for every march you send into someone else's rally; they're prefilled with an average of real leaders' screens. Only their balance between troop types matters: they're scaled to the same overall level as yours, so a leader's strength still means per-troop damage compared with your rally. Leaders hit with their own stats, not yours, so a march into another leader's rally gets a mix that suits a typical leader instead of one tilted toward whatever you've upgraded most.
 - Assumes you can't put two of your own marches in the same rally.
 
 This is a community model, not official game data. Measure strengths from your own hits and treat small differences between plans (about 1%) as noise.
@@ -63,6 +64,7 @@ The tests open `index.html` in headless Chromium with [Playwright](https://playw
 - more march queues never lower the most damage possible, and the most-damage plan is the best of every plan once fully optimized
 - Plans lists One joiner preset, Simple, Simple + shared march and Max damage without near-duplicates, and the recommendation follows the 2% / 3% rule
 - hits come from the event timings; Simple view hides advanced settings
+- marches into other rallies use the typical leader mix while your rally uses your stats, at the same overall level
 - the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, and saving
 - no sideways scrolling on a phone
 

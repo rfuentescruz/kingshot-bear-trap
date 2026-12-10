@@ -199,7 +199,13 @@ td.miss{color:var(--warn);font-family:var(--body)}
             <label class="f" for="leadCap">March max<input id="leadCap" type="number" min="0" step="1000" class="w-m" placeholder="no limit"></label>
             <label class="f" for="lowTier">Low tiers, if room<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
           </div>
-          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. <span class="simple-only">Opens at is the event timer when your first rally opens; </span>the planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span><span class="adv-only"> (from your place in the launch order)</span>. Your rally doesn't use a march queue.</p>
+          <details class="adv-only">
+            <summary>Your stats</summary>
+            <p class="hint" style="margin-top:8px">From your own Rally Bonus screen (Squad Bonus via Captain), leaving out buff lines: set those under Your buffs. Used for your rally, where you're the captain.</p>
+            <div class="stats" id="statsGrid"></div>
+            <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Bear attack bonus %<input id="pitfall" type="number" min="0" max="25" step="5" class="w-s"></label></div>
+          </details>
+          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. <span class="simple-only">Opens at is the event timer when your first rally opens. </span>The planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span><span class="adv-only"> (from your place in the launch order)</span>. Your rally doesn't use a march queue.</p>
         </div>
         <div class="grp">
           <h3 class="sub">Your buffs</h3>
@@ -215,6 +221,12 @@ td.miss{color:var(--warn);font-family:var(--body)}
         <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
         <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
+        <details class="adv-only">
+          <summary>Typical leader stats</summary>
+          <p class="hint" style="margin-top:8px">Used to choose the troop mix for marches you send into other leaders' rallies, where the captain's stats apply. Only the balance between troop types matters: how hard each leader hits is their strength. Prefilled with an average of real leaders' Rally Bonus screens; replace it with your guild's own if you like.</p>
+          <div class="stats" id="tStatsGrid"></div>
+          <div class="row" style="margin-top:8px"><button type="button" id="tStatsReset">Reset to average</button></div>
+        </details>
       </section>
 
       <section class="card adv-only" aria-labelledby="h-measure">
@@ -268,12 +280,6 @@ td.miss{color:var(--warn);font-family:var(--body)}
           </div>
           <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march to it adds at least 2%, or the plan with the most damage adds 3% on top of that.</p>
         </div>
-        <details>
-          <summary>Advanced: your troop stats</summary>
-          <p class="hint" style="margin-top:8px">Used to compare troop types (which matters when a cap is hit) and when measuring leader strengths. Enter the totals from your stats screen.</p>
-          <div class="stats" id="statsGrid"></div>
-          <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Pitfall attack bonus %<input id="pitfall" type="number" min="0" max="25" step="5" class="w-s"></label></div>
-        </details>
       </section>
     </div>
 
@@ -328,7 +334,7 @@ if(!store.profiles[store.current])store.current=Object.keys(store.profiles)[0];
 for(const p of Object.values(store.profiles))(p.leaders||[]).forEach(l=>{if(l.on===undefined){l.on=l.count>0;if(!(l.count>0))l.count=1}});
 // older saves grouped similar leaders with a count; give each its own row
 for(const p of Object.values(store.profiles))if(p.leaders&&p.leaders.some(l=>l.count>1))p.leaders=p.leaders.flatMap(l=>{const n=Math.round(l.count)||1;return Array.from({length:Math.max(1,n)},(_,k)=>({...l,count:1,name:n>1?`${l.name} ${k+1}`:l.name}))});
-let S=JSON.parse(JSON.stringify(store.profiles[store.current]));
+let S=withDefaults(JSON.parse(JSON.stringify(store.profiles[store.current])));
 if(store.advanced===undefined)store.advanced=Object.values(store.profiles).some(p=>(p.leaders||[]).some(l=>l.at));
 function persist(){store.profiles[store.current]=JSON.parse(JSON.stringify(S));try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 
@@ -367,9 +373,11 @@ function renderLeaders(){
 }
 function renderStats(){
   const rows=[['sq','Squads'],['inf','Infantry'],['cav','Cavalry'],['arc','Archers']];
-  let h='<span></span><span class="th" style="font-size:.72rem;color:var(--muted)">Attack %</span><span class="th" style="font-size:.72rem;color:var(--muted)">Lethality %</span>';
-  for(const [k,n] of rows){h+=`<span style="font-size:.85rem">${n}</span><input type="number" step="0.1" id="sa-${k}" value="${S.stats[k].a}"><input type="number" step="0.1" id="sl-${k}" value="${S.stats[k].l}">`}
-  $('statsGrid').innerHTML=h;
+  const grid=(st,pa,pl,who)=>{let h='<span></span><span class="th" style="font-size:.72rem;color:var(--muted)">Attack %</span><span class="th" style="font-size:.72rem;color:var(--muted)">Lethality %</span>';
+    for(const [k,n] of rows)h+=`<span style="font-size:.85rem">${n}</span><input type="number" step="0.1" id="${pa}-${k}" aria-label="${who} ${n} attack %" value="${st[k].a}"><input type="number" step="0.1" id="${pl}-${k}" aria-label="${who} ${n} lethality %" value="${st[k].l}">`;
+    return h};
+  $('statsGrid').innerHTML=grid(S.stats,'sa','sl','Your');
+  $('tStatsGrid').innerHTML=grid(S.leaderStats,'ta','tl','Typical leader');
 }
 function renderToggles(){
   document.body.classList.toggle('simple',!store.advanced);$('viewSimple').setAttribute('aria-pressed',!store.advanced);$('viewAdv').setAttribute('aria-pressed',!!store.advanced);
@@ -381,7 +389,7 @@ function renderToggles(){
   $('rotJoin').disabled=!rot;$('rotJoinF').style.opacity=rot?'':'.45';
 }
 function renderInputs(){
-  renderProfiles();renderTroops();renderLeaders();renderStats();
+  withDefaults(S);renderProfiles();renderTroops();renderLeaders();renderStats();
   $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
   $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
   $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
@@ -399,14 +407,28 @@ function readInputs(){
   S.rotJoin=$('rotJoin').value.trim();deriveHits();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
   S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
-  for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0)}
+  for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0);S.leaderStats[k].a=num($(`ta-${k}`).value,0);S.leaderStats[k].l=num($(`tl-${k}`).value,0)}
   S.meName=$('meName').value;S.mPresets=$('mPresets').value;S.mHits=$('mHits').value;
 }
 
 /* ---------- model ---------- */
 function items(){const out=[];for(let tier=TIERS;tier>=1;tier--)for(const t of TYPES){const n=S.troops[t][tier-1];if(n>0)out.push({t,tier,n,b:BASE[t][tier-1]})}return out}
 function snapBuff(v){v=Number(v)||0;return v>=15?20:v>=5?10:0}
-function typeMult(){const m={},bA=S.buffA||0,bL=S.buffL||0;for(const t of TYPES){m[t]=(1+(S.stats[t].a+S.stats.sq.a+S.pitfall+bA)/100)*(1+(S.stats[t].l+S.stats.sq.l+bL)/100)*(t==='arc'?1.1:1)}return m}
+// Typical rally leader stats (attack % / lethality %, from battle reports): the average of three leaders' Rally Bonus
+// screens. Only the balance between troop types is used (see typeMult), so these don't need to be exact.
+function typicalStats(){return {sq:{a:58.9,l:41.1},inf:{a:311.0,l:223.1},cav:{a:317.7,l:245.5},arc:{a:309.0,l:289.5}}}
+function withDefaults(s){if(!s.leaderStats)s.leaderStats=typicalStats();return s}
+function statMult(st){const m={},bA=S.buffA||0,bL=S.buffL||0;for(const t of TYPES){m[t]=(1+(st[t].a+st.sq.a+S.pitfall+bA)/100)*(1+(st[t].l+st.sq.l+bL)/100)*(t==='arc'?1.1:1)}return m}
+// Per-troop multipliers for each troop type: lead = your rally (your stats, you're its captain); other = every rally you
+// join (typical leader stats). The second is scaled to the same overall level as yours, so it only changes the balance
+// between troop types and a leader's strength still means "per-troop damage compared with your rally".
+function typeMult(){
+  const lead=statMult(S.stats),o=statMult(S.leaderStats||typicalStats());
+  const level=m=>Math.hypot(m.inf*1,m.cav*3,m.arc*4);   // value of the best troop split, per √troop (bases are 1:3:4 at every tier)
+  const f=level(lead)/level(o),other={};for(const t of TYPES)other[t]=o[t]*f;
+  return {lead,other};
+}
+const mFor=(M,g)=>g.role==='lead'?M.lead:M.other;
 
 // per-march size n_g = clamp(w_g^2 * s, lo_g, cap_g), with s chosen so the troops add up; null if the minimums need more troops than exist
 function waterfill(groups,T){
@@ -734,9 +756,9 @@ function optimize(plan,its,M){
     let used=0;for(let g=0;g<G-1;g++){const x=Tfree>0?tgt[g]*scale*it.n/Tfree:0;inv[g][i]=x;used+=x}inv[G-1][i]=Math.max(0,it.n-used)});
   const per=g=>inv[g].map(x=>x/groups[g].m);
   const size=g=>inv[g].reduce((a,b)=>a+b,0)/groups[g].m;
-  const gval=g=>groups[g].role==='home'?0:groups[g].m*groups[g].w*marchF(per(g),its,M);
+  const gval=g=>groups[g].role==='home'?0:groups[g].m*groups[g].w*marchF(per(g),its,mFor(M,groups[g]));
   let gv=groups.map((_,g)=>gval(g));
-  let gr=groups.map((g,gi)=>g.role==='home'?Array(I).fill(0):grads(per(gi),its,M).map(x=>x*g.w));
+  let gr=groups.map((g,gi)=>g.role==='home'?Array(I).fill(0):grads(per(gi),its,mFor(M,g)).map(x=>x*g.w));
   let step=Math.max(1,T/40),iter=0;
   while(step>=1&&iter<2500){
     iter++;
@@ -756,7 +778,7 @@ function optimize(plan,its,M){
     const na=gval(a),nb=gval(b);
     if(na+nb<=before+1e-9){inv[a][i]+=d;inv[b][i]-=d;if(j>=0){inv[b][j]+=d;inv[a][j]-=d}step/=2;continue}
     gv[a]=na;gv[b]=nb;
-    for(const g of [a,b])gr[g]=groups[g].role==='home'?Array(I).fill(0):grads(per(g),its,M).map(x=>x*groups[g].w);
+    for(const g of [a,b])gr[g]=groups[g].role==='home'?Array(I).fill(0):grads(per(g),its,mFor(M,groups[g])).map(x=>x*groups[g].w);
   }
   // now fill whatever room your rally has left with low tiers, highest tier first
   if(leadIdx>=0&&fixedSum>0){
@@ -810,7 +832,7 @@ function equalValue(plan,its,M){
   const eq=plan.groups.map(g=>({...g,w:1}));
   const wf=waterfill(eq,T);
   if(!wf)return NaN;
-  let v=0;plan.groups.forEach((g,gi)=>{const alloc=its.map(it=>wf.n[gi]*it.n/T);v+=g.m*g.w*marchF(alloc,its,M)});
+  let v=0;plan.groups.forEach((g,gi)=>{const alloc=its.map(it=>wf.n[gi]*it.n/T);v+=g.m*g.w*marchF(alloc,its,mFor(M,g))});
   return v;
 }
 
@@ -903,7 +925,7 @@ function compute(){
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><div class="altmain"><div><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.kinds[0])}</button>${a.kinds.slice(1).map(k=>`<span class="tag muted">also ${esc(k.toLowerCase())}</span>`).join('')}${a.n===topName?'<span class="tag">recommended</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</div><div class="altdesc">${esc(a.d)}</div></div><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
   // expected damage of the best plan, then the user's own presets
-  let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,M)});
+  let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,mFor(M,g))});
   $('gainPm').hidden=$('gainWhy').hidden=!S.calScale;
   if(S.calScale){const est=bestRaw*S.calScale;$('gain').textContent=fmtM(est);$('gainPmV').textContent=est*0.05>=1e6?(est*0.05/1e6).toFixed(1)+'M':fmtM(est*0.05);$('gain').className='big';
     $('gainNote').textContent=`expected per event${gain>0.05?` · ${gain.toFixed(1)}% more than an even split across the same marches`:''}${S.buffA||S.buffL?` · includes +${S.buffA||0}% attack, +${S.buffL||0}% lethality buffs`:''}${S.calHit?` · calibrated on your rally averaging ${fmtM(S.calHit)} a hit`:''}`}
@@ -961,7 +983,7 @@ function renderMeasure(){
     const preset=isMe?leadP:(ps.find(p=>{const n=cleanName(p.name);return !isLead(n)&&!isRot(n)&&n.split('+').some(x=>sameName(x.trim(),k))})||rotP);
     const d=g.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
     const used=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d;
-    const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,M):0;
+    const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,isMe?M.lead:M.other):0;
     rows.push({name:g.name,isMe,n:d.length,used:used.length,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
   }
   const meRow=rows.find(r=>r.isMe&&r.perF>0);
@@ -975,7 +997,7 @@ function renderMeasure(){
   });
   $('mTable').innerHTML=h+'</tbody>';$('mWrap').hidden=false;
   $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits from your own rally${me?'':' (enter your name above)'}, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped.';
-  measured={rows,meRow,leadF:leadP?presetDmg(leadP.troops,M):0};
+  measured={rows,meRow,leadF:leadP?presetDmg(leadP.troops,M.lead):0};
   $('mApply').hidden=!rows.some(r=>!r.isMe&&!r.oneOff&&r.k>0);
 }
 
@@ -985,6 +1007,7 @@ function changed(){readInputs();persist();clearTimeout(timer);timer=setTimeout((
 document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed()});
 document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()});
 $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
+$('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typicalStats();renderStats();persist();compute()});
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
 // launch order: drag a leader chip (mouse or touch) onto a row or between rows, or arrow keys on the chip

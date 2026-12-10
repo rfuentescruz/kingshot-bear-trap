@@ -71,3 +71,23 @@ for (const advanced of [false, true]) {
     expect(over).toBeLessThanOrEqual(0);
   });
 }
+
+test('Your stats shows in Advanced when leading; Typical leader stats shows in Advanced', async ({ page }) => {
+  await open(page, guild(), { advanced: false });
+  const yours = page.locator('details:has(#statsGrid) > summary'), typical = page.locator('details:has(#tStatsGrid) > summary');
+  await expect(yours).toBeHidden();
+  await expect(typical).toBeHidden();
+  await page.click('#viewAdv');
+  await expect(yours).toBeVisible();
+  await expect(typical).toBeVisible();
+  await page.click('#leadNo');
+  await expect(yours).toBeHidden();
+  await expect(typical).toBeVisible();
+  // edits are saved and reset restores the average
+  await typical.click();
+  await page.fill('#ta-arc', '400');
+  await page.locator('#ta-arc').dispatchEvent('input');
+  await expect.poll(async () => (await saved(page)).profiles.T.leaderStats.arc.a).toBe(400);
+  await page.click('#tStatsReset');
+  await expect(page.locator('#ta-arc')).toHaveValue('309');
+});

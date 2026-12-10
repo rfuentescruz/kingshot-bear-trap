@@ -141,3 +141,26 @@ test('One joiner preset uses your rally plus a single preset for every other mar
   expect(r.row).toContain('One joiner preset');
   expect(r.row).toContain(`${r.rot} marches on one preset`);
 });
+
+test('marches into other rallies use the typical leader mix, your rally uses yours', async ({ page }) => {
+  // your archers are much stronger than a typical leader's, so other leaders' rallies get relatively more cavalry
+  const st = guild({ stats: { sq: { a: 52.5, l: 43.5 }, inf: { a: 276.1, l: 249.4 }, cav: { a: 275.5, l: 184.5 }, arc: { a: 385.8, l: 298.6 } } });
+  await open(page, st);
+  const r = await page.evaluate(() => {
+    const t = window.__plannerTest, { groups, presets, its } = t.last;
+    const share = gi => { const tot = presets[gi].reduce((a, b) => a + b, 0); return presets[gi].reduce((a, x, i) => a + (its[i].t === 'cav' ? x : 0), 0) / tot; };
+    const lead = groups.findIndex(g => g.role === 'lead'), other = groups.findIndex(g => g.role !== 'lead' && g.role !== 'home');
+    const M = t.typeMult(), lvl = m => Math.hypot(m.inf, 3 * m.cav, 4 * m.arc);
+    return { lead: share(lead), other: share(other), lvlLead: lvl(M.lead), lvlOther: lvl(M.other) };
+  });
+  expect(r.other).toBeGreaterThan(r.lead + 0.03);
+  expect(r.lvlOther).toBeCloseTo(r.lvlLead, 6);   // same overall level: strength keeps meaning "compared with your rally"
+});
+
+test('with typical leader stats equal to yours, every march uses the same multipliers', async ({ page }) => {
+  const st = guild();
+  st.leaderStats = JSON.parse(JSON.stringify(st.stats));
+  await open(page, st);
+  const M = await page.evaluate(() => window.__plannerTest.typeMult());
+  for (const t of ['inf', 'cav', 'arc']) expect(M.other[t]).toBeCloseTo(M.lead[t], 9);
+});
