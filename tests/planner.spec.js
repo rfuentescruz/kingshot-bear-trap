@@ -64,12 +64,15 @@ test('the most-damage plan is the best of every plan, fully optimized', async ({
   expect(r.chosen).toBeGreaterThanOrEqual(r.best * 0.999);
 });
 
-test('Other plans shows the simple, one-share and most-damage plans, and recommends the simple one unless another is clearly better', async ({ page }) => {
+test('Plans shows the one-joiner-preset, simple, one-share and most-damage plans, and recommends the simple one unless another is clearly better', async ({ page }) => {
   await open(page, guild());
   const seen = new Set();
   for (const p of [{ marches: 5, rotJoin: '3:30' }, { marches: 6, rotJoin: '3:30' }, { marches: 6, rotJoin: '2:45' }, { marches: 7, rotJoin: '2:45', formations: 5 }, { marches: 5, shareOn: false }]) {
     const { kinds: k, top, alts } = await lastWith(page, p), at = JSON.stringify(p);
-    expect(alts.length, at).toBeLessThanOrEqual(3);
+    expect(alts.length, at).toBeLessThanOrEqual(4);
+    expect(k.flex, at).toBeDefined();
+    expect(k.flex.pins + k.flex.shares, at).toBe(0);
+    expect(alts[0].kinds[0], at).toBe('One joiner preset');
     expect(k.simple.shares, at).toBe(0);
     expect(k.simple.pins, at).toBeLessThanOrEqual(2);
     if (k.share) expect(k.share.shares, at).toBe(1);
@@ -123,4 +126,18 @@ test('fitting into fewer formations never squeezes a 70k leader into a 45k prese
     }, p);
     for (const g of groups) expect(new Set(g.caps).size, `${JSON.stringify(p)}: ${g.label}`).toBe(1);
   }
+});
+
+test('One joiner preset uses your rally plus a single preset for every other march', async ({ page }) => {
+  await open(page, guild({ marches: 6 }));
+  const r = await page.evaluate(() => {
+    const t = window.__plannerTest, its = t.items(), T = its.reduce((a, b) => a + b.n, 0), M = t.typeMult();
+    const n = t.last.kinds.flex.n, p = t.enumeratePlans(T).find(p => t.planName(p) === n);
+    return { roles: p.groups.map(g => g.role), rot: p.groups.find(g => g.role === 'rot').m, row: document.querySelector('#alts li').innerText };
+  });
+  expect(r.roles.filter(x => x !== 'home')).toEqual(['lead', 'rot']);
+  expect(r.rot).toBeGreaterThanOrEqual(1);
+  expect(r.rot).toBeLessThanOrEqual(6);
+  expect(r.row).toContain('One joiner preset');
+  expect(r.row).toContain(`${r.rot} marches on one preset`);
 });
