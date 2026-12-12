@@ -892,10 +892,13 @@ function compute(){
   });
   $('marchCards').innerHTML=cards;
   const home=P[G.length-1].reduce((a,b)=>a+b,0);
-  if(home>50)warn.push(`${fmt(home)} troops stay home because every march is at its cap. Raise a cap or use another march queue to send them.`);
+  if(home>50)warn.push(`${fmt(home)} troops stay home because every march is at its cap. `+(S.marches-used>0?'Raise a cap or join more leaders to send them.':'Raise a cap or use another march queue to send them.'));
   if(S.leading&&(S.formations??4)<2)warn.push('With 1 formation your rally uses it, so no joining marches are planned. Use at least 2 formations to join rallies too.');
   const idle=S.marches-used;
-  if(idle>0&&S.leaders.length&&!(S.leading&&(S.formations??4)<2))warn.push(`${idle} march queue${idle>1?'s':''} left empty. Another rotating march would only split the same rallies across more marches, which lowers damage.`);
+  if(idle>0&&S.leaders.length&&!(S.leading&&(S.formations??4)<2)){
+    // one of your marches per rally: once the rotating marches fill every rally they can join, another march gets no extra hits
+    const rotParts=best.p.groups.flatMap(g=>g.role==='mix'?g.parts:[g]).filter(g=>g.role==='rot'),filled=Math.round(rotParts.reduce((n,g)=>n+g.m*g.hits,0));
+    warn.push(`${idle} march queue${idle>1?'s':''} left empty. `+(filled?`Your rotating marches already fill all ${filled} rallies they can join (one of your marches per rally), so another march would get no extra hits, only spread the same ones thinner. Joining more leaders adds rallies.`:`Another march would get no extra hits, only spread the same ones thinner.`))}
   $('warnings').innerHTML=warn.map(w=>`<p class="warnbox">${esc(w)}</p>`).join('');
 
   // preset table
