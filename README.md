@@ -12,7 +12,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 - **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order.
 - **Formations.** Set how many presets you want to use for bear. If a plan needs more, marches of similar weight share one preset.
 - **Caps and minimums.** Joiner caps and minimums, per-leader overrides, and your own march's maximum. Rotating marches skip rallies whose minimum is above their size.
-- **Measure leader strengths.** Paste the presets you used, then type your hits into a grid with one row per joining leader (and You) and up to five hits each. It works out each leader's strength relative to your own rally and updates the leader list. Hits can be typed as 10415137, 10,415,137 or 10.4m.
+- **Measure leader strengths.** Paste the presets you used, then type your hits into a grid with one row per joining leader (and You) and up to five hits each. It works out each leader's strength relative to your own rally and updates the leader list. Hits can be typed as 10415137, 10,415,137 or 10.4m. A ⚠ marks a leader whose hits fall into far-apart groups (often two presets); all of them are averaged. **Clear all** (click twice) empties the hits and presets for the next event.
 - **Projected damage.** Once calibrated from your own rally's hits, the headline shows expected damage per event with a ±5% range, since leaders' own buffs, which joiner hero skills get into each rally, and normal hit-to-hit variation all move the result.
 
 ## How to use it

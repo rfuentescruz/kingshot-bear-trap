@@ -136,3 +136,19 @@ test('arrow keys move a leader on into Not joining and back', async ({ page }) =
   await expect(cb).toBeChecked();
   expect((await rows(page)).at(-1)).toBe('–: Rahell');
 });
+
+test('Clear all empties the hit grid and presets after a second click', async ({ page }) => {
+  const st = guild();
+  st.mPresets = 'Lead (120,000)\n  T9 Archers: 120,000';
+  st.mGrid = { me: ['10,000,000', '11,000,000', '', '', ''] };
+  await open(page, st);
+  await page.click('#mClear');
+  await expect(page.locator('#mClear')).toHaveText('Click again to clear hits and presets');
+  await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('10,000,000');
+  await page.click('#mClear');
+  await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('');
+  await expect(page.locator('#mPresets')).toHaveValue('');
+  const s = await saved(page);
+  expect(s.profiles.T.mGrid).toEqual({});
+  expect(s.profiles.T.mPresets).toBe('');
+});

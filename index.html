@@ -141,6 +141,7 @@ tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
 .alts .tag.muted{color:var(--muted);font-weight:500}
 textarea{font-family:var(--mono);font-size:.8rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;resize:vertical}
 td.miss{color:var(--warn);font-family:var(--body)}
+button.danger{border-color:var(--warn);color:var(--warn)}
 .mgrid td,.mgrid th{padding:3px 3px}
 .mgrid th{font-size:.7rem}
 .mgrid input{width:100%;min-width:94px;padding:5px 5px;text-align:right;font-family:var(--mono,monospace);font-size:.78rem}
@@ -242,7 +243,7 @@ td.miss{color:var(--warn);font-family:var(--body)}
         <label class="f" for="mPresets">Presets you used<textarea id="mPresets" rows="6" spellcheck="false" placeholder="Lead (95,000)&#10;  T9 Infantry: 38,000&#10;  ...&#10;Leader 1 (60,000)&#10;  ...&#10;Joiner ×4 (40,000)&#10;  ..."></textarea></label>
         <div class="tablewrap"><table id="mGrid" class="mgrid"></table></div>
         <p class="hint" id="mNote"></p>
-        <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button></div>
+        <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button><button id="mClear" type="button">Clear all</button></div>
       </section>
 
       <section class="card" aria-labelledby="h-event">
@@ -1087,9 +1088,12 @@ function renderMeasure(){
     const isMe=r.id==='me',k=cleanName(r.name);
     const preset=isMe?leadP:(ps.find(p=>{const n=cleanName(p.name);return !isLead(n)&&!isRot(n)&&n.split('+').some(x=>sameName(x.trim(),k))})||rotP);
     const d=r.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
-    const used=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d;
+    // leave out hits far from the typical one, unless that would leave out half or more (hits in two clusters, e.g. two
+    // presets): then use them all and say so
+    const near=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d,mixed=near.length*2<=d.length&&d.length>=3;
+    const used=mixed?d:near;
     const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,isMe?M.lead:M.other):0;
-    rows.push({id:r.id,name:r.name,isMe,n:d.length,used:used.length,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
+    rows.push({id:r.id,name:r.name,isMe,n:d.length,used:used.length,mixed,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
   }
   const meRow=rows.find(r=>r.isMe&&r.perF>0);
   const ref=meRow?meRow.perF:Math.max(0,...rows.filter(r=>r.perF>0&&!r.oneOff).map(r=>r.perF));
@@ -1097,8 +1101,9 @@ function renderMeasure(){
     const a=cell(r.id,'avg'),k=cell(r.id,'k');
     if(a)a.textContent=fmtM(r.avg)+(r.used<r.n?` (${r.used} of ${r.n})`:'');
     if(k){k.title=r.preset?`Compared with preset: ${r.preset}`:'';
-      if(!r.perF){k.textContent='No matching preset';k.classList.add('miss')}else if(r.oneOff){k.textContent='One hit, skipped';k.classList.add('miss')}else k.textContent=r.isMe?'1.00':r.k.toFixed(2)}});
-  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits in the You row, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped. Hover a strength to see which preset it was compared with.';
+      if(!r.perF){k.textContent='No matching preset';k.classList.add('miss')}else if(r.oneOff){k.textContent='One hit, skipped';k.classList.add('miss')}
+      else{k.textContent=(r.isMe?'1.00':r.k.toFixed(2))+(r.mixed?' ⚠':'');if(r.mixed){k.classList.add('miss');k.title=`These hits fall into far-apart groups, so all of them are averaged. Check they all used the same preset. ${k.title}`}}}});
+  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits in the You row, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped. Hover a strength to see which preset it was compared with.'+(rows.some(r=>r.mixed)?' ⚠ marks a leader whose hits fall into far-apart groups (often two different presets): all of them are averaged.':'');
   measured={rows,meRow,leadF:leadP?presetDmg(leadP.troops,M.lead):0};
   $('mApply').hidden=!rows.some(r=>!r.isMe&&!r.oneOff&&r.k>0);
 }
@@ -1150,6 +1155,12 @@ $('delBtn').addEventListener('click',()=>{const names=Object.keys(store.profiles
   try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}$('delBtn').dataset.armed='';$('delBtn').textContent='Delete';renderInputs();compute()});
 $('alts').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;readInputs();S.planChoice=b.dataset.plan;persist();compute()});
 $('backBest').addEventListener('click',()=>{readInputs();S.planChoice='';persist();compute()});
+// Clear all: hits and presets, after a second click so a stray tap can't wipe an event's data
+let clearArmed=null;
+$('mClear').addEventListener('click',()=>{const b=$('mClear');
+  if(!clearArmed){b.textContent='Click again to clear hits and presets';b.classList.add('danger');clearArmed=setTimeout(()=>{clearArmed=null;b.textContent='Clear all';b.classList.remove('danger')},4000);return}
+  clearTimeout(clearArmed);clearArmed=null;b.textContent='Clear all';b.classList.remove('danger');
+  S.mGrid={};S.mPresets='';S.mHits='';$('mPresets').value='';renderMGrid(true);persist();renderMeasure()});
 $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measured)return;
   let updated=0;
   measured.rows.forEach(r=>{if(r.isMe||r.oneOff||!r.k)return;const l=S.leaders.find(l=>l.id===r.id);if(l){l.k=Math.round(r.k*100)/100;updated++}});

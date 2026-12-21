@@ -222,3 +222,19 @@ test('a full recalculation stays fast', async ({ page }) => {
   const cached = await page.evaluate(() => { const t = window.__plannerTest; t.S.planChoice = 'x'; const a = performance.now(); t.compute(); return performance.now() - a; });
   expect(cached).toBeLessThan(100);
 });
+
+// regression: hits in two far-apart groups were all left out as outliers, showing "NaNk (0 of 4)"
+test('hits in two far-apart groups are all averaged and flagged, never NaN', async ({ page }) => {
+  const st = guild();
+  st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
+  await open(page, st);
+  const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
+  const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
+  await fill('me', ['13,000,000', '12,000,000']);
+  await fill(ids.Dipa, ['1,089,796', '1,076,745', '493,019', '436,975']);
+  const row = page.locator(`#mGrid tr[data-row="${ids.Dipa}"]`);
+  await expect(row.locator('[data-avg]')).toHaveText('774k');
+  await expect(row.locator('[data-k]')).toContainText('⚠');
+  await expect(row).not.toContainText('NaN');
+  await expect(row).not.toContainText('No matching preset');
+});
