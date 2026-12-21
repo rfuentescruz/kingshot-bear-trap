@@ -12,7 +12,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 - **Shared marches (Advanced).** One march can alternate between two leaders whose rallies open far enough apart: join one, come back, join the other. The planner finds these pairs from the launch order.
 - **Formations.** Set how many presets you want to use for bear. If a plan needs more, marches of similar weight share one preset.
 - **Caps and minimums.** Joiner caps and minimums, per-leader overrides, and your own march's maximum. Rotating marches skip rallies whose minimum is above their size.
-- **Measure leader strengths.** Paste the presets you used and your hits after a bear, and it works out each leader's strength relative to your own rally and updates the leader list.
+- **Measure leader strengths.** Paste the presets you used, then type your hits into a grid with one row per joining leader (and You) and up to five hits each. It works out each leader's strength relative to your own rally and updates the leader list. Hits can be typed as 10415137, 10,415,137 or 10.4m.
 - **Projected damage.** Once calibrated from your own rally's hits, the headline shows expected damage per event with a ±5% range, since leaders' own buffs, which joiner hero skills get into each rally, and normal hit-to-hit variation all move the result.
 
 ## How to use it
@@ -25,7 +25,7 @@ Everything runs in the browser. There is no server, no build step and no trackin
 
 **Simple and Advanced.** Simple shows the essentials. Advanced adds per-leader Min and Cap, the launch order, rally timing, shared marches and strength measuring. Simple ignores the settings it hides, so nothing you can't see changes the result.
 
-**Hits come from times.** The event runs from 30:00 to 0:00 and leaders resend as soon as their march is back, so a rally opens every wait + travel (5:20 by default) and counts if it hits before 0:00. In Advanced, drag rally leaders (and yourself) into the guild's launch order: each row is a time slot one stagger (0:45 by default) after the row above. Drop a leader onto a row to open with the leaders already there, or between rows for a slot of its own; anyone under "Not on the timer" is treated as opening at 30:00. Your rally's hits come from its time (in Simple, from its Opens at field), each leader's from theirs, and a rotating march's from how much time is usually left on a rally when it joins (3:30 by default, about 7 hits).
+**Hits come from times.** The event runs from 30:00 to 0:00 and leaders resend as soon as their march is back, so a rally opens every wait + travel (5:20 by default) and counts if it hits before 0:00. In Advanced, drag rally leaders (and yourself) into the guild's launch order: each row is a time slot one stagger (0:45 by default) after the row above. Drop a leader onto a row to open with the leaders already there, or between rows for a slot of its own; anyone under "Not on the timer" is treated as opening at 30:00. Your rally's hits come from its time (in Simple, from its Opens at field), each leader's from theirs, and a rotating march's from how much time is usually left on a rally when it joins (3:30 by default, about 7 hits). Ticking a leader as joining puts them in the order; unticking moves them to **Not joining this event** and leaves their slot empty so nobody else's time moves (**Remove slot** closes the gap). Dragging a leader to Not joining unticks them.
 
 Use **Save as new** to keep separate accounts.
 
@@ -65,7 +65,8 @@ The tests open `index.html` in headless Chromium with [Playwright](https://playw
 - Plans lists One joiner preset, Simple, Simple + shared march and Max damage without near-duplicates, and the recommendation follows the 2% / 3% rule
 - hits come from the event timings; Simple view hides advanced settings
 - marches into other rallies use the typical leader mix while your rally uses your stats, at the same overall level
-- the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, and saving
+- the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, saving, and staying in step with Joining (empty slots, Remove slot, Not joining)
+- measuring strengths from the hit grid, including old pasted hit lists and shorthand like 10.4m
 - no sideways scrolling on a phone
 
 Run them locally:

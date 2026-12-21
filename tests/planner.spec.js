@@ -164,3 +164,44 @@ test('with typical leader stats equal to yours, every march uses the same multip
   const M = await page.evaluate(() => window.__plannerTest.typeMult());
   for (const t of ['inf', 'cav', 'arc']) expect(M.other[t]).toBeCloseTo(M.lead[t], 9);
 });
+
+test('measuring strengths: a row per joining leader plus you, five hits each', async ({ page }) => {
+  const st = guild();
+  st.leaders.find(l => l.name === 'Dipa').on = false;
+  st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nRaistlin (70,000)\n  T9 Infantry: 2,000\n  T9 Cavalry: 15,000\n  T9 Archers: 53,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
+  await open(page, st);
+  const names = await page.$$eval('#mGrid tbody td.mname', t => t.map(x => x.textContent));
+  expect(names[0]).toBe('You');
+  expect(names).toContain('Raistlin');
+  expect(names).not.toContain('Dipa');
+  const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
+  const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
+  await fill('me', ['10,000,000', '11,000,000', '12,000,000']);
+  await fill(ids.Raistlin, ['6,000,000', '6,500,000']);
+  await fill(ids.Winza, ['2,000,000', '2,200,000']);
+  const k = row => page.locator(`#mGrid tr[data-row="${row}"] [data-k]`);
+  await expect(k('me')).toHaveText('1.00');
+  await expect(k(ids.Raistlin)).not.toHaveText('');
+  await page.click('#mApply');
+  const s = await page.evaluate(() => window.__plannerTest.S);
+  const r = s.leaders.find(l => l.name === 'Raistlin').k, w = s.leaders.find(l => l.name === 'Winza').k;
+  expect(r).toBeGreaterThan(w);
+  expect(s.calHit).toBe(11000000);
+});
+
+test('a hit list pasted before the grid existed moves into it, and shorthand like 12.6m works', async ({ page }) => {
+  const st = guild();
+  st.meName = 'Nines';
+  st.mHits = 'Nines 10,415,137\nRaistlin 6,410,122\nRaistlin 6,298,598\nWinza 2,100,000\nNobody 1,000,000';
+  await open(page, st);
+  const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
+  await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('10,415,137');
+  await expect(page.locator(`#mGrid input[data-mid="${ids.Raistlin}"][data-n="1"]`)).toHaveValue('6,298,598');
+  await expect(page.locator(`#mGrid input[data-mid="${ids.Winza}"][data-n="0"]`)).toHaveValue('2,100,000');
+  const cell = page.locator('#mGrid input[data-mid="me"][data-n="1"]');
+  await cell.fill('12.6m');
+  await cell.press('Tab');
+  await expect(cell).toHaveValue('12,600,000');
+  const grid = await page.evaluate(() => window.__plannerTest.S.mGrid.me);
+  expect(grid.slice(0, 2)).toEqual(['10,415,137', '12,600,000']);
+});

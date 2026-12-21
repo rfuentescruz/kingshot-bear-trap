@@ -90,6 +90,8 @@ body:not(.simple) .simple-only{display:none!important}
 .oghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:grabbing}
 .ohint{color:var(--muted);font-size:.8rem}
 .oslot.onew{background:var(--sunk)}
+.oslot.oempty .ohint{font-style:italic}
+.oremove{margin-left:auto;font-size:.78rem;padding:2px 8px}
 .oslot.otarget{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
 .oslot.ogap{box-shadow:inset 0 3px 0 var(--accent)}
 .otime{font-family:var(--mono,monospace);font-size:.88rem}
@@ -139,6 +141,11 @@ tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
 .alts .tag.muted{color:var(--muted);font-weight:500}
 textarea{font-family:var(--mono);font-size:.8rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;resize:vertical}
 td.miss{color:var(--warn);font-family:var(--body)}
+.mgrid td,.mgrid th{padding:3px 3px}
+.mgrid th{font-size:.7rem}
+.mgrid input{width:100%;min-width:94px;padding:5px 5px;text-align:right;font-family:var(--mono,monospace);font-size:.78rem}
+.mgrid td.mname{white-space:nowrap;font-family:var(--body)}
+.mgrid td.mout{white-space:nowrap;text-align:right}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -231,11 +238,9 @@ td.miss{color:var(--warn);font-family:var(--body)}
 
       <section class="card adv-only" aria-labelledby="h-measure">
         <div class="card-head"><h2 id="h-measure">Measure leader strengths</h2></div>
-        <p class="hint">After a bear, paste the presets you used (same format as Copy presets) and your hits from the damage list, one per line, like "Leader 1 5,866,987". Hits from your own rally go under your name. Each hit is compared with what that preset should do, so different preset sizes and mixes are accounted for.</p>
-        <div class="row"><label class="f" for="meName">Your name in the hit list<input id="meName" type="text" style="width:200px" placeholder="your in-game name"></label></div>
+        <p class="hint">After a bear, paste the presets you used (same format as Copy presets), then type each of your hits from the damage list into its leader's row: up to 5, one per rally. Hits in your own rally go in the You row. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p>
         <label class="f" for="mPresets">Presets you used<textarea id="mPresets" rows="6" spellcheck="false" placeholder="Lead (95,000)&#10;  T9 Infantry: 38,000&#10;  ...&#10;Leader 1 (60,000)&#10;  ...&#10;Joiner ×4 (40,000)&#10;  ..."></textarea></label>
-        <label class="f" for="mHits">Hits<textarea id="mHits" rows="8" spellcheck="false" placeholder="YourName 6,193,734&#10;Leader 1 5,866,987&#10;Leader 2 3,790,863"></textarea></label>
-        <div class="tablewrap" id="mWrap" hidden><table id="mTable"></table></div>
+        <div class="tablewrap"><table id="mGrid" class="mgrid"></table></div>
         <p class="hint" id="mNote"></p>
         <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button></div>
       </section>
@@ -380,6 +385,7 @@ function renderStats(){
   $('tStatsGrid').innerHTML=grid(S.leaderStats,'ta','tl','Typical leader');
 }
 function renderToggles(){
+  if($('mGrid'))renderMGrid();
   document.body.classList.toggle('simple',!store.advanced);$('viewSimple').setAttribute('aria-pressed',!store.advanced);$('viewAdv').setAttribute('aria-pressed',!!store.advanced);
   $('leadYes').setAttribute('aria-pressed',S.leading);$('leadNo').setAttribute('aria-pressed',!S.leading);
   document.querySelectorAll('.lead-only').forEach(e=>e.hidden=!S.leading);
@@ -393,7 +399,7 @@ function renderInputs(){
   $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
   $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
   $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
-  $('meName').value=S.meName||'';$('mPresets').value=S.mPresets||'';$('mHits').value=S.mHits||'';
+  $('mPresets').value=S.mPresets||'';renderMGrid(true);
   renderToggles();
 }
 // times are typed as m:ss or plain seconds
@@ -406,9 +412,10 @@ function readInputs(){
   S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
   S.rotJoin=$('rotJoin').value.trim();deriveHits();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
-  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));l.on=$(`lo-${i}`).checked;$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
+  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));{const was=l.on!==false;l.on=$(`lo-${i}`).checked;if(!was&&l.on&&Array.isArray(S.order))orderRejoin(l.id)}$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
   for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0);S.leaderStats[k].a=num($(`ta-${k}`).value,0);S.leaderStats[k].l=num($(`tl-${k}`).value,0)}
-  S.meName=$('meName').value;S.mPresets=$('mPresets').value;S.mHits=$('mHits').value;
+  S.mPresets=$('mPresets').value;
+  if(!S.mGrid)S.mGrid={};document.querySelectorAll('#mGrid input[data-mid]').forEach(e=>{const a=S.mGrid[e.dataset.mid]||(S.mGrid[e.dataset.mid]=['','','','','']);a[+e.dataset.n]=e.value.trim()});
 }
 
 /* ---------- model ---------- */
@@ -591,6 +598,8 @@ function isFlex(p){return S.mode==='rot'&&shareCount(p)===0&&pinCount(p)===0&&p.
    S.order lists rally leaders by id ('me' is your own rally): sched rows open one stagger apart from oFirst,
    withPrev rows share the slot above; unscheduled rows rally whenever (treated as 30:00, never shared). */
 function ensureIds(){S.leaders.forEach(l=>{if(!l.id)l.id='l'+Math.random().toString(36).slice(2,9)})}
+// S.order: entries {id, sched, withPrev} in order, plus {empty:true, was} for a slot kept open when its leader stops joining
+const isJoining=id=>id==='me'||(S.leaders.find(l=>l.id===id)||{}).on!==false;
 function syncOrder(){
   ensureIds();
   if(!Array.isArray(S.order)){
@@ -602,14 +611,41 @@ function syncOrder(){
     if(timed.length&&S.oFirst===undefined)S.oFirst=timed[0].t;
   }
   const ids=new Set(S.leaders.map(l=>l.id));if(S.leading)ids.add('me');
-  S.order=S.order.filter(o=>ids.has(o.id));
+  S.order=S.order.filter(o=>o.empty||ids.has(o.id));
   for(const id of ids)if(!S.order.some(o=>o.id===id))S.order.push({id,sched:false,withPrev:false});
-  // scheduled rows first, then the rest
-  S.order=[...S.order.filter(o=>o.sched),...S.order.filter(o=>!o.sched)];
+  // a leader who isn't joining comes off the timer; if they had a slot to themselves, the slot stays (empty) so nobody else's time moves
+  const {slots,off,out}=orderSlots();
+  setSlots(slots,off,out);
+}
+// slots: rows of ids opening together ([] = an empty slot, slots.empties[i] = who left it); off: joining but not on the
+// timer; out: not joining. A leader who isn't joining comes out of their slot; a slot left with nobody stays, empty,
+// so nobody else's time moves.
+function orderSlots(){
+  const groups=[],off=[],out=[];
+  for(const o of S.order){
+    if(o.empty){groups.push({ids:[],was:o.was||null,empty:true});continue}
+    if(!o.sched){(isJoining(o.id)?off:out).push(o.id);continue}
+    if(o.withPrev&&groups.length&&!groups[groups.length-1].empty)groups[groups.length-1].ids.push(o.id);else groups.push({ids:[o.id]});
+  }
+  const slots=[],empties=[];
+  for(const g of groups){
+    const keep=g.ids.filter(isJoining),gone=g.ids.filter(id=>!isJoining(id));
+    out.push(...gone);
+    if(keep.length){slots.push(keep);empties.push(null)}
+    else{slots.push([]);empties.push(g.was||gone[0]||null)}
+  }
+  slots.empties=empties;
+  return {slots,off,out};
+}
+function setSlots(slots,off,out){
+  const empties=slots.empties||[];S.order=[];
+  slots.forEach((x,i)=>{if(!x.length)S.order.push({empty:true,was:empties[i]||null,sched:true});else x.forEach((id,k)=>S.order.push({id,sched:true,withPrev:k>0}))});
+  off.forEach(id=>S.order.push({id,sched:false,withPrev:false}));
+  (out||[]).forEach(id=>S.order.push({id,sched:false,withPrev:false}));
 }
 function orderTimes(){
-  const first=S.oFirst??1800,stag=S.oStagger??45,out={};let slot=-1,k=0;
-  for(const o of S.order){if(!o.sched)continue;if(!(o.withPrev&&k>0))slot++;out[o.id]=first-slot*stag;k++}
+  const first=S.oFirst??1800,stag=S.oStagger??45,out={};
+  orderSlots().slots.forEach((x,i)=>x.forEach(id=>out[id]=first-i*stag));
   return out;
 }
 // Advanced + Staggered: times come from the launch order; otherwise leaders open at 30:00 and you at your Opens at
@@ -619,52 +655,77 @@ function applyOrder(){
   S.leaders.forEach(l=>{l.at=on&&t[l.id]!==undefined?mss(t[l.id]):''});
   S.ownAtEff=on?(t.me!==undefined?mss(t.me):''):S.ownAt;
 }
-// slots: rows of ids opening together; off: leaders not on the timer
-function orderSlots(){const slots=[],off=[];for(const o of S.order){if(!o.sched){off.push(o.id);continue}
-  if(o.withPrev&&slots.length)slots[slots.length-1].push(o.id);else slots.push([o.id])}return {slots,off}}
-function setSlots(slots,off){S.order=[];slots.filter(x=>x.length).forEach(x=>x.forEach((id,k)=>S.order.push({id,sched:true,withPrev:k>0})));
-  off.forEach(id=>S.order.push({id,sched:false,withPrev:false}))}
+// a leader starts joining again: back into the slot they left empty, or a new slot at the end
+function orderRejoin(id){
+  const {slots,off,out}=orderSlots(),i=slots.findIndex((x,j)=>!x.length&&slots.empties[j]===id);
+  const o=out.filter(x=>x!==id);
+  if(i>=0){slots[i]=[id];slots.empties[i]=null}else{slots.push([id])}
+  setSlots(slots,off,o);
+}
 let odrag=null;
 function renderOrder(){
   if(odrag||!$('orderList'))return;
   syncOrder();const name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
-  const isOff=id=>id!=='me'&&(S.leaders.find(l=>l.id===id)||{}).on===false;
-  const {slots,off}=orderSlots(),first=S.oFirst??1800,stag=S.oStagger??45;
-  const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isOff(id)?' off':''}" data-id="${esc(id)}" title="Drag, or use the arrow keys">${esc(name(id))}</button>`;
-  let h=slots.map((x,i)=>`<div class="oslot" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.map(chip).join('')}</div></div>`).join('');
+  const {slots,off,out}=orderSlots(),first=S.oFirst??1800,stag=S.oStagger??45;
+  const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isJoining(id)?'':' off'}" data-id="${esc(id)}" title="Drag, or use the arrow keys">${esc(name(id))}</button>`;
+  let h=slots.map((x,i)=>`<div class="oslot${x.length?'':' oempty'}" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.length?x.map(chip).join(''):`<span class="ohint">Empty slot${slots.empties[i]?` (${esc(name(slots.empties[i]))} isn't joining)`:''}</span><button type="button" class="ghost oremove" data-remove="${i}">Remove slot</button>`}</div></div>`).join('');
   h+=`<div class="oslot onew" data-slot="new"><span class="otime">${mss(Math.max(0,first-slots.length*stag))}</span><div class="ochips"><span class="ohint">Drop here for the next slot</span></div></div>`;
   h+=`<div class="odiv">Not on the timer</div><div class="oslot ooff" data-slot="off"><span class="otime">–</span><div class="ochips">${off.length?off.map(chip).join(''):'<span class="ohint">Drop here to rally whenever</span>'}</div></div>`;
+  h+=`<div class="odiv">Not joining this event</div><div class="oslot oout" data-slot="out"><span class="otime">–</span><div class="ochips">${out.length?out.map(chip).join(''):'<span class="ohint">Drop a leader here if they sit this one out</span>'}</div></div>`;
   $('orderList').innerHTML=h;
 }
-// where a drop at (x,y) lands: {slot:i} joins row i, {gap:i} makes a new row before row i, {off:true} takes it off the timer
+// where a drop at (x,y) lands: {slot:i} joins row i, {gap:i} makes a new row before row i, {off:true} takes it off the timer,
+// {out:true} marks the leader as not joining
 function orderTarget(y){
   const rows=[...$('orderList').querySelectorAll('.oslot')];
   for(const r of rows){const b=r.getBoundingClientRect(),k=r.dataset.slot;
-    if(k==='off'){if(y>=b.top-12)return {off:true,el:r};continue}
-    if(k==='new'){if(y<b.bottom)return {gap:+r.previousElementSibling?.dataset.slot+1||0,el:r,gapEl:r};continue}
+    if(k==='out')return {out:true,el:r};
+    if(k==='off'){if(y<b.bottom)return {off:true,el:r};continue}
+    if(k==='new'){if(y<b.bottom)return {gap:rows.filter(x=>/^\d+$/.test(x.dataset.slot)).length,el:r,gapEl:r};continue}
     if(y<b.bottom){const i=+k,edge=Math.min(12,b.height*.3);
       if(y<b.top+edge)return {gap:i,gapEl:r};
       if(y>b.bottom-edge){const nx=r.nextElementSibling;return {gap:i+1,gapEl:nx}}
       return {slot:i,el:r}}}
-  return {off:true,el:rows[rows.length-1]};
+  return {out:true,el:rows[rows.length-1]};
 }
+// take id out of wherever it is; a slot it leaves empty closes up (slots that were already empty stay)
+function pluckOrder(id){
+  const {slots,off,out}=orderSlots(),si=slots.findIndex(x=>x.includes(id));let closed=false;
+  if(si>=0){slots[si]=slots[si].filter(x=>x!==id);if(!slots[si].length){slots.splice(si,1);slots.empties.splice(si,1);closed=true}}
+  return {slots,off:off.filter(x=>x!==id),out:out.filter(x=>x!==id),from:si,closed};
+}
+function setJoining(id,on){const l=S.leaders.find(l=>l.id===id);if(l)l.on=on}
+// t holds indexes into the slots as shown before the move
 function moveOrder(id,t){
-  const {slots,off}=orderSlots();
-  const strip=a=>{const j=a.indexOf(id);if(j>=0)a.splice(j,1)};slots.forEach(strip);strip(off);   // empties stay so indexes hold
-  if(t.off)off.push(id);else if(t.slot!==undefined)slots[t.slot].push(id);else slots.splice(t.gap,0,[id]);
-  setSlots(slots,off);
+  if(t.out&&id==='me')t={off:true};
+  if(t.out){setJoining(id,false);const o=orderSlots();setSlots(o.slots,o.off,o.out);return}   // same as unticking Joining: its slot stays, empty
+  const {slots,off,out,from,closed}=pluckOrder(id);
+  if(closed&&t.slot===from)t={gap:from};                           // dropped back onto its own slot
+  const adj=i=>closed&&i>from?i-1:i;
+  if(t.out){out.push(id);setJoining(id,false)}
+  else{setJoining(id,true);
+    if(t.off)off.push(id);
+    else if(t.slot!==undefined){const i=adj(t.slot);if(!slots[i])slots.push([id]),slots.empties.push(null);else if(!slots[i].length){slots[i]=[id];slots.empties[i]=null}else slots[i].push(id)}
+    else{const g=Math.min(adj(t.gap),slots.length);slots.splice(g,0,[id]);slots.empties.splice(g,0,null)}}
+  setSlots(slots,off,out);
 }
-// keyboard: one step walks gap, row, gap, row… then off the timer
+// keyboard: one step walks gap, row, gap, row… then off the timer, then not joining
 function stepOrder(id,dir){
-  const o=orderSlots();let cur;const si=o.slots.findIndex(x=>x.includes(id)),wasAlone=si>=0&&o.slots[si].length===1;
-  const slots=o.slots.map(x=>x.filter(y=>y!==id)).filter(x=>x.length),off=o.off.filter(y=>y!==id);
-  const P=[];slots.forEach((_,i)=>P.push({gap:i},{slot:i}));P.push({gap:slots.length},{off:true});
-  if(si<0)cur=P.length-1;else if(wasAlone)cur=P.findIndex(p=>p.gap===si);else cur=P.findIndex(p=>p.slot===si);
+  const o=orderSlots(),si=o.slots.findIndex(x=>x.includes(id)),wasAlone=si>=0&&o.slots[si].length===1;
+  const {slots,off,out}=pluckOrder(id);
+  const P=[];slots.forEach((_,i)=>P.push({gap:i},{slot:i}));P.push({gap:slots.length},{off:true});if(id!=='me')P.push({out:true});
+  let cur;
+  if(o.out.includes(id))cur=P.length-1;else if(si<0)cur=P.findIndex(p=>p.off);else if(wasAlone)cur=P.findIndex(p=>p.gap===si);else cur=P.findIndex(p=>p.slot===si);
   const nx=P[Math.max(0,Math.min(P.length-1,cur+dir))];
-  if(nx.off)off.push(id);else if(nx.slot!==undefined)slots[nx.slot].push(id);else slots.splice(nx.gap,0,[id]);
-  setSlots(slots,off);
+  if(nx.out){setJoining(id,false);const o2=orderSlots();setSlots(o2.slots,o2.off,o2.out);return}
+  else{setJoining(id,true);
+    if(nx.off)off.push(id);
+    else if(nx.slot!==undefined){if(!slots[nx.slot].length){slots[nx.slot]=[id];slots.empties[nx.slot]=null}else slots[nx.slot].push(id)}
+    else{slots.splice(nx.gap,0,[id]);slots.empties.splice(nx.gap,0,null)}}
+  setSlots(slots,off,out);
 }
-function orderChanged(){applyOrder();renderOrder();persist();compute()}
+function removeSlot(i){const {slots,off,out}=orderSlots();if(slots[i]&&!slots[i].length){slots.splice(i,1);slots.empties.splice(i,1);setSlots(slots,off,out)}}
+function orderChanged(){applyOrder();renderOrder();renderLeaders();renderMGrid();persist();compute();renderMeasure()}
 
 // How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
 // one per wait+travel since leaders resend straight away; otherwise the Rallies per leader setting.
@@ -957,9 +1018,12 @@ function classify(name,rows){
   const hit=rows.find(l=>{const ln=cleanName(l.name);return ln&&(n===ln||n.startsWith(ln)||ln.startsWith(n))});
   return hit?{role:'pin',leader:hit}:{role:'unknown'};
 }
-/* ---------- measuring strengths from a hit list ---------- */
-let measured=null;
-function parseHits(txt){
+/* ---------- measuring strengths from your hits ---------- */
+let measured=null,mGridKey='';
+// one row for your own rally (when you lead) and one per leader joining this event
+const mRows=()=>(ensureIds(),[...(S.leading?[{id:'me',name:'You'}]:[]),...S.leaders.filter(l=>l.on!==false).map(l=>({id:l.id,name:l.name||'Leader'}))]);
+const hitNum=v=>{const t=String(v||'').trim(),m=t.match(/^([\d.,]+)\s*([mk])$/i);const n=m?Math.round(parseFloat(m[1].replace(/,/g,''))*(m[2].toLowerCase()==='m'?1e6:1e3)):parseInt(t.replace(/[^\d]/g,''),10);return n>0?n:0};
+function parseHits(txt){   // old pasted hit lists: "Name 5,866,987" per line
   const out=[];
   for(const raw of String(txt).split(/\r?\n/)){
     const line=raw.trim();if(!line)continue;
@@ -972,41 +1036,59 @@ function parseHits(txt){
   return out;
 }
 const sameName=(a,b)=>a&&b&&(a===b||a.startsWith(b)||b.startsWith(a));
+// a hit list pasted before the grid existed moves into it once, by name
+function migrateHits(){
+  if(S.mGrid||!S.mHits)return;ensureIds();S.mGrid={};const me=cleanName(S.meName||'');
+  for(const h of parseHits(S.mHits)){const k=cleanName(h.name);
+    const id=me&&sameName(k,me)?'me':(S.leaders.find(l=>sameName(cleanName(l.name),k))||{}).id;if(!id)continue;
+    const a=S.mGrid[id]||(S.mGrid[id]=[]);if(a.length<5)a.push(fmt(h.dmg))}
+  for(const a of Object.values(S.mGrid))while(a.length<5)a.push('');
+}
+function renderMGrid(force){
+  migrateHits();if(!S.mGrid)S.mGrid={};
+  const rows=mRows(),key=rows.map(r=>r.id+':'+r.name).join('|');
+  if(!force&&key===mGridKey&&$('mGrid').innerHTML)return;mGridKey=key;
+  let h='<thead><tr><th>Leader</th>'+[1,2,3,4,5].map(n=>`<th>Hit ${n}</th>`).join('')+'<th>Avg</th><th>Strength</th></tr></thead><tbody>';
+  rows.forEach(r=>{const a=S.mGrid[r.id]||[];
+    h+=`<tr data-row="${esc(r.id)}"><td class="mname">${esc(r.name)}</td>`+[0,1,2,3,4].map(n=>`<td><input type="text" inputmode="numeric" data-mid="${esc(r.id)}" data-n="${n}" aria-label="${esc(r.name)} hit ${n+1}" value="${esc(a[n]||'')}"></td>`).join('')+`<td class="mout" data-avg></td><td class="mout" data-k></td></tr>`});
+  $('mGrid').innerHTML=h+'</tbody>';
+}
+$('mGrid').addEventListener('change',e=>{const i=e.target.closest('input[data-mid]');if(!i)return;const n=hitNum(i.value);if(n&&i.value!==fmt(n)){i.value=fmt(n);changed()}});
 function renderMeasure(){
-  const hits=parseHits(S.mHits||''),ps=parsePresets(S.mPresets||'');measured=null;
-  if(!hits.length||!ps.length){$('mWrap').hidden=true;$('mApply').hidden=true;$('mNote').textContent=hits.length?'Paste the presets you used as well.':'';return}
-  const M=typeMult(),me=cleanName(S.meName||'');
-  const isLead=n=>/^(lead|your rally|my rally)/.test(n),isRot=n=>/^(joiner|rotating|rotate)/.test(n);
+  renderMGrid();
+  const ps=parsePresets(S.mPresets||'');measured=null;
+  const rowsIn=mRows().map(r=>({...r,d:(S.mGrid?.[r.id]||[]).map(hitNum).filter(Boolean)}));
+  const cell=(id,k)=>$('mGrid').querySelector(`tr[data-row="${CSS.escape(id)}"] [data-${k}]`);
+  rowsIn.forEach(r=>{const a=cell(r.id,'avg'),k=cell(r.id,'k');if(a)a.textContent='';if(k){k.textContent='';k.className='mout';k.title=''}});
+  const withHits=rowsIn.filter(r=>r.d.length);
+  if(!withHits.length){$('mApply').hidden=true;$('mNote').textContent='';return}
+  if(!ps.length){$('mApply').hidden=true;$('mNote').textContent='Paste the presets you used as well.';return}
+  const M=typeMult(),isLead=n=>/^(lead|your rally|my rally)/.test(n),isRot=n=>/^(joiner|rotating|rotate)/.test(n);
   const leadP=ps.find(p=>isLead(cleanName(p.name))),rotP=ps.find(p=>isRot(cleanName(p.name)));
-  const groups=new Map();
-  hits.forEach(h=>{const k=cleanName(h.name);if(!groups.has(k))groups.set(k,{name:h.name,d:[]});groups.get(k).d.push(h.dmg)});
   const rows=[];
-  for(const [k,g] of groups){
-    const isMe=sameName(k,me);
+  for(const r of withHits){
+    const isMe=r.id==='me',k=cleanName(r.name);
     const preset=isMe?leadP:(ps.find(p=>{const n=cleanName(p.name);return !isLead(n)&&!isRot(n)&&n.split('+').some(x=>sameName(x.trim(),k))})||rotP);
-    const d=g.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
+    const d=r.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
     const used=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d;
     const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,isMe?M.lead:M.other):0;
-    rows.push({name:g.name,isMe,n:d.length,used:used.length,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
+    rows.push({id:r.id,name:r.name,isMe,n:d.length,used:used.length,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
   }
   const meRow=rows.find(r=>r.isMe&&r.perF>0);
   const ref=meRow?meRow.perF:Math.max(0,...rows.filter(r=>r.perF>0&&!r.oneOff).map(r=>r.perF));
-  rows.forEach(r=>r.k=ref&&r.perF?r.perF/ref:0);
-  rows.sort((a,b)=>(b.isMe-a.isMe)||(b.k-a.k));
-  let h='<thead><tr><th>Leader</th><th>Hits used</th><th>Avg per hit</th><th>Preset</th><th>Strength</th></tr></thead><tbody>';
-  rows.forEach(r=>{
-    const st=!r.perF?'<td class="miss">No matching preset</td>':r.oneOff?'<td class="miss">One hit, skipped</td>':`<td>${r.k.toFixed(2)}</td>`;
-    h+=`<tr><td>${esc(r.name)}${r.isMe?' (you)':''}</td><td>${r.used}${r.used<r.n?` of ${r.n}`:''}</td><td>${fmt(r.avg)}</td><td style="font-family:var(--body)">${esc(r.preset||'–')}</td>${st}</tr>`;
-  });
-  $('mTable').innerHTML=h+'</tbody>';$('mWrap').hidden=false;
-  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits from your own rally${me?'':' (enter your name above)'}, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped.';
+  rows.forEach(r=>{r.k=ref&&r.perF?r.perF/ref:0;
+    const a=cell(r.id,'avg'),k=cell(r.id,'k');
+    if(a)a.textContent=fmtM(r.avg)+(r.used<r.n?` (${r.used} of ${r.n})`:'');
+    if(k){k.title=r.preset?`Compared with preset: ${r.preset}`:'';
+      if(!r.perF){k.textContent='No matching preset';k.classList.add('miss')}else if(r.oneOff){k.textContent='One hit, skipped';k.classList.add('miss')}else k.textContent=r.isMe?'1.00':r.k.toFixed(2)}});
+  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits in the You row, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped. Hover a strength to see which preset it was compared with.';
   measured={rows,meRow,leadF:leadP?presetDmg(leadP.troops,M.lead):0};
   $('mApply').hidden=!rows.some(r=>!r.isMe&&!r.oneOff&&r.k>0);
 }
 
 /* ---------- wiring ---------- */
 let timer=null;
-function changed(){readInputs();persist();clearTimeout(timer);timer=setTimeout(()=>{compute();renderMeasure()},120)}
+function changed(){readInputs();persist();renderMGrid();if(!odrag)renderOrder();clearTimeout(timer);timer=setTimeout(()=>{compute();renderMeasure()},120)}
 document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed()});
 document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()});
 $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
@@ -1014,6 +1096,7 @@ $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typica
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
 // launch order: drag a leader chip (mouse or touch) onto a row or between rows, or arrow keys on the chip
+$('orderList').addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;removeSlot(+b.dataset.remove);orderChanged()});
 $('orderList').addEventListener('pointerdown',e=>{const c=e.target.closest('.ochip');if(!c||e.button>0)return;e.preventDefault();
   c.setPointerCapture(e.pointerId);odrag={id:c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,ghost:null,t:null}});
 const clearMarks=()=>$('orderList').querySelectorAll('.otarget,.ogap').forEach(x=>x.classList.remove('otarget','ogap'));
@@ -1046,14 +1129,12 @@ $('delBtn').addEventListener('click',()=>{const names=Object.keys(store.profiles
 $('alts').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;readInputs();S.planChoice=b.dataset.plan;persist();compute()});
 $('backBest').addEventListener('click',()=>{readInputs();S.planChoice='';persist();compute()});
 $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measured)return;
-  let added=0,updated=0;
-  measured.rows.forEach(r=>{if(r.isMe||r.oneOff||!r.k)return;const k=cleanName(r.name),v=Math.round(r.k*100)/100;
-    const l=S.leaders.find(l=>sameName(cleanName(l.name),k));
-    if(l){l.k=v;updated++}else{S.leaders.push({name:r.name,k:v,count:1,on:true,early:false,cap:''});added++}});
+  let updated=0;
+  measured.rows.forEach(r=>{if(r.isMe||r.oneOff||!r.k)return;const l=S.leaders.find(l=>l.id===r.id);if(l){l.k=Math.round(r.k*100)/100;updated++}});
   let cal='';
   if(measured.meRow&&measured.leadF){S.calHit=Math.round(measured.meRow.avg);S.calScale=measured.meRow.avg/(measured.leadF*(S.ownK||1));cal=' Projected damage is recalibrated from your rally\'s hits.'}
   renderLeaders();renderToggles();persist();compute();renderMeasure();
-  $('mNote').textContent=`Updated ${updated} leader${updated===1?'':'s'}${added?` and added ${added}`:''}.${cal} Make sure the buff fields match what was running during these hits.`});
+  $('mNote').textContent=`Updated ${updated} leader${updated===1?'':'s'}.${cal} Make sure the buff fields match what was running during these hits.`});
 $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textContent='Copied';setTimeout(()=>$('toast').textContent='',2000)};
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
 
