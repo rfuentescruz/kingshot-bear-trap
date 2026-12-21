@@ -205,3 +205,20 @@ test('a hit list pasted before the grid existed moves into it, and shorthand lik
   const grid = await page.evaluate(() => window.__plannerTest.S.mGrid.me);
   expect(grid.slice(0, 2)).toEqual(['10,415,137', '12,600,000']);
 });
+
+// guards against slowdowns: the heaviest common setup (8 queues, 9 leaders, sharing on) must stay well inside a second
+test('a full recalculation stays fast', async ({ page }) => {
+  const { leader } = require('./helpers');
+  const L = [leader('Raistlin', 0.75, '30:00', { cap: '70000' }), leader('MAGVAI', 0.13, '30:00'), leader('Jorgen', 1.26, '28:30', { cap: '70000' }), leader('Winza', 0.34, '27:45'),
+    leader('Ferox', 0.21, '27:00'), leader('Dipa', 0.29, '26:15'), leader('Kohljupp', 0.46, '25:45'), leader('Hotzenplotz', 0.62, '25:00'), leader('Rahell', 0.24, '')];
+  await open(page, guild({ marches: 8, leaders: L }));
+  const ms = await page.evaluate(() => {
+    const t = window.__plannerTest, T = [];
+    for (let i = 0; i < 5; i++) { t.S.leaders[3].k = 0.35 + i * 0.01; const a = performance.now(); t.compute(); T.push(performance.now() - a); }
+    T.sort((a, b) => a - b); return T[2];
+  });
+  expect(ms).toBeLessThan(1000);
+  // picking a plan or typing in the hit grid reuses the last search
+  const cached = await page.evaluate(() => { const t = window.__plannerTest; t.S.planChoice = 'x'; const a = performance.now(); t.compute(); return performance.now() - a; });
+  expect(cached).toBeLessThan(100);
+});

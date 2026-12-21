@@ -437,19 +437,26 @@ function typeMult(){
 }
 const mFor=(M,g)=>g.role==='lead'?M.lead:M.other;
 
-// per-march size n_g = clamp(w_g^2 * s, lo_g, cap_g), with s chosen so the troops add up; null if the minimums need more troops than exist
+// per-march size n_g = clamp(w_g^2 * s, lo_g, cap_g), with s chosen so the troops add up; null if the minimums need more troops than exist.
+// The total is piecewise linear in s (it bends only where a march reaches its minimum or cap), so s is solved exactly on the
+// right piece instead of searched for: this runs for every candidate plan, thousands per recalculation.
 function waterfill(groups,T){
-  const lo=g=>g.lo||0;
-  const minSum=groups.reduce((a,g)=>a+g.m*lo(g),0);
+  const G=groups.length;let minSum=0,capSum=0;
+  for(let i=0;i<G;i++){const g=groups[i];minSum+=g.m*(g.lo||0);capSum+=g.m*g.cap}
   if(minSum>T+0.5)return null;
-  const capSum=groups.reduce((a,g)=>a+g.m*g.cap,0);
   const target=Math.min(T,capSum);
-  const sizeAt=s=>groups.map(g=>Math.min(g.cap,Math.max(lo(g),g.w*g.w*s)));
-  const sumAt=s=>sizeAt(s).reduce((a,n,i)=>a+groups[i].m*n,0);
-  let a=0,b=1;while(sumAt(b)<target&&b<1e15)b*=2;
-  for(let k=0;k<100;k++){const c=(a+b)/2;if(sumAt(c)<target)a=c;else b=c}
-  const n=sizeAt(b);
-  let v=0;groups.forEach((g,i)=>v+=g.m*g.w*Math.sqrt(Math.max(0,n[i])));
+  const size=(g,s)=>{let x=g.w*g.w*s;if(x<(g.lo||0))x=g.lo||0;return x>g.cap?g.cap:x};   // as min(cap, max(lo, w²s))
+  const sumAt=s=>{let t=0;for(let i=0;i<G;i++)t+=groups[i].m*size(groups[i],s);return t};
+  const bp=[];for(let i=0;i<G;i++){const g=groups[i],w2=g.w*g.w;if(w2>0){bp.push((g.lo||0)/w2);if(isFinite(g.cap))bp.push(g.cap/w2)}}
+  bp.sort((a,b)=>a-b);
+  let s=0,prev=0,vPrev=sumAt(0),found=vPrev>=target;
+  for(let j=0;j<bp.length&&!found;j++){const b=bp[j];if(b<=prev)continue;const v=sumAt(b);
+    if(v>=target){s=v>vPrev?prev+(target-vPrev)*(b-prev)/(v-vPrev):b;found=true}else{prev=b;vPrev=v}}
+  if(!found){   // past every bend: only marches with no cap still grow
+    let slope=0;for(let i=0;i<G;i++){const g=groups[i];if(!isFinite(g.cap))slope+=g.m*g.w*g.w}
+    s=slope>0?prev+(target-vPrev)/slope:prev}
+  const n=new Array(G);let v=0;
+  for(let i=0;i<G;i++){const g=groups[i];n[i]=size(g,s);v+=g.m*g.w*Math.sqrt(n[i]>0?n[i]:0)}
   return {n,v};
 }
 const minVal=v=>{const x=parseFloat(v);return isFinite(x)&&x>0?x:0};
@@ -773,7 +780,8 @@ function planDesc(p){
   const t=parts.join(' · ')||'Only your rally';
   return t[0].toUpperCase()+t.slice(1);
 }
-function planName(p){
+function planName(p){return p._name||(p._name=buildPlanName(p))}
+function buildPlanName(p){
   const parts=[];
   for(const g of p.groups){
     if(g.role==='lead')parts.push('Lead');
@@ -824,8 +832,9 @@ function optimize(plan,its,M){
   while(step>=1&&iter<2500){
     iter++;
     let best=null,bestGain=1e-9;
+    const sz=new Array(G);for(let g=0;g<G;g++)sz[g]=size(g);   // march sizes don't change within one search step
     for(let a=0;a<G;a++)for(let b=0;b<G;b++){if(a===b)continue;
-      const room=(groups[b].cap-size(b))*groups[b].m,slack=(size(a)-(groups[a].lo||0))*groups[a].m;
+      const room=(groups[b].cap-sz[b])*groups[b].m,slack=(sz[a]-(groups[a].lo||0))*groups[a].m;
       for(let i=0;i<I;i++){if(fixed[i])continue;const ai=inv[a][i];if(ai<0.5)continue;
         if(room>0.5&&slack>0.5){const d=Math.min(step,ai,room,slack),gain=(gr[b][i]-gr[a][i])*d;if(gain>bestGain){bestGain=gain;best={a,b,i,j:-1,d}}}
         const dgi=gr[b][i]-gr[a][i];
@@ -898,14 +907,18 @@ function equalValue(plan,its,M){
 }
 
 /* ---------- results ---------- */
-let lastText='';
+let lastText='',searchMemo=null;
 function compute(){
   deriveHits();renderOrder();
   const its=items(),T=its.reduce((a,b)=>a+b.n,0);
   $('troopTotal').textContent=fmt(T);
   const warn=[];
   if(!T){$('gain').textContent='–';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('planLine').textContent='';$('warnings').innerHTML='<p class="warnbox">Enter your troop counts to see presets.</p>';return}
-  const plans=enumeratePlans(T);
+  // The search below only depends on inputs that change the plan: picking a plan, measuring strengths or naming a profile
+  // reuses the last result instead of running it again.
+  const searchKey=JSON.stringify([store.advanced,T,S],(k,v)=>k==='mGrid'||k==='mPresets'||k==='mHits'||k==='meName'||k==='planChoice'||k==='calScale'||k==='calHit'?undefined:v);
+  const memo=searchMemo&&searchMemo.key===searchKey?searchMemo:null;
+  const plans=memo?memo.plans:enumeratePlans(T);
   if(!plans.length){$('warnings').innerHTML='<p class="warnbox">Add at least one leader, or turn on leading your own rally.</p>';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('gain').textContent='–';return}
   const M=typeMult();
   // The quick estimate only ranks plans roughly, so refine many with the full tier model (about 5 ms each):
@@ -916,15 +929,19 @@ function compute(){
   // also the best two at each effort level (presets plus shared marches), so simpler options show up in Plans
   const effortOf=p=>p.groups.length+shareCount(p),perEffort={};
   const perKind={},kindOf=p=>isFlex(p)?'flex':isSimple(p)?'simple':isOneShare(p)?'share':'other';
-  for(const pass of [-1,0,1,2])for(const p of plans){if(cands.length>=40)break;const n=planName(p);if(seenC.has(n))continue;
-    const key=shareCount(p)+'/'+mUsed(p),e=effortOf(p),k=kindOf(p);
+  // what the passes below sort by, worked out once per plan rather than once per pass
+  const meta=p=>p._meta||(p._meta={key:shareCount(p)+'/'+mUsed(p),e:effortOf(p),k:kindOf(p)});
+  if(!memo)for(const pass of [-1,0,1,2])for(const p of plans){if(cands.length>=40)break;
+    const {key,e,k}=meta(p);
     if(pass===-1&&(perKind[k]||0)>=4)continue;if(pass===0&&(perKey[key]||0)>=3)continue;if(pass===1&&(perEffort[e]||0)>=2)continue;
+    const n=planName(p);if(seenC.has(n))continue;   // names (for spotting duplicates) only for plans that pass the cheap checks
     perKind[k]=(perKind[k]||0)+1;
     seenC.add(n);perKey[key]=(perKey[key]||0)+1;perEffort[e]=(perEffort[e]||0)+1;cands.push(p)}
   // redo the formation merges exactly for these
   const refit=p=>{if(!p.raw||p.raw.length===p.groups.length)return p;const g=fitFormations(p.raw,T,true),wf=g&&waterfill(g,T);
     return wf&&wf.v>p.proxy?{groups:g,proxy:wf.v,raw:p.raw}:p};
-  const opt=[...new Map(cands.map(refit).map(p=>[planName(p),p])).values()].map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
+  const opt=memo?memo.opt:[...new Map(cands.map(refit).map(p=>[planName(p),p])).values()].map(p=>({p,r:optimize(p,its,M)})).sort((a,b)=>b.r.value-a.r.value);
+  searchMemo={key:searchKey,plans,opt};
   const kinds={most:opt[0],simple:opt.find(o=>isSimple(o.p)),share:opt.find(o=>isOneShare(o.p)),flex:opt.find(o=>isFlex(o.p))};
   let bestTop=kinds.simple||kinds.share||kinds.most;
   if(kinds.share&&kinds.share.r.value>=bestTop.r.value*SHARE_GAIN)bestTop=kinds.share;
@@ -1053,7 +1070,7 @@ function renderMGrid(force){
     h+=`<tr data-row="${esc(r.id)}"><td class="mname">${esc(r.name)}</td>`+[0,1,2,3,4].map(n=>`<td><input type="text" inputmode="numeric" data-mid="${esc(r.id)}" data-n="${n}" aria-label="${esc(r.name)} hit ${n+1}" value="${esc(a[n]||'')}"></td>`).join('')+`<td class="mout" data-avg></td><td class="mout" data-k></td></tr>`});
   $('mGrid').innerHTML=h+'</tbody>';
 }
-$('mGrid').addEventListener('change',e=>{const i=e.target.closest('input[data-mid]');if(!i)return;const n=hitNum(i.value);if(n&&i.value!==fmt(n)){i.value=fmt(n);changed()}});
+$('mGrid').addEventListener('change',e=>{const i=e.target.closest('input[data-mid]');if(!i)return;const n=hitNum(i.value);if(n&&i.value!==fmt(n)){i.value=fmt(n);changed(e)}});
 function renderMeasure(){
   renderMGrid();
   const ps=parsePresets(S.mPresets||'');measured=null;
@@ -1088,9 +1105,14 @@ function renderMeasure(){
 
 /* ---------- wiring ---------- */
 let timer=null;
-function changed(){readInputs();persist();renderMGrid();if(!odrag)renderOrder();clearTimeout(timer);timer=setTimeout(()=>{compute();renderMeasure()},120)}
-document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed()});
-document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()});
+// Recalculate once typing pauses. On a slow device the pause grows with how long the last recalculation took,
+// so each keystroke doesn't start a new one. Edits in Measure leader strengths don't change the plan.
+let lastComputeMs=0;
+function changed(e){readInputs();persist();renderMGrid();if(!odrag)renderOrder();clearTimeout(timer);
+  const measureOnly=e&&e.target&&e.target.closest&&e.target.closest('section[aria-labelledby=h-measure]');
+  timer=setTimeout(()=>{if(!measureOnly){const t0=performance.now();compute();lastComputeMs=performance.now()-t0}renderMeasure()},measureOnly?120:Math.min(600,Math.max(120,lastComputeMs*1.5)))}
+document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed(e)});
+document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed(e)});
 $('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
 $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typicalStats();renderStats();persist();compute()});
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});

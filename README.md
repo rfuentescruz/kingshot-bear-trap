@@ -68,6 +68,7 @@ The tests open `index.html` in headless Chromium with [Playwright](https://playw
 - the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, saving, and staying in step with Joining (empty slots, Remove slot, Not joining)
 - measuring strengths from the hit grid, including old pasted hit lists and shorthand like 10.4m
 - no sideways scrolling on a phone
+- a full recalculation of a heavy setup stays under a second, and picking a plan reuses the last search
 
 Run them locally:
 
