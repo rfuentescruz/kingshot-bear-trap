@@ -106,7 +106,7 @@ The tests open `index.html` in headless Chromium with [Playwright](https://playw
 - Plans lists One joiner preset, Simple, Simple + shared march and Max damage without near-duplicates, and the recommendation follows the 2% / 3% rule
 - hits come from the event timings; Simple view hides advanced settings
 - marches into other rallies use the typical leader mix while your rally uses your stats, at the same overall level
-- the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, saving, and staying in step with Joining (empty slots, Remove slot, Not joining)
+- the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, saving, and staying in step with Joining (an unticked leader comes off the timer and later slots move up; ticking them again adds a slot at the end)
 - measuring strengths from the hit grid, including old pasted hit lists and shorthand like 10.4m
 - no sideways scrolling on a phone
 - sign-in: Discord login and its state check, signed session cookies that can't be forged, settings saved with versions so a stale device can't overwrite a newer save, each player seeing only their own settings, and the page uploading, saving and asking when both copies changed

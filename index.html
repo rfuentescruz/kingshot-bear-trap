@@ -93,8 +93,6 @@ body:not(.simple) .simple-only{display:none!important}
 .oghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:grabbing}
 .ohint{color:var(--muted);font-size:.8rem}
 .oslot.onew{background:var(--sunk)}
-.oslot.oempty .ohint{font-style:italic}
-.oremove{margin-left:auto;font-size:.78rem;padding:2px 8px}
 .oslot.otarget{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
 .oslot.ogap{box-shadow:inset 0 3px 0 var(--accent)}
 .otime{font-family:var(--mono,monospace);font-size:.88rem}
@@ -622,7 +620,8 @@ function isFlex(p){return S.mode==='rot'&&shareCount(p)===0&&pinCount(p)===0&&p.
    S.order lists rally leaders by id ('me' is your own rally): sched rows open one stagger apart from oFirst,
    withPrev rows share the slot above; unscheduled rows rally whenever (treated as 30:00, never shared). */
 function ensureIds(){S.leaders.forEach(l=>{if(!l.id)l.id='l'+Math.random().toString(36).slice(2,9)})}
-// S.order: entries {id, sched, withPrev} in order, plus {empty:true, was} for a slot kept open when its leader stops joining
+// S.order: entries {id, sched, withPrev} in order. Older saves may hold {empty:true} entries (a slot kept open for a
+// leader who stopped joining); they're dropped.
 const isJoining=id=>id==='me'||(S.leaders.find(l=>l.id===id)||{}).on!==false;
 function syncOrder(){
   ensureIds();
@@ -635,35 +634,29 @@ function syncOrder(){
     if(timed.length&&S.oFirst===undefined)S.oFirst=timed[0].t;
   }
   const ids=new Set(S.leaders.map(l=>l.id));if(S.leading)ids.add('me');
-  S.order=S.order.filter(o=>o.empty||ids.has(o.id));
+  S.order=S.order.filter(o=>!o.empty&&ids.has(o.id));
   for(const id of ids)if(!S.order.some(o=>o.id===id))S.order.push({id,sched:false,withPrev:false});
-  // a leader who isn't joining comes off the timer; if they had a slot to themselves, the slot stays (empty) so nobody else's time moves
+  // a leader who isn't joining comes off the timer, and the slots after theirs move up: who leads is decided each run
   const {slots,off,out}=orderSlots();
   setSlots(slots,off,out);
 }
-// slots: rows of ids opening together ([] = an empty slot, slots.empties[i] = who left it); off: joining but not on the
-// timer; out: not joining. A leader who isn't joining comes out of their slot; a slot left with nobody stays, empty,
-// so nobody else's time moves.
+// slots: rows of ids opening together; off: joining but not on the timer; out: not joining. A leader who isn't joining
+// comes out of their slot, and a slot left with nobody closes up.
 function orderSlots(){
   const groups=[],off=[],out=[];
   for(const o of S.order){
-    if(o.empty){groups.push({ids:[],was:o.was||null,empty:true});continue}
+    if(o.empty)continue;
     if(!o.sched){(isJoining(o.id)?off:out).push(o.id);continue}
-    if(o.withPrev&&groups.length&&!groups[groups.length-1].empty)groups[groups.length-1].ids.push(o.id);else groups.push({ids:[o.id]});
+    if(o.withPrev&&groups.length)groups[groups.length-1].push(o.id);else groups.push([o.id]);
   }
-  const slots=[],empties=[];
-  for(const g of groups){
-    const keep=g.ids.filter(isJoining),gone=g.ids.filter(id=>!isJoining(id));
-    out.push(...gone);
-    if(keep.length){slots.push(keep);empties.push(null)}
-    else{slots.push([]);empties.push(g.was||gone[0]||null)}
-  }
-  slots.empties=empties;
+  const slots=[];
+  for(const g of groups){const keep=g.filter(isJoining);out.push(...g.filter(id=>!isJoining(id)));if(keep.length)slots.push(keep)}
+  slots.empties=slots.map(()=>null);   // kept so the move code below can splice it alongside slots
   return {slots,off,out};
 }
 function setSlots(slots,off,out){
-  const empties=slots.empties||[];S.order=[];
-  slots.forEach((x,i)=>{if(!x.length)S.order.push({empty:true,was:empties[i]||null,sched:true});else x.forEach((id,k)=>S.order.push({id,sched:true,withPrev:k>0}))});
+  S.order=[];
+  slots.forEach(x=>x.forEach((id,k)=>S.order.push({id,sched:true,withPrev:k>0})));
   off.forEach(id=>S.order.push({id,sched:false,withPrev:false}));
   (out||[]).forEach(id=>S.order.push({id,sched:false,withPrev:false}));
 }
@@ -679,12 +672,11 @@ function applyOrder(){
   S.leaders.forEach(l=>{l.at=on&&t[l.id]!==undefined?mss(t[l.id]):''});
   S.ownAtEff=on?(t.me!==undefined?mss(t.me):''):S.ownAt;
 }
-// a leader starts joining again: back into the slot they left empty, or a new slot at the end
+// a leader starts joining again: a new slot at the end (their old time may well be out of date)
 function orderRejoin(id){
-  const {slots,off,out}=orderSlots(),i=slots.findIndex((x,j)=>!x.length&&slots.empties[j]===id);
-  const o=out.filter(x=>x!==id);
-  if(i>=0){slots[i]=[id];slots.empties[i]=null}else{slots.push([id])}
-  setSlots(slots,off,o);
+  const {slots,off,out}=orderSlots();
+  slots.push([id]);
+  setSlots(slots,off.filter(x=>x!==id),out.filter(x=>x!==id));   // by now they count as joining, so they may be listed under off
 }
 let odrag=null;
 function renderOrder(){
@@ -692,7 +684,7 @@ function renderOrder(){
   syncOrder();const name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
   const {slots,off,out}=orderSlots(),first=S.oFirst??1800,stag=S.oStagger??45;
   const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isJoining(id)?'':' off'}" data-id="${esc(id)}" title="Drag, or use the arrow keys">${esc(name(id))}</button>`;
-  let h=slots.map((x,i)=>`<div class="oslot${x.length?'':' oempty'}" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.length?x.map(chip).join(''):`<span class="ohint">Empty slot${slots.empties[i]?` (${esc(name(slots.empties[i]))} isn't joining)`:''}</span><button type="button" class="ghost oremove" data-remove="${i}">Remove slot</button>`}</div></div>`).join('');
+  let h=slots.map((x,i)=>`<div class="oslot" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.map(chip).join('')}</div></div>`).join('');
   h+=`<div class="oslot onew" data-slot="new"><span class="otime">${mss(Math.max(0,first-slots.length*stag))}</span><div class="ochips"><span class="ohint">Drop here for the next slot</span></div></div>`;
   h+=`<div class="odiv">Not on the timer</div><div class="oslot ooff" data-slot="off"><span class="otime">–</span><div class="ochips">${off.length?off.map(chip).join(''):'<span class="ohint">Drop here to rally whenever</span>'}</div></div>`;
   h+=`<div class="odiv">Not joining this event</div><div class="oslot oout" data-slot="out"><span class="otime">–</span><div class="ochips">${out.length?out.map(chip).join(''):'<span class="ohint">Drop a leader here if they sit this one out</span>'}</div></div>`;
@@ -712,7 +704,7 @@ function orderTarget(y){
       return {slot:i,el:r}}}
   return {out:true,el:rows[rows.length-1]};
 }
-// take id out of wherever it is; a slot it leaves empty closes up (slots that were already empty stay)
+// take id out of wherever it is; a slot it leaves empty closes up
 function pluckOrder(id){
   const {slots,off,out}=orderSlots(),si=slots.findIndex(x=>x.includes(id));let closed=false;
   if(si>=0){slots[si]=slots[si].filter(x=>x!==id);if(!slots[si].length){slots.splice(si,1);slots.empties.splice(si,1);closed=true}}
@@ -722,7 +714,7 @@ function setJoining(id,on){const l=S.leaders.find(l=>l.id===id);if(l)l.on=on}
 // t holds indexes into the slots as shown before the move
 function moveOrder(id,t){
   if(t.out&&id==='me')t={off:true};
-  if(t.out){setJoining(id,false);const o=orderSlots();setSlots(o.slots,o.off,o.out);return}   // same as unticking Joining: its slot stays, empty
+  if(t.out){setJoining(id,false);const o=orderSlots();setSlots(o.slots,o.off,o.out);return}   // same as unticking Joining
   const {slots,off,out,from,closed}=pluckOrder(id);
   if(closed&&t.slot===from)t={gap:from};                           // dropped back onto its own slot
   const adj=i=>closed&&i>from?i-1:i;
@@ -748,7 +740,6 @@ function stepOrder(id,dir){
     else{slots.splice(nx.gap,0,[id]);slots.empties.splice(nx.gap,0,null)}}
   setSlots(slots,off,out);
 }
-function removeSlot(i){const {slots,off,out}=orderSlots();if(slots[i]&&!slots[i].length){slots.splice(i,1);slots.empties.splice(i,1);setSlots(slots,off,out)}}
 function orderChanged(){applyOrder();renderOrder();renderLeaders();renderMGrid();persist();compute();renderMeasure()}
 
 // How many rallies a leader gets in: with an opens-at time (Advanced), every rally that can still hit before 0:00,
@@ -1139,7 +1130,6 @@ $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typica
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
 // launch order: drag a leader chip (mouse or touch) onto a row or between rows, or arrow keys on the chip
-$('orderList').addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;removeSlot(+b.dataset.remove);orderChanged()});
 $('orderList').addEventListener('pointerdown',e=>{const c=e.target.closest('.ochip');if(!c||e.button>0)return;e.preventDefault();
   c.setPointerCapture(e.pointerId);odrag={id:c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,ghost:null,t:null}});
 const clearMarks=()=>$('orderList').querySelectorAll('.otarget,.ogap').forEach(x=>x.classList.remove('otarget','ogap'));

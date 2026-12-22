@@ -92,24 +92,20 @@ test('Your stats shows in Advanced when leading; Typical leader stats shows in A
   await expect(page.locator('#ta-arc')).toHaveValue('309');
 });
 
-test('unticking Joining leaves an empty slot, keeps everyone else\'s time, and ticking restores it', async ({ page }) => {
+test('unticking Joining takes a leader off the timer and later slots move up; ticking them again adds a slot at the end', async ({ page }) => {
   await open(page, guild());
   const lrow = name => page.locator('#leaders .lrow', { has: page.locator(`input[value="${name}"]`) });
   await lrow('Jorgen').locator('input[type=checkbox]').first().uncheck();
-  expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: ', '27:45: Winza', '27:00: Ferox', '26:15: Dipa', '25:30: Kohljupp', '–: Rahell']);
+  expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Winza', '27:45: Ferox', '27:00: Dipa', '26:15: Kohljupp', '–: Rahell']);
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Jorgen']);
-  await expect(page.locator('#orderList .oempty')).toContainText("Jorgen isn't joining");
   let s = await saved(page);
-  expect(s.profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('27:45');
+  expect(s.profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('28:30');
+  expect(s.profiles.T.order.some(o => o.empty)).toBe(false);
+  // a leader sharing a slot leaves, the slot stays for the other
+  await lrow('MAGVAI').locator('input[type=checkbox]').first().uncheck();
+  expect((await rows(page))[0]).toBe('30:00: Raistlin');
   await lrow('Jorgen').locator('input[type=checkbox]').first().check();
-  expect((await rows(page))[2]).toBe('28:30: Jorgen');
-  // Remove slot closes the gap
-  await lrow('Jorgen').locator('input[type=checkbox]').first().uncheck();
-  await page.click('#orderList .oremove');
-  expect((await rows(page)).slice(2, 4)).toEqual(['28:30: Winza', '27:45: Ferox']);
-  // ticking again puts Jorgen in a new last slot
-  await lrow('Jorgen').locator('input[type=checkbox]').first().check();
-  expect((await rows(page)).at(-2)).toBe('25:30: Jorgen');
+  expect((await rows(page)).slice(-2)).toEqual(['25:30: Jorgen', '–: Rahell']);
 });
 
 test('dragging a leader to Not joining unticks them, and dragging them back ticks them', async ({ page }) => {
@@ -118,10 +114,17 @@ test('dragging a leader to Not joining unticks them, and dragging them back tick
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Winza']);
   const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Winza"]') }).locator('input[type=checkbox]').first();
   await expect(cb).not.toBeChecked();
-  expect((await rows(page))[3]).toBe('27:45: ');
-  await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oempty').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
+  expect((await rows(page))[3]).toBe('27:45: Ferox');
+  await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oslot[data-slot="3"]').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
   await expect(cb).toBeChecked();
-  expect((await rows(page))[3]).toBe('27:45: Winza');
+  expect((await rows(page))[3]).toBe('27:45: Ferox, Winza');
+});
+
+test('an old save with an empty slot loads with the slot closed up', async ({ page }) => {
+  const g = guild();
+  await open(page, { ...g, order: [{ id: 'x1', sched: true, withPrev: false }, { empty: true, was: 'x2', sched: true }, { id: 'x3', sched: true, withPrev: false }],
+    leaders: [{ ...g.leaders[0], id: 'x1' }, { ...g.leaders[1], id: 'x2', on: false }, { ...g.leaders[2], id: 'x3' }], leading: false });
+  expect((await rows(page)).slice(0, 2)).toEqual(['30:00: Raistlin', '29:15: Jorgen']);
 });
 
 test('arrow keys move a leader on into Not joining and back', async ({ page }) => {
