@@ -11,8 +11,8 @@ const navSteps = page => page.$$eval('#gNav button', bs => bs.map(b => b.textCon
 
 test('Set up my planner from the example: a new account, troops required, everyone equal, then this bear', async ({ page }) => {
   const errors = await open(page, null);
-  await expect(page.locator('#newbie')).toBeVisible();
-  await page.click('#newbie [data-guide=full]');
+  // nothing saved yet, so the guide opens by itself, straight into setting up
+  await expect(page.locator('#guide')).toBeVisible();
   await expect(heading(page)).toHaveText("What's your in-game name?");
   await page.fill('#g-name', 'Nines');
   await next(page);
@@ -86,8 +86,6 @@ test('Set up my planner from the example: a new account, troops required, everyo
 
 test('step totals stay put, and skipping the leaders drops every step about them', async ({ page }) => {
   await open(page, null);
-  await page.click('#guideBtn');
-  await page.click('[data-act="path:full"]');
   await expect(label(page)).toHaveText('You · Step 1 of 20');
   await next(page);                                           // "My account"
   await page.fill('#g-t-arc-9', '100000');
@@ -151,7 +149,7 @@ test('After a bear: presets come from the plan, buffs then are kept apart, and U
   await page.click('#mClear'); await page.click('#mClear');
   await page.click('[data-guide=measure]');
   await expect(heading(page)).toHaveText('Which presets did you use?');
-  await expect(page.locator('#gBody')).toContainText('Filled in from the plan you used');
+  await expect(page.locator('#gBody')).toContainText('Filled in from the plan showing now');
   const n = await page.locator('.gpre').count();
   expect(n).toBeGreaterThan(1);
   expect(n).toBeLessThanOrEqual(planPresets);
@@ -210,6 +208,8 @@ test('Before a bear: troops can be skipped, Joining and caps carry into the plan
   expect(p.runPresets).toBeTruthy();
   await page.click('#gBody [data-act="path:measure"]');
   await expect(heading(page)).toHaveText('Which presets did you use?');
+  await expect(page.locator('#gBody')).toContainText('Filled in from the plan saved before the bear');
+  await expect(page.locator('#gBody .warnbox')).toHaveCount(0);
   await expect(page.locator('#gNav')).toContainText('After a bear');
 });
 
@@ -251,4 +251,47 @@ test('tapping Joining in a leader row switches them off and takes them off the t
   await expect(t).toHaveText('No');
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Winza']);
   expect((await profile(page)).leaders.find(l => l.name === 'Winza').on).toBe(false);
+});
+
+test('After a bear warns when the presets are likely stale', async ({ page }) => {
+  const text = 'Lead (100,000)\n  T9 Archers: 100,000\nJoiner ×4 (45,000)\n  T9 Archers: 45,000';
+  const warn = () => page.locator('#gBody .warnbox');
+  // nothing saved before the bear: the plan showing now
+  await open(page, guild());
+  await page.click('[data-guide=measure]');
+  await expect(warn()).toContainText('No plan was saved before this bear');
+  // saved three days ago: probably an earlier bear
+  await page.evaluate(t => { const S = window.__plannerTest.S; S.runPresets = t; S.runAt = Date.now() - 3 * 864e5; }, text);
+  await page.click('#guide [data-g=close]');
+  await page.click('[data-guide=measure]');
+  await expect(warn()).toContainText('saved 3 days ago, probably for an earlier bear');
+  await expect(page.locator('.gpre')).toHaveCount(2);         // still filled in from that saved plan
+  // saved an hour ago: no warning
+  await page.evaluate(() => { window.__plannerTest.S.runAt = Date.now() - 3600e3; });
+  await page.click('#guide [data-g=close]');
+  await page.click('[data-guide=measure]');
+  await expect(warn()).toHaveCount(0);
+  await expect(page.locator('#gBody')).toContainText('Filled in from the plan saved before the bear');
+});
+
+test('the Guide button sits next to the View switch', async ({ page }) => {
+  await open(page, guild());
+  const v = await page.locator('#viewAdv').boundingBox(), g = await page.locator('#guideBtn').boundingBox();
+  expect(g.x).toBeGreaterThan(v.x + v.width - 1);
+  expect(g.x - (v.x + v.width)).toBeLessThan(24);
+  expect(Math.abs((g.y + g.height) - (v.y + v.height))).toBeLessThan(4);
+});
+
+test('the guide opens by itself only when nothing is saved yet', async ({ page }) => {
+  await open(page, null);
+  await expect(page.locator('#guide')).toBeVisible();
+  await page.click('#guide [data-g=close]');
+  await expect(page.locator('#newbie')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#gain')).not.toHaveText('–');
+  await expect(page.locator('#guide')).toBeHidden();
+  // someone with saved settings never gets it unasked
+  const p2 = await page.context().newPage();
+  await open(p2, guild());
+  await expect(p2.locator('#guide')).toBeHidden();
 });

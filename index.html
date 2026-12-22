@@ -229,7 +229,6 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <label class="f" for="profileSel">Account
         <select id="profileSel"></select>
       </label>
-      <button id="guideBtn" type="button" class="primary">Guide</button>
       <button id="saveAsBtn" type="button">Save as new</button>
       <button id="delBtn" type="button" class="ghost">Delete</button>
       <div class="f"><span>View</span>
@@ -238,6 +237,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
           <button type="button" id="viewAdv" aria-pressed="false">Advanced</button>
         </div>
       </div>
+      <button id="guideBtn" type="button" class="primary">Guide</button>
       <span class="sync" id="syncBox" hidden>
         <button id="signIn" type="button">Sign in with Discord</button>
         <span id="signedIn" hidden><span id="syncWho"></span> · <span id="syncStatus"></span> · <button id="signOut" type="button" class="ghost">Sign out</button></span>
@@ -417,7 +417,8 @@ const EXAMPLE={troops:mk([[9,40000,35000,50000],[8,10000,10000,15000]]),marches:
 const DEFAULT_PROFILES={'Example account':EXAMPLE};
 const KEY='kingshot-bear-planner-v1';
 let store={profiles:JSON.parse(JSON.stringify(DEFAULT_PROFILES)),current:'Example account'};
-try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s&&s.profiles&&Object.keys(s.profiles).length){store=s}}}catch(e){}
+let firstVisit=true;   // nothing saved in this browser yet: the guide opens by itself
+try{const raw=localStorage.getItem(KEY);if(raw){firstVisit=false;const s=JSON.parse(raw);if(s&&s.profiles&&Object.keys(s.profiles).length){store=s}}}catch(e){}
 function normalize(store){
 if(!store.profiles[store.current])store.current=Object.keys(store.profiles)[0];
 for(const p of Object.values(store.profiles))(p.leaders||[]).forEach(l=>{if(l.on===undefined){l.on=l.count>0;if(!(l.count>0))l.count=1}});
@@ -998,7 +999,7 @@ function compute(){
   if(!T){$('gain').textContent='–';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('planLine').textContent='';$('warnings').innerHTML='<p class="warnbox">Enter your troop counts to see presets.</p>';return}
   // The search below only depends on inputs that change the plan: picking a plan, measuring strengths or naming a profile
   // reuses the last result instead of running it again.
-  const searchKey=JSON.stringify([store.advanced,T,S],(k,v)=>k==='mGrid'||k==='mPresets'||k==='mHits'||k==='meName'||k==='planChoice'||k==='calScale'||k==='calHit'||k==='mBuffA'||k==='mBuffL'||k==='runPresets'?undefined:v);
+  const searchKey=JSON.stringify([store.advanced,T,S],(k,v)=>k==='mGrid'||k==='mPresets'||k==='mHits'||k==='meName'||k==='planChoice'||k==='calScale'||k==='calHit'||k==='mBuffA'||k==='mBuffL'||k==='runPresets'||k==='runAt'?undefined:v);
   const memo=searchMemo&&searchMemo.key===searchKey?searchMemo:null;
   const plans=memo?memo.plans:enumeratePlans(T);
   if(!plans.length){$('warnings').innerHTML='<p class="warnbox">Add at least one leader, or turn on leading your own rally.</p>';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('gain').textContent='–';return}
@@ -1324,6 +1325,19 @@ var Guide=(()=>{
       return `${p.name||'Joiner'}${p.m>1?` ×${p.m}`:''} (${fmt(tot)})\n`+p.troops.filter(x=>x.n>0).map(x=>`  T${x.tier} ${TNAME[x.t]}: ${fmt(x.n)}`).join('\n')}).join('\n');
   }
   const planPresets=()=>parsePresets(S.runPresets||lastText||'');
+  // a plan saved by Before a bear counts as this bear's for 20 hours; bears are about two days apart
+  const STALE_MS=20*3600e3;
+  function presetSource(){
+    if(!S.runPresets)return {from:'now',stale:true};
+    const age=S.runAt?Date.now()-S.runAt:Infinity;
+    return {from:'saved',age,stale:age>STALE_MS};
+  }
+  function staleNote(){
+    const src=presetSource();if(!src.stale)return '';
+    if(src.from==='now')return "No plan was saved before this bear (finishing Before a bear saves one), so these come from the plan showing now. If you changed troops or settings since the bear, check them against your formations in the game.";
+    const d=isFinite(src.age)?Math.round(src.age/864e5):null;
+    return `These come from the plan saved ${d===null?'a while ago':d<1?'earlier today':d===1?'yesterday':d+' days ago'}, probably for an earlier bear. Check them against your formations in the game.`;
+  }
   function presetTiers(){const t=new Set(items().map(x=>x.tier));(G.d.presets||[]).forEach(p=>p.troops.forEach(x=>t.add(x.tier)));if(!t.size)t.add(9);return [...t].sort((a,b)=>b-a)}
   function readPresets(){
     const tiers=presetTiers();
@@ -1419,7 +1433,8 @@ var Guide=(()=>{
       html:()=>{const tiers=presetTiers(),names=[...(S.leading?['Lead']:[]),...S.leaders.map(l=>l.name),'Joiner'];
         const get=(p,t,tier)=>(p.troops.find(x=>x.t===t&&x.tier===tier)||{}).n||0;
         return `<h2 tabindex="-1">Which presets did you use?</h2>
-        ${where(G.path==='measure'?"Filled in from the plan you used. Change anything that didn't go to plan: a preset you adjusted, a march you didn't send, a rally you joined instead.":'Enter the presets you used at your last bear: open each formation in the game and copy its troops.')}
+        ${G.path==='measure'&&staleNote()?`<p class="warnbox" role="note">${staleNote()}</p>`:''}
+        ${where(G.path==='measure'?(presetSource().from==='saved'?'Filled in from the plan saved before the bear.':'Filled in from the plan showing now.')+" Change anything that didn't go to plan: a preset you adjusted, a march you didn't send, a rally you joined instead.":'Enter the presets you used at your last bear: open each formation in the game and copy its troops.')}
         <p class="hint">Name each one <b>Lead</b> for your own rally, a leader's name for a march pinned to them, or <b>Joiner</b> for marches that went wherever. Marches is how many used it.</p>
         <datalist id="gNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
         ${G.d.presets.map((p,i)=>`<div class="gpre"><div class="row" style="flex-wrap:nowrap"><label class="f" for="g-pn-${i}" style="flex:1">Used for<input id="g-pn-${i}" type="text" list="gNames" value="${esc(p.name)}"></label>
@@ -1473,7 +1488,7 @@ var Guide=(()=>{
       note:()=>G.path==='full'?"Skip uses your guild's rule for everyone.":"Skip keeps last run's caps."},
     buffs:{enter:()=>{G.d.b={a:S.buffA||0,l:S.buffL||0}},html:()=>`<h2 tabindex="-1">Which buffs are you running?</h2><p class="hint">Attack and lethality items active for this bear.</p>${seg('ba','Attack',G.d.b.a)}${seg('bl','Lethality',G.d.b.l)}`,
       act:(k,v)=>{G.d.b[k==='ba'?'a':'l']=+v;render()},read:()=>{S.buffA=G.d.b.a;S.buffL=G.d.b.l}},
-    done:{enter:()=>{renderInputs();applyOrder();compute();if(G.path!=='measure'&&lastText){S.runPresets=lastText;persist()}},
+    done:{enter:()=>{renderInputs();applyOrder();compute();if(G.path!=='measure'&&lastText){S.runPresets=lastText;S.runAt=Date.now();persist()}},
       html:()=>{const p=G.path,T=items().reduce((a,b)=>a+b.n,0),j=joiningLeaders().length;
         const title=p==='measure'?(G.skipped.hits?'Nothing measured':'Strengths updated'):p==='before'?'Ready for this bear':"You're all set";
         const text=p==='measure'?(G.skipped.hits?'No hits were entered, so every strength stays as it was.':"Each leader's strength now comes from this bear. Your next plan uses them."):'Set these presets in the game, then run the bear.';
@@ -1544,7 +1559,9 @@ var Guide=(()=>{
   $('guideBtn').addEventListener('click',()=>open());
   document.addEventListener('click',e=>{const b=e.target.closest('[data-guide]');if(b&&!box.contains(b))open(b.dataset.guide)});
   $('newbie').hidden=!(isExample()&&!store.guideSeen);
-  return {open,close,get state(){return {path:G.path,step:cur(),steps:steps()}}};
+  // settings that arrive from sign-in replace a first-visit guide that has barely started
+  function settingsArrived(){if(!box.hidden&&G.path==='full'&&G.i<=2){leave();box.hidden=true;document.body.style.overflow=''}}
+  return {open,close,settingsArrived,get state(){return {path:G.path,step:cur(),steps:steps()}}};
 })();
 
 /* ---------- sign-in and saved settings (only when served with the Cloudflare Pages Functions; hidden on plain static hosting) ---------- */
@@ -1569,7 +1586,7 @@ var Sync=(()=>{
   function adopt(data,version){
     store=normalize(JSON.parse(JSON.stringify(data)));if(store.advanced===undefined)store.advanced=Object.values(store.profiles).some(p=>(p.leaders||[]).some(l=>l.at));S=JSON.parse(JSON.stringify(store.profiles[store.current]));
     saveLocal(true);meta={uid:user.id,version,dirty:false};saveMeta();
-    $('syncConflict').hidden=true;renderInputs();compute();renderMeasure();status('Saved');
+    $('syncConflict').hidden=true;renderInputs();compute();renderMeasure();status('Saved');Guide.settingsArrived();
   }
   function conflict(data,version){
     pending={data,version};$('syncConflict').hidden=false;status('Not saved',true);
@@ -1628,6 +1645,7 @@ var Sync=(()=>{
 })();
 
 renderInputs();compute();renderMeasure();Sync.init();
+if(firstVisit)Guide.open('full');
 // tests switch this on before the page loads (see tests/), to reach the optimizer directly
 if(window.__plannerTest)Object.assign(window.__plannerTest,{items,typeMult,enumeratePlans,optimize,planName,shareCount,pinCount,compute,get S(){return S}});
 })();
