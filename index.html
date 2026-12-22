@@ -148,11 +148,77 @@ button.danger{border-color:var(--warn);color:var(--warn)}
 .mgrid input{width:100%;min-width:94px;padding:5px 5px;text-align:right;font-family:var(--mono,monospace);font-size:.78rem}
 .mgrid td.mname{white-space:nowrap;font-family:var(--body)}
 .mgrid td.mout{white-space:nowrap;text-align:right}
+/* joining toggle in leader rows */
+.jtog{min-width:48px;padding:5px 6px;border-radius:14px;font-size:.8rem}
+.jtog[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.jtog[aria-pressed=false]{color:var(--muted)}
+/* guided setup */
+.gwrap{position:fixed;inset:0;z-index:50;background:rgba(16,21,28,.55);display:flex;align-items:center;justify-content:center}
+.gbox{background:var(--surface);color:var(--ink);width:min(1080px,96vw);height:min(800px,94vh);border-radius:14px;display:flex;overflow:hidden;box-shadow:0 24px 60px rgba(16,21,28,.35)}
+.gnav{width:240px;flex:0 0 240px;background:var(--sunk);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.gnav .gt{font-family:var(--display);font-weight:700;font-size:1.35rem;padding:0 10px}
+.gnav .gp{font-size:.84rem;color:var(--muted);padding:0 10px 8px}
+.gnav .gs{font-family:var(--display);font-weight:700;font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:12px 10px 2px}
+.gnav button{display:flex;gap:8px;align-items:center;width:100%;min-height:34px;border:0;background:transparent;text-align:left;font-weight:500;color:var(--muted);padding:0 10px}
+.gnav button.done{color:var(--ink)}.gnav button[aria-current=step]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.gnav button .gm{width:14px;color:var(--accent)}.gnav button .gk{margin-left:auto;font-size:.75rem;color:var(--muted);font-weight:500}
+.gmain{flex:1;min-width:0;display:flex;flex-direction:column}
+.ghead{padding:14px 22px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.ghead .gl{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gbar{height:6px;background:var(--accent-soft);border-radius:3px;overflow:hidden}.gbar span{display:block;height:6px;background:var(--accent);border-radius:3px}
+.gbody{flex:1;overflow-y:auto;padding:22px 26px}
+.gin{max-width:680px;display:flex;flex-direction:column;gap:14px}
+.gin h2{font-size:1.7rem;text-transform:none;letter-spacing:0;line-height:1.15}
+.gin h2:focus{outline:none}
+.gfoot{border-top:1px solid var(--line);padding:12px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gfoot .gnote{flex:1 1 200px;font-size:.86rem;color:var(--muted)}
+.gfoot button{min-height:44px;min-width:90px}.gfoot .primary{min-width:160px}
+.gwhere{background:var(--gold-soft);border-radius:8px;padding:10px 12px;font-size:.92rem}
+.gshots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:start}
+.gshots figure{margin:0;display:flex;flex-direction:column;gap:5px}
+.gshots img{width:100%;max-height:380px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.gshots figcaption{font-size:.8rem;color:var(--muted)}
+.gcard{display:flex;flex-direction:column;gap:4px;text-align:left;border:2px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);width:100%}
+.gcard[aria-pressed=true]{border-color:var(--accent)}
+.gcard b{font-family:var(--display);font-size:1.2rem}.gcard span{color:var(--muted);font-weight:400}
+.gpills{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gpill{min-height:50px;border-radius:25px;border:2px solid var(--line);font-size:1rem}
+.gpill[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.gpill[aria-pressed=false]{color:var(--muted);text-decoration:line-through}
+.gstep{display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 0}
+.gstep button{width:56px;height:56px;font-size:1.5rem}.gstep output{font-family:var(--display);font-size:3.2rem;font-weight:700;min-width:60px;text-align:center}
+.gseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.gseg button{border:0;border-radius:0;min-height:44px}.gseg button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+.gtroops{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:8px;align-items:center}
+.gtroops .th{font-size:.8rem;color:var(--muted);text-align:right}
+.gtiers{display:flex;flex-wrap:wrap;gap:6px}.gtiers button{min-width:50px;min-height:40px}.gtiers button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.glist{display:flex;flex-direction:column;gap:8px}.glist .row{flex-wrap:nowrap}
+.gpre{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ghits{display:grid;grid-template-columns:minmax(90px,140px) repeat(5,minmax(0,1fr));gap:6px;align-items:center}
+.ghits input{font-size:.8rem;padding:6px 4px}
+.gres{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 52px;gap:8px 12px;align-items:center}
+.gres .bar{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}.gres .bar span{display:block;height:10px;background:var(--accent);border-radius:5px}
+.gerr{color:var(--warn);font-size:.9rem}
+#gOrderHost .grp{border-top:0;padding-top:0}
+.simple #gOrderHost .adv-only{display:flex!important}
+@media (max-width:760px){.gwrap{align-items:stretch}.gbox{width:100vw;height:100%;border-radius:0}.gnav{display:none}.gbody{padding:18px 16px}.ghead,.gfoot{padding-left:16px;padding-right:16px}
+  .ghits{grid-template-columns:repeat(3,minmax(0,1fr))}.ghits .gname{grid-column:1/-1;font-weight:600;margin-top:6px}.gfoot .primary{flex:1}}
+.newbie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--accent-soft)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
+<div id="guide" class="gwrap" hidden>
+  <div class="gbox" role="dialog" aria-modal="true" aria-label="Guided setup">
+    <nav class="gnav" id="gNav" aria-label="Steps"></nav>
+    <div class="gmain">
+      <div class="ghead"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="gl" id="gLabel"></span><button type="button" class="ghost" data-g="close" aria-label="Close guided setup" style="font-size:1.2rem;min-width:44px;min-height:40px">✕</button></div><div class="gbar"><span id="gBar"></span></div></div>
+      <div class="gbody" id="gBody"></div>
+      <div class="gfoot" id="gFoot"><button type="button" data-g="back">Back</button><span class="gnote" id="gNote"></span><button type="button" class="ghost" data-g="skip" id="gSkip">Skip</button><button type="button" class="primary" data-g="next" id="gNext">Next</button></div>
+    </div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <div>
@@ -163,6 +229,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <label class="f" for="profileSel">Account
         <select id="profileSel"></select>
       </label>
+      <button id="guideBtn" type="button" class="primary">Guide</button>
       <button id="saveAsBtn" type="button">Save as new</button>
       <button id="delBtn" type="button" class="ghost">Delete</button>
       <div class="f"><span>View</span>
@@ -177,6 +244,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       </span>
     </div>
   </header>
+  <div id="newbie" class="newbie" hidden><span>New here? Answer a few questions and the planner fills itself in.</span><button type="button" class="primary" data-guide="full">Set up my planner</button></div>
   <div id="syncConflict" class="warnbox conflict" hidden>
     <span>Your saved settings differ from the ones on this device.</span>
     <button id="useSaved" type="button" class="primary">Use saved settings</button>
@@ -238,7 +306,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <section class="card" aria-labelledby="h-leaders">
         <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
-        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Untick <b>Joining</b> when a leader isn't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
+        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Tap <b>Joining</b> to switch a leader off when they aren't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
         <details class="adv-only">
           <summary>Typical leader stats</summary>
           <p class="hint" style="margin-top:8px">Used to choose the troop mix for marches you send into other leaders' rallies, where the captain's stats apply. Only the balance between troop types matters: how hard each leader hits is their strength. Prefilled with an average of real leaders' Rally Bonus screens; replace it with your guild's own if you like.</p>
@@ -251,9 +319,13 @@ button.danger{border-color:var(--warn);color:var(--warn)}
         <div class="card-head"><h2 id="h-measure">Measure leader strengths</h2></div>
         <p class="hint">After a bear, paste the presets you used (same format as Copy presets), then type each of your hits from the damage list into its leader's row: up to 5, one per rally. Hits in your own rally go in the You row. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p>
         <label class="f" for="mPresets">Presets you used<textarea id="mPresets" rows="6" spellcheck="false" placeholder="Lead (95,000)&#10;  T9 Infantry: 38,000&#10;  ...&#10;Leader 1 (60,000)&#10;  ...&#10;Joiner ×4 (40,000)&#10;  ..."></textarea></label>
+        <div class="row">
+          <label class="f" for="mBuffA">Attack buff during these hits<select id="mBuffA" class="w-s"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
+          <label class="f" for="mBuffL">Lethality buff<select id="mBuffL" class="w-s"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
+        </div>
         <div class="tablewrap"><table id="mGrid" class="mgrid"></table></div>
         <p class="hint" id="mNote"></p>
-        <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button><button id="mClear" type="button">Clear all</button></div>
+        <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button><button id="mClear" type="button">Clear all</button><button type="button" data-guide="measure">Step by step</button></div>
       </section>
 
       <section class="card" aria-labelledby="h-event">
@@ -381,7 +453,7 @@ function renderLeaders(){
     h+=`<div class="lrow${l.on===false?' off':''}">
       <input type="text" id="ln-${i}" aria-label="Leader name" value="${esc(l.name)}">
       <input type="number" id="lk-${i}" aria-label="Strength" min="0" step="0.01" value="${l.k}">
-      <span class="cb"><input type="checkbox" id="lo-${i}" aria-label="Joining this event"${l.on!==false?' checked':''}></span>
+      <span class="cb"><button type="button" class="jtog" id="lo-${i}" aria-pressed="${l.on!==false}" aria-label="${esc(l.name||'Leader')} joining this event">${l.on!==false?'Yes':'No'}</button></span>
       <button type="button" class="ghost" data-del="${i}" aria-label="Remove leader">✕</button>
       <div class="lopts">
         <span class="cb"><input type="checkbox" class="rot-only" id="le-${i}" aria-label="Full early"${l.early?' checked':''}></span>
@@ -414,7 +486,7 @@ function renderInputs(){
   $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
   $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
   $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
-  $('mPresets').value=S.mPresets||'';renderMGrid(true);
+  $('mPresets').value=S.mPresets||'';$('mBuffA').value=S.mBuffA==null?'':String(S.mBuffA);$('mBuffL').value=S.mBuffL==null?'':String(S.mBuffL);renderMGrid(true);
   renderToggles();
 }
 // times are typed as m:ss or plain seconds
@@ -425,12 +497,14 @@ function readInputs(){
   S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(10,Math.round(num($('formations').value,4))));
   S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.ownAt=$('ownAt').value.trim();S.lowTier=parseInt($('lowTier').value,10)||0;
   S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
-  S.rotJoin=$('rotJoin').value.trim();deriveHits();
+  S.rotJoin=$('rotJoin').value.trim();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
-  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));{const was=l.on!==false;l.on=$(`lo-${i}`).checked;if(!was&&l.on&&Array.isArray(S.order))orderRejoin(l.id)}$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
+  S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));{const was=l.on!==false;l.on=$(`lo-${i}`).getAttribute('aria-pressed')==='true';if(!was&&l.on&&Array.isArray(S.order))orderRejoin(l.id)}$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
   for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num($(`sa-${k}`).value,0);S.stats[k].l=num($(`sl-${k}`).value,0);S.leaderStats[k].a=num($(`ta-${k}`).value,0);S.leaderStats[k].l=num($(`tl-${k}`).value,0)}
   S.mPresets=$('mPresets').value;
+  {const a=$('mBuffA').value,l=$('mBuffL').value;S.mBuffA=a===''?null:+a;S.mBuffL=l===''?null:+l}
   if(!S.mGrid)S.mGrid={};document.querySelectorAll('#mGrid input[data-mid]').forEach(e=>{const a=S.mGrid[e.dataset.mid]||(S.mGrid[e.dataset.mid]=['','','','','']);a[+e.dataset.n]=e.value.trim()});
+  deriveHits();   // last, once Joining and the timings are read
 }
 
 /* ---------- model ---------- */
@@ -915,16 +989,16 @@ function equalValue(plan,its,M){
 }
 
 /* ---------- results ---------- */
-let lastText='',searchMemo=null;
+let lastText='',searchMemo=null,lastPlan=null;
 function compute(){
-  deriveHits();renderOrder();
+  lastPlan=null;deriveHits();renderOrder();
   const its=items(),T=its.reduce((a,b)=>a+b.n,0);
   $('troopTotal').textContent=fmt(T);
   const warn=[];
   if(!T){$('gain').textContent='–';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('planLine').textContent='';$('warnings').innerHTML='<p class="warnbox">Enter your troop counts to see presets.</p>';return}
   // The search below only depends on inputs that change the plan: picking a plan, measuring strengths or naming a profile
   // reuses the last result instead of running it again.
-  const searchKey=JSON.stringify([store.advanced,T,S],(k,v)=>k==='mGrid'||k==='mPresets'||k==='mHits'||k==='meName'||k==='planChoice'||k==='calScale'||k==='calHit'?undefined:v);
+  const searchKey=JSON.stringify([store.advanced,T,S],(k,v)=>k==='mGrid'||k==='mPresets'||k==='mHits'||k==='meName'||k==='planChoice'||k==='calScale'||k==='calHit'||k==='mBuffA'||k==='mBuffL'||k==='runPresets'?undefined:v);
   const memo=searchMemo&&searchMemo.key===searchKey?searchMemo:null;
   const plans=memo?memo.plans:enumeratePlans(T);
   if(!plans.length){$('warnings').innerHTML='<p class="warnbox">Add at least one leader, or turn on leading your own rally.</p>';$('marchCards').innerHTML='';$('presetTable').innerHTML='';$('alts').innerHTML='';$('gain').textContent='–';return}
@@ -1010,6 +1084,7 @@ function compute(){
     alts.push({n,v:o.r.value,kinds:[label],d:planDesc(o.p)})}
   if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:['Your pick'],d:planDesc(best.p)});
   const bestName=planName(best.p),topName=planName(bestTop.p);
+  lastPlan={name:bestName,desc:planDesc(best.p)};
   if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p),mixes:o.p.groups.filter(g=>g.role==='mix').map(g=>({label:g.label,caps:g.parts.map(x=>x.cap)}))}]))};
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><div class="altmain"><div><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.kinds[0])}</button>${a.kinds.slice(1).map(k=>`<span class="tag muted">also ${esc(k.toLowerCase())}</span>`).join('')}${a.n===topName?'<span class="tag">recommended</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</div><div class="altdesc">${esc(a.d)}</div></div><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
@@ -1079,6 +1154,12 @@ function renderMGrid(force){
   $('mGrid').innerHTML=h+'</tbody>';
 }
 $('mGrid').addEventListener('change',e=>{const i=e.target.closest('input[data-mid]');if(!i)return;const n=hitNum(i.value);if(n&&i.value!==fmt(n)){i.value=fmt(n);changed(e)}});
+// multipliers for the bear the hits came from: the buffs running then, if given, else the buffs set above
+function measureMult(){
+  const a=S.buffA,l=S.buffL;
+  if(S.mBuffA!=null)S.buffA=S.mBuffA;if(S.mBuffL!=null)S.buffL=S.mBuffL;
+  try{return typeMult()}finally{S.buffA=a;S.buffL=l}
+}
 function renderMeasure(){
   renderMGrid();
   const ps=parsePresets(S.mPresets||'');measured=null;
@@ -1088,7 +1169,7 @@ function renderMeasure(){
   const withHits=rowsIn.filter(r=>r.d.length);
   if(!withHits.length){$('mApply').hidden=true;$('mNote').textContent='';return}
   if(!ps.length){$('mApply').hidden=true;$('mNote').textContent='Paste the presets you used as well.';return}
-  const M=typeMult(),isLead=n=>/^(lead|your rally|my rally)/.test(n),isRot=n=>/^(joiner|rotating|rotate)/.test(n);
+  const M=measureMult(),isLead=n=>/^(lead|your rally|my rally)/.test(n),isRot=n=>/^(joiner|rotating|rotate)/.test(n);
   const leadP=ps.find(p=>isLead(cleanName(p.name))),rotP=ps.find(p=>isRot(cleanName(p.name)));
   const rows=[];
   for(const r of withHits){
@@ -1123,9 +1204,11 @@ let lastComputeMs=0;
 function changed(e){readInputs();persist();renderMGrid();if(!odrag)renderOrder();clearTimeout(timer);
   const measureOnly=e&&e.target&&e.target.closest&&e.target.closest('section[aria-labelledby=h-measure]');
   timer=setTimeout(()=>{if(!measureOnly){const t0=performance.now();compute();lastComputeMs=performance.now()-t0}renderMeasure()},measureOnly?120:Math.min(600,Math.max(120,lastComputeMs*1.5)))}
-document.addEventListener('input',e=>{if(e.target.closest('.layout'))changed(e)});
-document.addEventListener('change',e=>{if(e.target.type==='checkbox')changed(e)});
-$('leaders').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
+document.addEventListener('input',e=>{if(e.target.closest('.layout,#gOrderHost'))changed(e)});
+document.addEventListener('change',e=>{if(e.target.type==='checkbox'&&!e.target.closest('#guide'))changed(e)});
+$('leaders').addEventListener('click',e=>{const j=e.target.closest('.jtog');
+  if(j){const on=j.getAttribute('aria-pressed')!=='true';j.setAttribute('aria-pressed',on);j.textContent=on?'Yes':'No';changed(e);return}
+  const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
 $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typicalStats();renderStats();persist();compute()});
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
@@ -1167,15 +1250,302 @@ $('mClear').addEventListener('click',()=>{const b=$('mClear');
   if(!clearArmed){b.textContent='Click again to clear hits and presets';b.classList.add('danger');clearArmed=setTimeout(()=>{clearArmed=null;b.textContent='Clear all';b.classList.remove('danger')},4000);return}
   clearTimeout(clearArmed);clearArmed=null;b.textContent='Clear all';b.classList.remove('danger');
   S.mGrid={};S.mPresets='';S.mHits='';$('mPresets').value='';renderMGrid(true);persist();renderMeasure()});
-$('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measured)return;
-  let updated=0;
+// put measured strengths into the leaders (and recalibrate projected damage from your rally's hits); returns what changed
+function applyMeasured(){
+  let updated=0,cal=false;
   measured.rows.forEach(r=>{if(r.isMe||r.oneOff||!r.k)return;const l=S.leaders.find(l=>l.id===r.id);if(l){l.k=Math.round(r.k*100)/100;updated++}});
-  let cal='';
-  if(measured.meRow&&measured.leadF){S.calHit=Math.round(measured.meRow.avg);S.calScale=measured.meRow.avg/(measured.leadF*(S.ownK||1));cal=' Projected damage is recalibrated from your rally\'s hits.'}
+  if(measured.meRow&&measured.leadF){S.calHit=Math.round(measured.meRow.avg);S.calScale=measured.meRow.avg/(measured.leadF*(S.ownK||1));cal=true}
+  return {updated,cal};
+}
+$('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measured)return;
+  const {updated,cal}=applyMeasured();
   renderLeaders();renderToggles();persist();compute();renderMeasure();
-  $('mNote').textContent=`Updated ${updated} leader${updated===1?'':'s'}.${cal} Make sure the buff fields match what was running during these hits.`});
+  $('mNote').textContent=`Updated ${updated} leader${updated===1?'':'s'}.${cal?' Projected damage is recalibrated from your rally\'s hits.':''} Make sure the buffs during these hits are set to what was running then.`});
 $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textContent='Copied';setTimeout(()=>$('toast').textContent='',2000)};
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
+
+/* ---------- guided setup ----------
+   Three paths, one question per screen: Set up my planner (once), Before a bear (troops, who's joining, order, caps,
+   buffs) and After a bear (presets used, buffs then, hits, results). Every answer goes into the same settings the page
+   shows, so nothing is hidden afterwards; Close keeps what's been entered. */
+var Guide=(()=>{
+  const box=$('guide'),body=$('gBody');
+  const G={path:'full',i:0,skipped:{},str:'dmg',naming:false,err:'',d:{}};
+  const SECTION={name:'You',troops:'You',queues:'You',lead:'You',rally:'Your rally',stats:'Your rally',leaders:'Leaders',early:'Leaders',
+    joiner:'Leaders',strength:'Strengths',guess:'Strengths',presets:'Strengths',buffsThen:'Strengths',hits:'Strengths',results:'Strengths',
+    formations:'Presets',joining:'This bear',order:'This bear',caps:'This bear',buffs:'This bear',done:'Done'};
+  const LABEL={name:'Your name',troops:'Troops',queues:'March queues',lead:'Leading a rally',rally:'Rally size',stats:'Rally Bonus',
+    leaders:'Leaders',early:'Fill up early',joiner:'Joiner size',strength:'Strengths',guess:'Best guess',presets:'Presets used',
+    buffsThen:'Buffs that bear',hits:'Hits',results:'Results',formations:'How many presets',joining:"Who's joining",order:'Opening order',
+    caps:'Caps this run',buffs:'Buffs',done:'Done'};
+  const PATHS={full:'Set up my planner',before:'Before a bear',measure:'After a bear'};
+  const FACTORS=[[1.5,'Much stronger (about 1.5×)'],[1.2,'A bit stronger (1.2×)'],[1,'About the same (1.0×)'],[0.6,'Weaker (0.6×)'],[0.3,'Much weaker (0.3×)']];
+  const isExample=()=>store.current==='Example account';
+  const hasLeaders=()=>S.leaders.length>0;
+  const joiningLeaders=()=>S.leaders.filter(l=>l.on!==false);
+
+  function steps(){
+    // until the leaders step is answered, count on there being leaders so the step total doesn't jump
+    const p=G.path,sk=G.skipped,L=hasLeaders()||(p==='full'&&!G.leadersDone);
+    if(p==='measure')return ['welcome','presets','buffsThen','hits','results','done'];
+    if(p==='before')return ['welcome','troops',...(L?['joining','order','caps']:[]),'buffs','done'];
+    const o=['welcome'];if(G.naming)o.push('name');
+    o.push('troops','queues','lead');if(S.leading)o.push('rally','stats');o.push('leaders');
+    if(L){o.push('early','joiner','strength');
+      if(G.str==='guess')o.push('guess');
+      else if(G.str==='dmg'){o.push('presets');if(!sk.presets)o.push('buffsThen','hits','results')}}
+    o.push('formations');if(L)o.push('joining','order','caps');o.push('buffs','done');
+    return o;
+  }
+
+  /* ---- small builders ---- */
+  const shots=list=>`<div class="gshots">${list.map(([f,alt,cap],k)=>`<figure><img src="img/guide-${f}.webp" alt="${esc(alt)}" loading="lazy"><figcaption>${list.length>1?`<b>${k+1}</b> `:''}${cap}</figcaption></figure>`).join('')}</div>`;
+  const where=h=>`<p class="gwhere">${h}</p>`;
+  const seg=(key,label,val)=>`<div class="f"><span>${label}</span><div class="gseg" role="group" aria-label="${label}">${[0,10,20].map(v=>`<button type="button" data-act="${key}:${v}" aria-pressed="${val===v}">${v?'+'+v+'%':'None'}</button>`).join('')}</div></div>`;
+  const stepper=(key,val)=>`<div class="gstep"><button type="button" data-act="${key}:-1" aria-label="One fewer">−</button><output aria-live="polite">${val}</output><button type="button" data-act="${key}:1" aria-label="One more">+</button></div>`;
+  const card=(act,on,title,text)=>`<button type="button" class="gcard" data-act="${act}" aria-pressed="${on}"><b>${title}</b><span>${text}</span></button>`;
+  const val=id=>{const e=$(id);return e?e.value.trim():''};
+  const nameOf=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
+  function setEqual(){S.leaders.forEach(l=>l.k=1);S.ownK=1}
+  function fresh(){
+    const f=JSON.parse(JSON.stringify(EXAMPLE));for(const t of TYPES)f.troops[t]=Array(TIERS).fill(0);
+    Object.assign(f,{leaders:[],stats:typicalStats(),leaderStats:typicalStats(),mGrid:{},mPresets:'',mHits:'',calScale:0,calHit:0,planChoice:'',
+      leadCap:'',joinCap:'',joinMin:'',buffA:0,buffL:0,ownAt:''});
+    delete f.order;return f;
+  }
+  function makeProfile(n){
+    if(!isExample())return;
+    n=n.trim()||'My account';let name=n,k=2;while(store.profiles[name])name=`${n} ${k++}`;
+    store.profiles[name]=fresh();store.current=name;S=withDefaults(JSON.parse(JSON.stringify(store.profiles[name])));
+  }
+  // presets as text in the Copy presets format, which Measure reads
+  function presetsText(ps){
+    return ps.filter(p=>p.troops.some(x=>x.n>0)).map(p=>{const tot=p.troops.reduce((a,x)=>a+x.n,0);
+      return `${p.name||'Joiner'}${p.m>1?` ×${p.m}`:''} (${fmt(tot)})\n`+p.troops.filter(x=>x.n>0).map(x=>`  T${x.tier} ${TNAME[x.t]}: ${fmt(x.n)}`).join('\n')}).join('\n');
+  }
+  const planPresets=()=>parsePresets(S.runPresets||lastText||'');
+  function presetTiers(){const t=new Set(items().map(x=>x.tier));(G.d.presets||[]).forEach(p=>p.troops.forEach(x=>t.add(x.tier)));if(!t.size)t.add(9);return [...t].sort((a,b)=>b-a)}
+  function readPresets(){
+    const tiers=presetTiers();
+    G.d.presets=G.d.presets.map((p,i)=>({name:val(`g-pn-${i}`)||p.name,m:Math.max(1,Math.round(num(val(`g-pm-${i}`),1))),
+      troops:tiers.flatMap(tier=>TYPES.map(t=>({t,tier,n:hitNum(val(`g-pt-${i}-${t}-${tier}`))})))}));
+  }
+  function readHits(){
+    if(!S.mGrid)S.mGrid={};
+    mRows().forEach(r=>{const a=[0,1,2,3,4].map(n=>{const v=val(`g-h-${r.id}-${n}`),x=hitNum(v);return x?fmt(x):v});S.mGrid[r.id]=a});
+  }
+  function readTroopDraft(){for(const tier of G.d.tiers)for(const t of TYPES){const e=$(`g-t-${t}-${tier}`);if(e)G.d.troops[t][tier-1]=hitNum(e.value)}}
+
+  /* ---- the steps: html(), and optionally enter(), read() (false stops Next), skip(), note(), act(name, arg) ---- */
+  const STEPS={
+    welcome:{noFoot:true,
+      html:()=>`<h2 tabindex="-1">Let's set up your bear plan</h2><p class="hint">Answer a few questions and the planner fills itself in. Everything stays editable on the page afterwards.</p>
+        ${card('path:full',false,'Set up my planner','Once: troops, marches, your rally, the leaders in your guild and how strong each one is. About 10 minutes.')}
+        ${card('path:before',false,'Before a bear',"Update your troops, pick who's joining, the opening order, caps and your buffs. About 2 minutes.")}
+        ${card('path:measure',false,'After a bear',"Check the presets you used, enter your damage, and the planner works out each leader's strength. About 3 minutes.")}
+        <p class="hint">Have these screens handy: Troops Preview, Rally Bonus and My Damage History.</p>`,
+      act:(k,v)=>{if(k==='path')start(v)}},
+    name:{
+      html:()=>`<h2 tabindex="-1">What's your in-game name?</h2><p class="hint">Your settings are saved under this name. You can add more accounts later, like a farm.</p>
+        <label class="f" for="g-name">In-game name<input id="g-name" type="text" placeholder="My account" autocomplete="off"></label>`,
+      read:()=>{makeProfile(val('g-name'))},skip:()=>makeProfile(''),note:()=>'Skip names this account “My account”.'},
+    troops:{
+      enter:()=>{G.d.troops=JSON.parse(JSON.stringify(S.troops));const have=[];for(let t=TIERS;t>=1;t--)if(TYPES.some(x=>S.troops[x][t-1]>0))have.push(t);G.d.tiers=have.length?have:[9]},
+      html:()=>`<h2 tabindex="-1">How many troops do you have?</h2>
+        ${where('Open <b>Troops Preview</b> and stay on <b>All</b>, so troops out on marches count too. The numeral on each badge is the tier: IX is T9.')}
+        ${shots([['troops','Troops Preview, All tab, listing each troop type with its tier and count','Troops Preview, All tab']])}
+        <div class="f"><span>Which tiers do you have?</span><div class="gtiers" role="group" aria-label="Tiers">${Array.from({length:TIERS},(_,k)=>TIERS-k).map(t=>`<button type="button" data-act="tier:${t}" aria-pressed="${G.d.tiers.includes(t)}">T${t}</button>`).join('')}</div></div>
+        <div class="gtroops"><span></span>${TYPES.map(t=>`<span class="th">${TNAME[t]}</span>`).join('')}
+        ${G.d.tiers.slice().sort((a,b)=>b-a).map(tier=>`<span>T${tier}</span>`+TYPES.map(t=>`<input type="text" inputmode="numeric" id="g-t-${t}-${tier}" aria-label="T${tier} ${TNAME[t]}" value="${G.d.troops[t][tier-1]?fmt(G.d.troops[t][tier-1]):''}" placeholder="0">`).join('')).join('')}</div>`,
+      act:(k,v)=>{readTroopDraft();const t=+v;G.d.tiers=G.d.tiers.includes(t)?G.d.tiers.filter(x=>x!==t):[...G.d.tiers,t];render()},
+      read:()=>{readTroopDraft();const tr={};for(const t of TYPES)tr[t]=G.d.troops[t].map((n,k)=>G.d.tiers.includes(k+1)?n:0);
+        if(!TYPES.some(t=>tr[t].some(n=>n>0))){G.err='Enter at least one troop count.';return false}
+        S.troops=tr},
+      canSkip:()=>items().length>0,note:()=>'Skip keeps your current troop counts.'},
+    queues:{enter:()=>{G.d.q=S.marches||4},html:()=>`<h2 tabindex="-1">How many march queues do you have?</h2><p class="hint">Count the march slots on your city screen. Your own rally doesn't need one.</p>${stepper('q',G.d.q)}`,
+      act:(k,v)=>{G.d.q=Math.max(1,Math.min(8,G.d.q+(+v)));render()},read:()=>{S.marches=G.d.q},note:()=>`Skip keeps ${S.marches} queues.`},
+    lead:{html:()=>`<h2 tabindex="-1">Do you lead a rally at bear?</h2><p class="hint">If you open your own rally, the planner gives it its own preset and counts its hits.</p>
+        ${card('lead:1',S.leading,'Yes, I lead a rally','Your rally gets its own preset.')}${card('lead:0',!S.leading,'No, I only join','All your marches go into other rallies.')}`,
+      act:(k,v)=>{S.leading=v==='1';render()}},
+    rally:{html:()=>`<h2 tabindex="-1">How big can your rally march be?</h2>${where('Start a rally on the bear and look at the troop limit at the top of the troop picker.')}
+        <label class="f" for="g-cap">Most troops you can send as captain<input id="g-cap" type="text" inputmode="numeric" value="${S.leadCap?fmt(+S.leadCap):''}" placeholder="no limit"></label>
+        <p class="hint">When your rally opens is set before each bear, in the opening order.</p>`,
+      read:()=>{const n=hitNum(val('g-cap'));S.leadCap=n?String(n):''},
+      note:()=>S.leadCap?`Skip keeps ${fmt(+S.leadCap)}.`:'Skip leaves your rally with no troop limit.'},
+    stats:{html:()=>{const rows=[['sq','Squads'],['inf','Infantry'],['cav','Cavalry'],['arc','Archers']];
+        return `<h2 tabindex="-1">Your Rally Bonus</h2>${where('In a rally you lead, tap the <b>flag</b> at the top right, then pick <b>Squad Bonus (via Captain)</b>. Leave out buffs: they\'re asked before each bear.')}
+        ${shots([['rally-flag','Rally screen with an arrow to the flag button at the top right','Tap the flag in your rally'],['rally-bonus','Rally Bonus, Squad Bonus via Captain, listing attack and lethality','Squad Bonus (via Captain)']])}
+        <div class="gtroops" style="grid-template-columns:80px repeat(2,minmax(0,1fr))"><span></span><span class="th">Attack %</span><span class="th">Lethality %</span>
+        ${rows.map(([k,n])=>`<span>${n}</span><input type="text" inputmode="decimal" id="g-sa-${k}" aria-label="${n} attack %" value="${S.stats[k].a}"><input type="text" inputmode="decimal" id="g-sl-${k}" aria-label="${n} lethality %" value="${S.stats[k].l}">`).join('')}</div>`},
+      read:()=>{for(const k of ['sq','inf','cav','arc']){S.stats[k].a=num(val(`g-sa-${k}`),S.stats[k].a);S.stats[k].l=num(val(`g-sl-${k}`),S.stats[k].l)}},
+      note:()=>'Skip keeps the stats already there (typical rally leader stats on a new account).'},
+    leaders:{enter:()=>{G.d.ls=S.leaders.map(l=>({id:l.id,name:l.name}));if(!G.d.ls.length)G.d.ls=[{name:''}]},
+      html:()=>`<h2 tabindex="-1">Who leads bear rallies in your guild?</h2><p class="hint">Everyone whose rally you might join. Who's playing changes each run: you pick that before each bear.</p>
+        <div class="glist">${G.d.ls.map((l,i)=>`<div class="row"><input type="text" id="g-l-${i}" aria-label="Leader name" value="${esc(l.name)}" placeholder="Leader name" style="flex:1"><button type="button" data-act="rm:${i}" aria-label="Remove ${esc(l.name||'leader')}">✕</button></div>`).join('')}</div>
+        <button type="button" data-act="add:1" style="align-self:flex-start">+ Add a leader</button>`,
+      act:(k,v)=>{G.d.ls.forEach((l,i)=>l.name=val(`g-l-${i}`));if(k==='add')G.d.ls.push({name:''});else G.d.ls.splice(+v,1);render();if(k==='add')$(`g-l-${G.d.ls.length-1}`).focus()},
+      read:()=>{G.d.ls.forEach((l,i)=>l.name=val(`g-l-${i}`));
+        S.leaders=G.d.ls.filter(l=>l.name).map(l=>{const old=l.id&&S.leaders.find(x=>x.id===l.id);return old?{...old,name:l.name}:{name:l.name,k:1,count:1,on:true,early:false,cap:'',min:''}});
+        ensureIds();G.leadersDone=true},
+      skip:()=>{G.leadersDone=true},
+      note:()=>'Skip keeps your leader list'+(hasLeaders()?'.':': with no leaders, the planner only plans your own rally and skips the steps about leaders.')},
+    early:{html:()=>`<h2 tabindex="-1">Which rallies fill up early?</h2><p class="hint">Tick leaders whose rally is usually full before a rotating march can get in. The planner won't count on joining them late.</p>
+        <div class="glist">${S.leaders.map((l,i)=>`<label class="row" style="gap:10px;min-height:40px"><input type="checkbox" id="g-e-${i}"${l.early?' checked':''} style="width:20px;height:20px">${esc(l.name)}</label>`).join('')}</div>`,
+      read:()=>{S.leaders.forEach((l,i)=>l.early=$(`g-e-${i}`).checked)},note:()=>'Skip keeps these as they are.'},
+    joiner:{html:()=>`<h2 tabindex="-1">How big may a joining march be?</h2><p class="hint">Your guild's rule for marches into other people's rallies. Leave blank if there isn't one. Caps for particular leaders are set before each bear.</p>
+        <div class="row"><label class="f" for="g-jmin">At least<input id="g-jmin" type="text" inputmode="numeric" class="w-m" value="${S.joinMin?fmt(+S.joinMin):''}" placeholder="none"></label>
+        <label class="f" for="g-jcap">At most<input id="g-jcap" type="text" inputmode="numeric" class="w-m" value="${S.joinCap?fmt(+S.joinCap):''}" placeholder="no cap"></label></div>`,
+      read:()=>{const a=hitNum(val('g-jmin')),b=hitNum(val('g-jcap'));S.joinMin=a?String(a):'';S.joinCap=b?String(b):''},
+      note:()=>'Skip keeps your joiner limits.'},
+    strength:{html:()=>`<h2 tabindex="-1">How strong is each rally?</h2><p class="hint">The planner needs this to pick which rallies to put troops in. The best source is your damage from a past bear.</p>
+        ${card('str:dmg',G.str==='dmg','I have my damage from a past bear','My Damage History, plus the presets I used. Most accurate.')}
+        ${card('str:guess',G.str==='guess',"Not yet, I'll guess",'Rough guesses now; measure after your next bear.')}
+        ${card('str:equal',G.str==='equal','Everyone equal for now','Every rally starts at 1.00 until you measure after a bear.')}`,
+      act:(k,v)=>{G.str=v;render()},read:()=>{if(G.str==='equal')setEqual()}},
+    guess:{enter:()=>{if(!G.d.base||!S.leaders.some(l=>l.id===G.d.base))G.d.base=(S.leaders[0]||{}).id},
+      html:()=>{const lead=S.leading,base=S.leaders.find(l=>l.id===G.d.base),ref=lead?(S.ownK||1):(base?base.k||1:1);
+        const pick=k=>{const r=k/ref;return FACTORS.reduce((a,b)=>Math.abs(b[0]-r)<Math.abs(a[0]-r)?b:a)[0]};
+        const others=S.leaders.filter(l=>lead||l.id!==G.d.base);
+        return `<h2 tabindex="-1">Your best guess</h2><p class="hint">${lead?"Compared with your own rally, how strong is each leader's rally?":"You don't lead a rally, so pick one leader as the baseline (1.00) and compare the others with them."} Use After a bear next time to replace these.</p>
+        ${lead?'':`<label class="f" for="g-base">Baseline: a leader whose rally you know well<select id="g-base" data-change="base">${S.leaders.map(l=>`<option value="${esc(l.id)}"${l.id===G.d.base?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>`}
+        ${others.map(l=>`<label class="f" for="g-g-${esc(l.id)}">${esc(l.name)}<select id="g-g-${esc(l.id)}">${FACTORS.map(([f,t])=>`<option value="${f}"${f===pick(l.k||1)?' selected':''}>${t}</option>`).join('')}</select></label>`).join('')}`},
+      act:(k,v)=>{if(k==='base'){G.d.base=$('g-base').value;render()}},
+      read:()=>{const lead=S.leading,ref=lead?(S.ownK||1):1;
+        S.leaders.forEach(l=>{if(!lead&&l.id===G.d.base){l.k=1;return}const e=$(`g-g-${l.id}`);if(e)l.k=Math.round(+e.value*ref*100)/100})}},
+    presets:{enter:()=>{if(G.d.presets)return;
+        const from=G.path==='measure'?planPresets():parsePresets(S.mPresets||'');
+        G.d.presets=from.length?from:(S.leading?[{name:'Lead',m:1,troops:[]}]:[]).concat([{name:'Joiner',m:1,troops:[]}]);
+        G.d.presetsStart=JSON.parse(JSON.stringify(G.d.presets))},
+      html:()=>{const tiers=presetTiers(),names=[...(S.leading?['Lead']:[]),...S.leaders.map(l=>l.name),'Joiner'];
+        const get=(p,t,tier)=>(p.troops.find(x=>x.t===t&&x.tier===tier)||{}).n||0;
+        return `<h2 tabindex="-1">Which presets did you use?</h2>
+        ${where(G.path==='measure'?"Filled in from the plan you used. Change anything that didn't go to plan: a preset you adjusted, a march you didn't send, a rally you joined instead.":'Enter the presets you used at your last bear: open each formation in the game and copy its troops.')}
+        <p class="hint">Name each one <b>Lead</b> for your own rally, a leader's name for a march pinned to them, or <b>Joiner</b> for marches that went wherever. Marches is how many used it.</p>
+        <datalist id="gNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+        ${G.d.presets.map((p,i)=>`<div class="gpre"><div class="row" style="flex-wrap:nowrap"><label class="f" for="g-pn-${i}" style="flex:1">Used for<input id="g-pn-${i}" type="text" list="gNames" value="${esc(p.name)}"></label>
+          <label class="f" for="g-pm-${i}">Marches<input id="g-pm-${i}" type="number" min="1" max="8" class="w-s" value="${p.m||1}"></label><button type="button" data-act="prm:${i}" aria-label="Remove this preset" style="align-self:flex-end">✕</button></div>
+          <div class="gtroops"><span></span>${TYPES.map(t=>`<span class="th">${TNAME[t]}</span>`).join('')}${tiers.map(tier=>`<span>T${tier}</span>`+TYPES.map(t=>{const n=get(p,t,tier);return `<input type="text" inputmode="numeric" id="g-pt-${i}-${t}-${tier}" aria-label="${esc(p.name)} T${tier} ${TNAME[t]}" value="${n?fmt(n):''}" placeholder="0">`}).join('')).join('')}</div></div>`).join('')}
+        <div class="row"><button type="button" data-act="padd:1">+ Add a preset</button>${G.path==='measure'&&planPresets().length?'<button type="button" class="ghost" data-act="preset:1">Reset to the plan</button>':''}</div>`},
+      act:(k,v)=>{readPresets();if(k==='padd')G.d.presets.push({name:'Joiner',m:1,troops:[]});else if(k==='prm')G.d.presets.splice(+v,1);else if(k==='preset')G.d.presets=planPresets();render()},
+      read:()=>{readPresets();const txt=presetsText(G.d.presets);if(!txt){G.err='Enter the troops of at least one preset.';return false}S.mPresets=txt},
+      canSkip:()=>G.path!=='measure'||presetsText(G.d.presetsStart||[])!=='',
+      skip:()=>{if(G.path==='measure')S.mPresets=presetsText(G.d.presetsStart);else setEqual()},
+      note:()=>G.path==='measure'?'Skip uses the presets from the plan you used.':"Skip means your hits can't be measured, so everyone starts equal (1.00)."},
+    buffsThen:{enter:()=>{G.d.mb={a:S.mBuffA??(G.path==='measure'?S.buffA:0),l:S.mBuffL??(G.path==='measure'?S.buffL:0)}},
+      html:()=>`<h2 tabindex="-1">Were buffs running then?</h2><p class="hint">Only for the bear these hits are from. Without this, every strength comes out about 5% off.</p>${seg('mba','Attack',G.d.mb.a)}${seg('mbl','Lethality',G.d.mb.l)}`,
+      act:(k,v)=>{G.d.mb[k==='mba'?'a':'l']=+v;render()},read:()=>{S.mBuffA=G.d.mb.a;S.mBuffL=G.d.mb.l},
+      skip:()=>{if(G.path==='measure'){S.mBuffA=S.buffA;S.mBuffL=S.buffL}else{S.mBuffA=0;S.mBuffL=0}},
+      note:()=>G.path==='measure'?`Skip assumes the buffs set for planning: ${S.buffA?'+'+S.buffA+'%':'no'} attack, ${S.buffL?'+'+S.buffL+'%':'no'} lethality.`:'Skip assumes no buffs were running.'},
+    hits:{html:()=>{const rows=mRows();
+        return `<h2 tabindex="-1">Your damage, rally by rally</h2>${where('Tap the <b>Hunting Trap</b>, then <b>Rewards</b>, then the notepad next to your own rank. Each row shows your damage and whose rally it was. Up to 5 per rally; <b>12.6m</b> works too.')}
+        ${shots([['trap-rewards','Hunting Trap with an arrow to Rewards','Tap the trap, then Rewards'],['damage-ranking','Damage Ranking with an arrow to the notepad by your rank','Tap the notepad by your rank'],['damage-history','My Damage History listing damage and rally initiator','My Damage History']])}
+        <div class="ghits">${rows.map(r=>`<span class="gname">${esc(r.name)}</span>`+[0,1,2,3,4].map(n=>`<input type="text" inputmode="numeric" id="g-h-${esc(r.id)}-${n}" aria-label="${esc(r.name)} hit ${n+1}" value="${esc(((S.mGrid||{})[r.id]||[])[n]||'')}" placeholder="–">`).join('')).join('')}</div>
+        <div class="row"><label class="f" for="g-newl">Someone not on the list?<input id="g-newl" type="text" placeholder="Their name"></label><button type="button" data-act="addl:1">Add</button></div>`},
+      act:(k,v)=>{readHits();const n=val('g-newl');if(n){S.leaders.push({name:n,k:1,count:1,on:true,early:false,cap:'',min:''});ensureIds()}render()},
+      read:()=>{readHits()},skip:()=>{if(G.path!=='measure')setEqual()},
+      note:()=>G.path==='measure'?'Skip leaves every strength as it is.':'Skip starts everyone equal (1.00).'},
+    results:{enter:()=>{renderMeasure()},
+      html:()=>{if(G.skipped.hits||!measured||!measured.rows.some(r=>r.k>0))return `<h2 tabindex="-1">No hits to measure</h2><p class="hint">${G.skipped.hits?'You skipped entering your damage':'None of the hits could be matched to a preset'}, so ${G.path==='measure'?"every leader's strength stays as it was":'everyone starts equal at 1.00'}. Go back to ${G.skipped.hits?'enter it':'check the presets and hits'}, or carry on.</p>`;
+        const rows=measured.rows.slice().sort((a,b)=>(b.isMe-a.isMe)||(b.k-a.k)),top=Math.max(...rows.map(r=>r.k||0),1e-9);
+        return `<h2 tabindex="-1">Here's how strong each rally is</h2><p class="hint">Damage per troop, compared with ${measured.meRow?'your own rally':'the strongest rally you joined (1.00)'}. A rally at 0.50 does half as much with the same troops.</p>
+        <div class="gres">${rows.map(r=>`<span>${esc(r.isMe?'You':r.name)}</span>${r.k>0&&!r.oneOff?`<span class="bar"><span style="width:${Math.round(100*r.k/top)}%"></span></span><span class="mono" style="text-align:right">${r.k.toFixed(2)}${r.mixed?' ⚠':''}</span>`:`<span class="hint" style="grid-column:span 2">${r.oneOff?'One hit, skipped':'No matching preset'}</span>`}`).join('')}</div>
+        ${rows.some(r=>r.mixed)?'<p class="hint">⚠ These hits fall into far-apart groups (often two different presets), so all of them are averaged.</p>':''}`},
+      read:()=>{if(!G.skipped.hits&&measured&&measured.rows.some(r=>r.k>0))applyMeasured()},
+      next:()=>!G.skipped.hits&&measured&&measured.rows.some(r=>r.k>0)?'Use these strengths':'Next'},
+    formations:{enter:()=>{G.d.f=S.formations??4},html:()=>`<h2 tabindex="-1">How many presets will you set up?</h2><p class="hint">Formations you're willing to save for bear, counting your rally's. Fewer is simpler; marches of similar size then share one.</p>${stepper('f',G.d.f)}`,
+      act:(k,v)=>{G.d.f=Math.max(1,Math.min(10,G.d.f+(+v)));render()},read:()=>{S.formations=G.d.f},note:()=>`Skip keeps ${S.formations??4} presets.`},
+    joining:{html:()=>`<h2 tabindex="-1">Who's joining this bear?</h2><p class="hint">Tap a leader to switch them on or off. ${joiningLeaders().length} of ${S.leaders.length} joining.</p>
+        <div class="gpills">${S.leaders.map(l=>`<button type="button" class="gpill" data-act="join:${esc(l.id)}" aria-pressed="${l.on!==false}">${l.on!==false?'✓ ':''}${esc(l.name)}</button>`).join('')}</div>`,
+      act:(k,id)=>{const l=S.leaders.find(l=>l.id===id);if(!l)return;const on=l.on===false;l.on=on;if(on&&Array.isArray(S.order))orderRejoin(id);render()},
+      note:()=>G.path==='full'?'Skip means everyone is joining.':'Skip keeps the same leaders as last run.'},
+    order:{html:()=>`<h2 tabindex="-1">What order do rallies open in?</h2><p class="hint">Drag a name onto a row to open together, or between rows for a slot of its own. Arrow keys move a focused name too. Only leaders joining this run are on the timer.</p><div id="gOrderHost"></div>`,
+      enter:()=>{G.d.prevView=[store.advanced,S.mode];store.advanced=true;S.mode='rot';renderToggles();applyOrder();
+        // nobody on the timer yet: start everyone joining in their own slot, you first, so there's something to drag
+        if(!S.order.some(o=>o.sched&&!o.empty)){const {off,out}=orderSlots();const ids=[...(S.leading?['me']:[]),...joiningLeaders().map(l=>l.id)];
+          const slots=ids.map(id=>[id]);slots.empties=slots.map(()=>null);setSlots(slots,off.filter(x=>!ids.includes(x)),out);applyOrder()}},
+      after:()=>{const grp=$('orderList').closest('.grp');if(!G.d.ph){G.d.ph=document.createComment('launch order');grp.before(G.d.ph)}$('gOrderHost').appendChild(grp);grp.hidden=false;renderOrder()},
+      leave:()=>{if(G.d.ph){const grp=$('orderList').closest('.grp');G.d.ph.replaceWith(grp);G.d.ph=null;renderToggles()}},
+      skip:()=>{if(G.d.prevView){[store.advanced,S.mode]=G.d.prevView;renderToggles()}},
+      note:()=>G.path==='full'?"Skip means leaders aren't on a timer: the planner treats them as opening at 30:00.":"Skip keeps last run's order."},
+    caps:{html:()=>`<h2 tabindex="-1">Any caps this run?</h2><p class="hint">The most troops each leader takes from one march this time. Blank uses your guild's rule (${S.joinCap?fmt(+S.joinCap):'no cap'}).</p>
+        <div class="glist">${joiningLeaders().map(l=>`<label class="row" for="g-c-${esc(l.id)}" style="flex-wrap:nowrap;gap:10px"><span style="flex:1">${esc(l.name)}</span><input id="g-c-${esc(l.id)}" type="text" inputmode="numeric" class="w-m" value="${l.cap?fmt(+l.cap):''}" placeholder="${S.joinCap?fmt(+S.joinCap):'no cap'}"></label>`).join('')}</div>`,
+      read:()=>{joiningLeaders().forEach(l=>{const n=hitNum(val(`g-c-${l.id}`));l.cap=n?String(n):''});if(joiningLeaders().some(l=>l.cap))store.advanced=true},
+      note:()=>G.path==='full'?"Skip uses your guild's rule for everyone.":"Skip keeps last run's caps."},
+    buffs:{enter:()=>{G.d.b={a:S.buffA||0,l:S.buffL||0}},html:()=>`<h2 tabindex="-1">Which buffs are you running?</h2><p class="hint">Attack and lethality items active for this bear.</p>${seg('ba','Attack',G.d.b.a)}${seg('bl','Lethality',G.d.b.l)}`,
+      act:(k,v)=>{G.d.b[k==='ba'?'a':'l']=+v;render()},read:()=>{S.buffA=G.d.b.a;S.buffL=G.d.b.l}},
+    done:{enter:()=>{renderInputs();applyOrder();compute();if(G.path!=='measure'&&lastText){S.runPresets=lastText;persist()}},
+      html:()=>{const p=G.path,T=items().reduce((a,b)=>a+b.n,0),j=joiningLeaders().length;
+        const title=p==='measure'?(G.skipped.hits?'Nothing measured':'Strengths updated'):p==='before'?'Ready for this bear':"You're all set";
+        const text=p==='measure'?(G.skipped.hits?'No hits were entered, so every strength stays as it was.':"Each leader's strength now comes from this bear. Your next plan uses them."):'Set these presets in the game, then run the bear.';
+        const sum=[['Troops',fmt(T)],['March queues',S.marches],['Your rally',S.leading?(S.leadCap?'Max '+fmt(+S.leadCap):'No limit'):'Not leading'],['Leaders',S.leaders.length?`${j} of ${S.leaders.length} joining`:'None yet'],['Presets',S.formations??4]];
+        return `<h2 tabindex="-1">${title}</h2><p class="hint">${text}</p>
+        ${p==='full'?`<div class="gres" style="grid-template-columns:auto 1fr">${sum.map(([k,v])=>`<span class="hint">${k}</span><span>${esc(String(v))}</span>`).join('')}</div>`:''}
+        ${p!=='measure'&&lastPlan?`<div class="gpre" style="background:var(--accent-soft);border-color:var(--accent-soft)"><span class="sub">Recommended plan</span><b style="font-family:var(--display);font-size:1.3rem">${esc(lastPlan.name)}</b><span class="hint">${esc(lastPlan.desc)}</span></div>
+          <div class="gpre"><b>After the bear</b><span class="hint">Come back when it's over to enter your damage. The presets from this plan are already filled in.</span><button type="button" data-act="path:measure" style="align-self:flex-start">Enter damage</button></div>`:''}`},
+      act:(k,v)=>{if(k==='path')start(v)},
+      next:()=>G.path==='measure'?'Back to the planner':'See my plan',read:()=>{close(true);return false}},
+  };
+
+  /* ---- navigation ---- */
+  function cur(){const st=steps();G.i=Math.max(0,Math.min(st.length-1,G.i));return st[G.i]}
+  function leave(){const s=STEPS[cur()];if(s&&s.leave)s.leave()}
+  function commit(){persist();if(!G.d.ph)renderInputs()}
+  function goto(key,offset){const st=steps(),j=st.indexOf(key);G.i=j<0?G.i:j+offset;G.err='';enter();render()}
+  function enter(){const s=STEPS[cur()];if(s&&s.enter)s.enter()}
+  function next(){const key=cur(),s=STEPS[key];G.err='';
+    if(s.read&&s.read()===false){if(!box.hidden)render();return}
+    leave();G.skipped[key]=false;commit();goto(key,1)}
+  function skip(){const key=cur(),s=STEPS[key];if(s.skip)s.skip();leave();G.skipped[key]=true;commit();goto(key,1)}
+  function back(){const key=cur();leave();commit();goto(key,-1)}
+  function start(p){leave();G.path=p;G.skipped={};G.d={};G.naming=p==='full'&&isExample();G.leadersDone=false;if(p==='full')G.str='dmg';G.i=1;enter();render()}
+  function render(){
+    const st=steps(),key=cur(),s=STEPS[key];
+    body.innerHTML=`<div class="gin">${s.html()}${G.err?`<p class="gerr" role="alert">${esc(G.err)}</p>`:''}</div>`;
+    if(s.after)s.after();
+    const n=st.length-1;
+    $('gLabel').textContent=key==='welcome'?'Guided setup':`${SECTION[key]} · Step ${G.i} of ${n}`;
+    $('gBar').style.width=`${Math.round(100*G.i/n)}%`;
+    $('gFoot').hidden=!!s.noFoot;
+    const canSkip=!!s.note&&(!s.canSkip||s.canSkip());
+    $('gSkip').hidden=!canSkip;$('gNote').textContent=canSkip?s.note():'';
+    $('gNext').textContent=s.next?s.next():'Next';
+    let h=`<span class="gt">Guided setup</span><span class="gp">${key==='welcome'?'Pick a starting point':PATHS[G.path]}</span>`,sec='';
+    if(key!=='welcome')st.forEach((k,j)=>{if(!j||k==='done')return;
+      if(SECTION[k]!==sec){sec=SECTION[k];h+=`<span class="gs">${sec}</span>`}
+      const here=j===G.i,done=j<G.i,sk=G.skipped[k];
+      h+=`<button type="button" data-go="${j}"${here?' aria-current="step"':''}${done?' class="done"':''}${j>G.i?' disabled':''}><span class="gm">${here?'▸':sk?'–':done?'✓':''}</span>${LABEL[k]}${sk?'<span class="gk">Skipped</span>':''}</button>`});
+    $('gNav').innerHTML=h;
+    const hd=body.querySelector('h2');if(hd)hd.focus({preventScroll:true});
+    body.scrollTop=0;
+  }
+  function open(path){
+    readInputs();persist();store.guideSeen=1;saveLocal();$('newbie').hidden=true;
+    box.hidden=false;document.body.style.overflow='hidden';G.err='';
+    if(path)start(path);else{G.i=0;G.path='full';render()}
+  }
+  function close(toPlan){
+    leave();box.hidden=true;document.body.style.overflow='';
+    persist();renderInputs();applyOrder();compute();renderMeasure();
+    if(toPlan)$('h-plan').scrollIntoView({block:'start'});else $('guideBtn').focus();
+  }
+  box.addEventListener('click',e=>{
+    const g=e.target.closest('[data-g]');if(g){const a=g.dataset.g;if(a==='next')next();else if(a==='skip')skip();else if(a==='back')back();else if(a==='close')close(false);return}
+    const go=e.target.closest('[data-go]');if(go){const j=+go.dataset.go;if(j<=G.i){leave();commit();G.i=j;G.err='';enter();render()}return}
+    const b=e.target.closest('[data-act]');if(b){const [k,...v]=b.dataset.act.split(':');const s=STEPS[cur()];if(s.act)s.act(k,v.join(':'))}
+  });
+  box.addEventListener('change',e=>{const c=e.target.closest('[data-change]');if(c){const s=STEPS[cur()];if(s.act)s.act(c.dataset.change)}});
+  box.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();close(false);return}
+    if(e.key!=='Tab')return;
+    const f=[...box.querySelectorAll('button,input,select,[tabindex="0"]')].filter(x=>!x.disabled&&x.offsetParent!==null);
+    if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}
+  });
+  $('guideBtn').addEventListener('click',()=>open());
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-guide]');if(b&&!box.contains(b))open(b.dataset.guide)});
+  $('newbie').hidden=!(isExample()&&!store.guideSeen);
+  return {open,close,get state(){return {path:G.path,step:cur(),steps:steps()}}};
+})();
 
 /* ---------- sign-in and saved settings (only when served with the Cloudflare Pages Functions; hidden on plain static hosting) ---------- */
 var Sync=(()=>{

@@ -95,16 +95,16 @@ test('Your stats shows in Advanced when leading; Typical leader stats shows in A
 test('unticking Joining takes a leader off the timer and later slots move up; ticking them again adds a slot at the end', async ({ page }) => {
   await open(page, guild());
   const lrow = name => page.locator('#leaders .lrow', { has: page.locator(`input[value="${name}"]`) });
-  await lrow('Jorgen').locator('input[type=checkbox]').first().uncheck();
+  await lrow('Jorgen').locator('.jtog').click();
   expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Winza', '27:45: Ferox', '27:00: Dipa', '26:15: Kohljupp', '–: Rahell']);
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Jorgen']);
   let s = await saved(page);
   expect(s.profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('28:30');
   expect(s.profiles.T.order.some(o => o.empty)).toBe(false);
   // a leader sharing a slot leaves, the slot stays for the other
-  await lrow('MAGVAI').locator('input[type=checkbox]').first().uncheck();
+  await lrow('MAGVAI').locator('.jtog').click();
   expect((await rows(page))[0]).toBe('30:00: Raistlin');
-  await lrow('Jorgen').locator('input[type=checkbox]').first().check();
+  await lrow('Jorgen').locator('.jtog').click();
   expect((await rows(page)).slice(-2)).toEqual(['25:30: Jorgen', '–: Rahell']);
 });
 
@@ -112,11 +112,11 @@ test('dragging a leader to Not joining unticks them, and dragging them back tick
   await open(page, guild());
   await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oout').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Winza']);
-  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Winza"]') }).locator('input[type=checkbox]').first();
-  await expect(cb).not.toBeChecked();
+  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Winza"]') }).locator('.jtog');
+  await expect(cb).toHaveAttribute('aria-pressed', 'false');
   expect((await rows(page))[3]).toBe('27:45: Ferox');
   await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oslot[data-slot="3"]').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
-  await expect(cb).toBeChecked();
+  await expect(cb).toHaveAttribute('aria-pressed', 'true');
   expect((await rows(page))[3]).toBe('27:45: Ferox, Winza');
 });
 
@@ -132,11 +132,11 @@ test('arrow keys move a leader on into Not joining and back', async ({ page }) =
   await chip(page, 'Rahell').focus();           // Rahell is not on the timer
   await page.keyboard.press('ArrowDown');        // next step: Not joining
   await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Rahell']);
-  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Rahell"]') }).locator('input[type=checkbox]').first();
-  await expect(cb).not.toBeChecked();
+  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Rahell"]') }).locator('.jtog');
+  await expect(cb).toHaveAttribute('aria-pressed', 'false');
   await chip(page, 'Rahell').focus();
   await page.keyboard.press('ArrowUp');          // back to Not on the timer, joining again
-  await expect(cb).toBeChecked();
+  await expect(cb).toHaveAttribute('aria-pressed', 'true');
   expect((await rows(page)).at(-1)).toBe('–: Rahell');
 });
 

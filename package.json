@@ -4,7 +4,7 @@
   "description": "Bear Trap march planner for Kingshot",
   "scripts": {
     "test": "playwright test",
-    "build": "rm -rf public && mkdir public && cp index.html public/",
+    "build": "rm -rf public && mkdir public && cp -r index.html img public/",
     "dev": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --local && wrangler pages dev",
     "deploy": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler pages deploy"
   },
