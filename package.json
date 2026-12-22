@@ -3,9 +3,13 @@
   "private": true,
   "description": "Bear Trap march planner for Kingshot",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "build": "rm -rf public && mkdir public && cp index.html public/",
+    "dev": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --local && wrangler pages dev",
+    "deploy": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler pages deploy"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "wrangler": "^4.0.0"
   }
 }

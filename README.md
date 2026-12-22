@@ -42,19 +42,60 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-It's one static file, `index.html`, with no build step, so any static host works.
+The page is one static file, `index.html`, with no build step. It works on any static host, and keeps everything in the browser's local storage.
 
-**GitHub Pages**
-1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, set **Source** to **GitHub Actions**. The `Test and deploy` workflow then publishes `index.html` on every push to `main`, but only after the tests pass.
-3. The site appears at `https://<user>.github.io/kingshot-bear-trap/` (or your custom domain from `CNAME`).
+Signed out, everything stays in the browser's local storage. Sign-in with Discord, which saves settings across devices, needs the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`) and a D1 database. Where the page is served without them (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
 
-**Cloudflare Pages**
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
-2. Framework preset: **None**. Build command: `mkdir -p _site && cp index.html _site/`. Build output directory: `_site`. (This keeps the tests and config files off the site.)
-3. Deploy. The site appears at `https://<project>.pages.dev/`.
+### Deploying with sign-in (Cloudflare Pages + D1)
 
-The `.nojekyll` file stops GitHub Pages from running Jekyll on the repository; Cloudflare ignores it.
+The `Test and deploy` workflow does the Cloudflare side by itself once these repository secrets exist. Until then it skips that step and only publishes to GitHub Pages.
+
+**1. Discord app**
+1. Go to <https://discord.com/developers/applications> and click **New Application**.
+2. Under **OAuth2**, copy the **Client ID**, then **Reset Secret** and copy the **Client Secret**.
+3. Under **OAuth2 → Redirects**, add `https://kingshot.auberon.ph/auth/discord/callback` and `https://kingshot-bear-trap.pages.dev/auth/discord/callback` (and `http://localhost:8788/auth/discord/callback` for local testing).
+
+**2. Cloudflare API token**
+1. In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token → Create Custom Token**.
+2. Permissions: **Account · Cloudflare Pages · Edit** and **Account · D1 · Edit**. Account resources: your account.
+3. Copy the token, and your **Account ID** (shown on the account's home page, or under **Workers & Pages** in the right-hand column).
+
+**3. Repository secrets** (**Settings → Secrets and variables → Actions → New repository secret**)
+
+| Secret | Value |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | the token from step 2 |
+| `CLOUDFLARE_ACCOUNT_ID` | your account ID |
+| `DISCORD_CLIENT_ID` | the Client ID from step 1 |
+| `DISCORD_CLIENT_SECRET` | the Client Secret from step 1 |
+| `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32` |
+
+Then re-run the workflow (**Actions → Test and deploy → Run workflow**). On every push to `main`, after the tests pass, it creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, sets the two secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
+
+**4. Move kingshot.auberon.ph over (DNS stays where it is)**
+1. In **Workers & Pages → kingshot-bear-trap → Custom domains**, add `kingshot.auberon.ph`. Do this first: a CNAME added before this step won't resolve.
+2. At your DNS provider, change the `kingshot` record to a CNAME pointing at `kingshot-bear-trap.pages.dev`.
+3. Once the custom domain shows **Active**, remove the GitHub Pages job from the workflow and the `CNAME` file, and turn off GitHub Pages.
+
+**Run it locally**
+```sh
+printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\n' > .dev.vars
+# put your Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc (don't commit it)
+npm run dev    # http://localhost:8788
+```
+
+**How saving works**
+- Only the Discord ID and display name are stored, plus the planner settings as one JSON row per player.
+- Signed out, the page saves to the browser as before.
+- On the first sign-in, this device's settings are uploaded. On a new device with nothing saved, the saved settings are loaded.
+- Changes save about 1.5 seconds after you stop editing.
+- Every save carries a version number. If another device saved in the meantime, the page asks whether to use the saved settings or keep this device's, instead of silently overwriting either.
+
+### Without sign-in
+
+**GitHub Pages:** in **Settings → Pages**, set **Source** to **GitHub Actions**. The workflow publishes `index.html` on every push to `main`, after the tests pass. The `.nojekyll` file stops GitHub Pages from running Jekyll.
+
+**Any other static host:** serve `index.html`.
 
 ## Tests
 
@@ -68,6 +109,7 @@ The tests open `index.html` in headless Chromium with [Playwright](https://playw
 - the launch order: dragging onto a row, between rows and off the timer (desktop and phone width), arrow keys, saving, and staying in step with Joining (empty slots, Remove slot, Not joining)
 - measuring strengths from the hit grid, including old pasted hit lists and shorthand like 10.4m
 - no sideways scrolling on a phone
+- sign-in: Discord login and its state check, signed session cookies that can't be forged, settings saved with versions so a stale device can't overwrite a newer save, each player seeing only their own settings, and the page uploading, saving and asking when both copies changed
 - a full recalculation of a heavy setup stays under a second, and picking a plan reuses the last search
 
 Run them locally:
