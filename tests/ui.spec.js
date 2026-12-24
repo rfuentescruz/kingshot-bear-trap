@@ -89,7 +89,7 @@ test('Your stats shows in Advanced when leading; Typical leader stats shows in A
   await page.locator('#ta-arc').dispatchEvent('input');
   await expect.poll(async () => (await saved(page)).profiles.T.leaderStats.arc.a).toBe(400);
   await page.click('#tStatsReset');
-  await expect(page.locator('#ta-arc')).toHaveValue('309');
+  await expect(page.locator('#ta-arc')).toHaveValue('250');
 });
 
 test('unticking Joining takes a leader off the timer and later slots move up; ticking them again adds a slot at the end', async ({ page }) => {

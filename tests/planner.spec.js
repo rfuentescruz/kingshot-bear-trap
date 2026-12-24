@@ -238,3 +238,17 @@ test('hits in two far-apart groups are all averaged and flagged, never NaN', asy
   await expect(row).not.toContainText('NaN');
   await expect(row).not.toContainText('No matching preset');
 });
+
+test('typical leader stats default to the guild averages, and old untouched defaults switch to them', async ({ page }) => {
+  const old = { sq: { a: 58.9, l: 41.1 }, inf: { a: 311, l: 223.1 }, cav: { a: 317.7, l: 245.5 }, arc: { a: 309, l: 289.5 } };
+  await open(page, guild({ leaderStats: old }), { advanced: true });
+  await expect(page.locator('#ta-sq')).toHaveValue('70');
+  await expect(page.locator('#tl-sq')).toHaveValue('30');
+  await expect(page.locator('#ta-arc')).toHaveValue('250');
+  await expect(page.locator('#tl-cav')).toHaveValue('210');
+  // someone who edited theirs keeps their numbers
+  const mine = { ...old, sq: { a: 47.2, l: 8.8 } }, p2 = await page.context().newPage();
+  await open(p2, guild({ leaderStats: mine }), { advanced: true });
+  await expect(p2.locator('#ta-sq')).toHaveValue('47.2');
+  await expect(p2.locator('#ta-inf')).toHaveValue('311');
+});

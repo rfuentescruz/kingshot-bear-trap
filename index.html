@@ -513,8 +513,12 @@ function items(){const out=[];for(let tier=TIERS;tier>=1;tier--)for(const t of T
 function snapBuff(v){v=Number(v)||0;return v>=15?20:v>=5?10:0}
 // Typical rally leader stats (attack % / lethality %, from battle reports): the average of three leaders' Rally Bonus
 // screens. Only the balance between troop types is used (see typeMult), so these don't need to be exact.
-function typicalStats(){return {sq:{a:58.9,l:41.1},inf:{a:311.0,l:223.1},cav:{a:317.7,l:245.5},arc:{a:309.0,l:289.5}}}
-function withDefaults(s){if(!s.leaderStats)s.leaderStats=typicalStats();return s}
+// average Rally Bonus of the planner author's guild leaders (Dec 2026), rounded to 10s: the planner only uses their
+// balance between troop types, and rounding moves that by about 2%
+function typicalStats(){return {sq:{a:70,l:30},inf:{a:270,l:190},cav:{a:270,l:210},arc:{a:250,l:210}}}
+// the figures earlier versions saved; a profile still holding exactly these was never edited, so it gets the new ones
+var OLD_TYPICAL='{"sq":{"a":58.9,"l":41.1},"inf":{"a":311,"l":223.1},"cav":{"a":317.7,"l":245.5},"arc":{"a":309,"l":289.5}}';   // var: used before this line runs
+function withDefaults(s){if(!s.leaderStats||JSON.stringify(s.leaderStats)===OLD_TYPICAL)s.leaderStats=typicalStats();return s}
 function statMult(st){const m={},bA=S.buffA||0,bL=S.buffL||0;for(const t of TYPES){m[t]=(1+(st[t].a+st.sq.a+S.pitfall+bA)/100)*(1+(st[t].l+st.sq.l+bL)/100)*(t==='arc'?1.1:1)}return m}
 // Per-troop multipliers for each troop type: lead = your rally (your stats, you're its captain); other = every rally you
 // join (typical leader stats). The second is scaled to the same overall level as yours, so it only changes the balance
