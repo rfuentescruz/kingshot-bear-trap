@@ -361,8 +361,8 @@ button.danger{border-color:var(--warn);color:var(--warn)}
           <div class="row">
             <label class="f" for="tWait">Rally wait<input id="tWait" type="text" inputmode="numeric" class="w-s" placeholder="5:00"></label>
             <label class="f" for="tTravel">Hit and return<input id="tTravel" type="text" inputmode="numeric" class="w-s" placeholder="0:20"></label>
-            <label class="f" id="rotJoinF" for="rotJoin">Time left when you join<input id="rotJoin" type="text" inputmode="numeric" class="w-s" placeholder="3:30"></label>
-            <label class="f" for="tJoinBy">Join by<input id="tJoinBy" type="text" inputmode="numeric" class="w-s" placeholder="1:00"></label>
+            <label class="f" id="rotJoinF" for="rotJoin">Time left when you join<input id="rotJoin" type="text" inputmode="numeric" class="w-s" placeholder="2:30"></label>
+            <label class="f" for="tJoinBy">Join by<input id="tJoinBy" type="text" inputmode="numeric" class="w-s" placeholder="0:30"></label>
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
@@ -485,7 +485,7 @@ function renderToggles(){
 function renderInputs(){
   withDefaults(S);renderProfiles();renderTroops();renderLeaders();renderStats();
   $('marches').value=S.marches;$('formations').value=S.formations??4;$('ownK').value=S.ownK;$('leadCap').value=S.leadCap;$('ownAt').value=S.ownAt||'';$('lowTier').value=String(S.lowTier||0);
-  $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??60);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
+  $('tWait').value=mss(S.tWait??300);$('tTravel').value=mss(S.tTravel??20);$('tJoinBy').value=mss(S.tJoinBy??30);$('oFirst').value=mss(S.oFirst??1800);$('oStagger').value=mss(S.oStagger??45);$('tSlack').value=mss(S.tSlack??10);$('shareOn').value=shareOn()?'1':'0';
   $('rotJoin').value=S.rotJoin||'';$('joinCap').value=S.joinCap;$('joinMin').value=S.joinMin||'';$('pitfall').value=S.pitfall;S.buffA=snapBuff(S.buffA);S.buffL=snapBuff(S.buffL);$('buffA').value=String(S.buffA);$('buffL').value=String(S.buffL);
   $('mPresets').value=S.mPresets||'';$('mBuffA').value=S.mBuffA==null?'':String(S.mBuffA);$('mBuffL').value=S.mBuffL==null?'':String(S.mBuffL);renderMGrid(true);
   renderToggles();
@@ -497,7 +497,7 @@ function readInputs(){
   for(let tier=1;tier<=TIERS;tier++)for(const t of TYPES){const e=$(`tr-${t}-${tier}`);if(e)S.troops[t][tier-1]=Math.max(0,Math.round(num(e.value,0)))}
   S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(10,Math.round(num($('formations').value,4))));
   S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.ownAt=$('ownAt').value.trim();S.lowTier=parseInt($('lowTier').value,10)||0;
-  S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,60);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
+  S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,30);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
   S.rotJoin=$('rotJoin').value.trim();
   S.joinCap=$('joinCap').value;S.joinMin=$('joinMin').value;S.pitfall=num($('pitfall').value,25);S.buffA=snapBuff($('buffA').value);S.buffL=snapBuff($('buffL').value);
   S.leaders.forEach((l,i)=>{l.name=$(`ln-${i}`).value;l.k=Math.max(0,num($(`lk-${i}`).value,1));l.count=Math.max(1,Math.round(l.count||1));{const was=l.on!==false;l.on=$(`lo-${i}`).getAttribute('aria-pressed')==='true';if(!was&&l.on&&Array.isArray(S.order))orderRejoin(l.id)}$(`ln-${i}`).closest('.lrow').classList.toggle('off',!l.on);l.early=$(`le-${i}`).checked;l.min=$(`lm-${i}`).value;l.cap=$(`lp-${i}`).value});
@@ -672,7 +672,7 @@ function deriveHits(){
   S.leadHits=ralliesAt(Math.min(EVENT,secs(S.ownAtEff,EVENT)));
   // a rotating march joins with `left` on the clock, so it is busy left+travel per hit;
   // its first chance is the first rally (opened at 30:00) once it is down to `left`
-  const left=Math.max(0,Math.min(W,store.advanced?secs(S.rotJoin,210):210)),first=EVENT-(W-left);
+  const left=Math.max(0,Math.min(W,store.advanced?secs(S.rotJoin,150):150)),first=EVENT-(W-left);
   S.rotHits=Math.max(1,Math.floor((first-left-T/2)/(left+T))+1);
   const n1=$('ownHitsNote');if(n1)n1.textContent=S.leadHits;
   const n2=$('hitsNote');if(n2)n2.textContent=`With these times: up to ${S.rounds} rallies per leader, and up to ${S.rotHits} hits per rotating march.`;
@@ -829,7 +829,7 @@ function ralliesFor(l){
 // join A, hit, come back, join B before it launches, hit, come back, join A's next rally, and so on.
 // Leaders resend as soon as their march is back, so each leader opens a rally every wait+travel.
 function sharePairs(rows){
-  const W=S.tWait??300,T=S.tTravel??20,by=S.tJoinBy??60,slack=S.tSlack??10;
+  const W=S.tWait??300,T=S.tTravel??20,by=S.tJoinBy??30,slack=S.tSlack??10;
   const cycle=W+T;
   // must be in a rally at least `by` before it launches, even after the two leaders drift apart by `slack` every round
   const latest=W-by-Math.max(0,S.rounds-1)*slack;
