@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { open, guild, troops } = require('./helpers');
+const { open, saved, guild, troops } = require('./helpers');
 
 // best plan value after changing settings in place
 // damage of the plan with the most damage after changing settings in place
@@ -251,4 +251,36 @@ test('typical leader stats default to the guild averages, and old untouched defa
   await open(p2, guild({ leaderStats: mine }), { advanced: true });
   await expect(p2.locator('#ta-sq')).toHaveValue('47.2');
   await expect(p2.locator('#ta-inf')).toHaveValue('311');
+});
+
+test('only rotating marches share a preset: pins and shared marches each keep their own, within Formations to use', async ({ page }) => {
+  for (const formations of [2, 3, 4, 6]) {
+    const pg = await page.context().newPage();
+    await open(pg, guild({ formations, marches: 6 }), { advanced: true });
+    page = pg;
+    const kinds = await page.evaluate(() => {
+      const t = window.__plannerTest;
+      return Object.values(t.last.kinds).map(k => ({ mixes: k.mixes.length }));
+    });
+    const groups = await page.evaluate(() => window.__plannerTest.last.groups.filter(g => g.role !== 'home').map(g => ({ role: g.role, m: g.m })));
+    expect(groups.length).toBeLessThanOrEqual(formations);
+    expect(groups.some(g => g.role === 'mix')).toBe(false);
+    for (const k of kinds) expect(k.mixes).toBe(0);
+    expect(groups.filter(g => g.role === 'rot').length).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the plan says which marches carry joiner heroes, and Formations to use stops at the game limit of 8', async ({ page }) => {
+  await open(page, guild({ marches: 6, formations: 4 }), { advanced: true });
+  const cards = page.locator('#marchCards .march');
+  const rot = cards.filter({ hasText: 'Rotating' });
+  if (await rot.count()) {
+    const m = await page.evaluate(() => (window.__plannerTest.last.groups.find(g => g.role === 'rot') || {}).m);
+    if (m > 1) await expect(rot).toContainText(`One preset for all ${m}, so they go without heroes`);
+  }
+  const pins = cards.filter({ hasText: 'Pinned' });
+  for (let i = 0; i < await pins.count(); i++) await expect(pins.nth(i)).toContainText('Own preset: put a joiner hero first');
+  await page.fill('#formations', '10');
+  await page.locator('#formations').dispatchEvent('input');
+  await expect.poll(async () => (await saved(page)).profiles.T.formations).toBe(8);
 });

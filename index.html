@@ -268,7 +268,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
         <div class="card-head"><h2 id="h-you">2 · Your marches</h2></div>
         <div class="row">
           <label class="f" for="marches">March queues<input id="marches" type="number" min="1" max="8" step="1" class="w-s"></label>
-          <label class="f" for="formations">Formations to use<input id="formations" type="number" min="1" max="10" step="1" class="w-s"></label>
+          <label class="f" for="formations">Formations to use<input id="formations" type="number" min="1" max="8" step="1" class="w-s"></label>
           <div class="f"><span>Leading a rally?</span>
             <div class="seg" role="group" aria-label="Leading a rally">
               <button type="button" id="leadYes" aria-pressed="true">Yes</button>
@@ -276,7 +276,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
             </div>
           </div>
         </div>
-        <p class="hint">Formations to use is how many presets you want to use for bear (1 to 10), counting your rally's. With fewer formations than the plan needs, marches of similar weight share one preset.</p>
+        <p class="hint">Formations to use is how many presets you'll save for bear (1 to 8, the game's limit), counting your rally's. A preset's heroes can only be out in one march at a time, so pinned and shared marches each get a preset of their own and can carry a joiner hero; rotating marches share one preset and go without heroes. Fewer formations means fewer pins.</p>
         <div class="grp lead-only">
           <h3 class="sub">Your rally</h3>
           <div class="row">
@@ -495,7 +495,7 @@ function secs(v,d){v=String(v||'').trim();if(!v)return d;const m=v.match(/^(\d+)
 const mss=x=>`${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,'0')}`;
 function readInputs(){
   for(let tier=1;tier<=TIERS;tier++)for(const t of TYPES){const e=$(`tr-${t}-${tier}`);if(e)S.troops[t][tier-1]=Math.max(0,Math.round(num(e.value,0)))}
-  S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(10,Math.round(num($('formations').value,4))));
+  S.marches=Math.max(1,Math.min(8,Math.round(num($('marches').value,4))));S.formations=Math.max(1,Math.min(8,Math.round(num($('formations').value,4))));
   S.ownK=Math.max(0,num($('ownK').value,1));S.leadCap=$('leadCap').value;S.leadQueue=false;S.ownAt=$('ownAt').value.trim();S.lowTier=parseInt($('lowTier').value,10)||0;
   S.tWait=secs($('tWait').value,300);S.tTravel=secs($('tTravel').value,20);S.tJoinBy=secs($('tJoinBy').value,30);S.oFirst=secs($('oFirst').value,1800);S.oStagger=secs($('oStagger').value,45);S.tSlack=secs($('tSlack').value,10);S.shareOn=$('shareOn').value!=='0';
   S.rotJoin=$('rotJoin').value.trim();
@@ -629,38 +629,12 @@ function enumeratePlans(T){
   return plans;
 }
 
-// Merge marches onto shared presets until the plan uses no more formations than wanted. Your rally keeps its own.
-// Marches sharing one preset are one group: value = (sum of m*w) * f(preset), so its weight is the m-weighted mean,
-// and its cap is the lowest of theirs. The quick pass merges the neighbours most alike in weight and cap; the exact pass
-// (for the plans that get fully optimized) tries every pair and keeps the merge that loses the least damage, so a 70k
-// leader isn't squeezed into a 45k joiner preset when merging two small groups would cost less.
-function mergeGroups(a,b){
-  const m=a.m+b.m,parts=[...(a.parts||[a]),...(b.parts||[b])];
-  const g={role:'mix',parts,label:parts.map(partName).join(', '),m,w:(a.m*a.w+b.m*b.w)/m,hits:(a.m*a.hits+b.m*b.hits)/m,
-    cap:Math.min(a.cap,b.cap),lo:Math.max(a.lo||0,b.lo||0)};
-  g.k=g.hits?g.w/g.hits:0;
-  return g.lo>g.cap?null:g;
-}
+// A preset carries its heroes, and a hero can only be out in one march at a time. So only rotating marches share a preset
+// (sent without heroes: they mostly land in smaller rallies); your rally, each pinned march and each shared march keep a
+// preset of their own so they can carry a joiner hero. A plan needing more presets than Formations to use is left out.
 function fitFormations(groups,T,exact){
-  const F=S.formations??4;
-  const lead=groups.filter(g=>g.role==='lead');let rest=groups.filter(g=>g.role!=='lead').sort((a,b)=>b.w-a.w);
-  const room=F-lead.length;
-  if(rest.length&&room<1)return null;
-  while(rest.length>room){
-    if(!exact){
-      const unlike=(a,b)=>(a.w/b.w)*(Math.max(a.cap,b.cap)/Math.min(a.cap,b.cap));
-      let j=0;for(let i=1;i<rest.length-1;i++)if(unlike(rest[i],rest[i+1])<unlike(rest[j],rest[j+1]))j=i;
-      const g=mergeGroups(rest[j],rest[j+1]);if(!g)return null;rest.splice(j,2,g);continue}
-    let best=null;
-    for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++){
-      const g=mergeGroups(rest[i],rest[j]);if(!g)continue;
-      const next=rest.filter((_,k)=>k!==i&&k!==j);next.splice(i,0,g);
-      const wf=waterfill([...lead,...next],T);if(!wf)continue;
-      if(!best||wf.v>best.v)best={v:wf.v,next}}
-    if(!best)return null;
-    rest=best.next;
-  }
-  return [...lead,...rest];
+  const F=Math.min(8,S.formations??4);
+  return groups.filter(g=>g.role!=='home').length>F?null:groups;
 }
 function partName(g){return g.role==='rot'?`Joiner ×${g.m}`:g.role==='share'?g.label:`${g.label}${g.m>1?' ×'+g.m:''}`}
 
@@ -1052,8 +1026,9 @@ function compute(){
     if(g.role==='home')return;
     const sz=P[gi].reduce((a,b)=>a+b,0);
     const chip=g.role==='lead'?'<span class="chip lead">Your rally</span>':g.role==='pin'?'<span class="chip pin">Pinned · join at open</span>':g.role==='share'?'<span class="chip pin">Shared · alternate between them</span>':g.role==='mix'?'<span class="chip pin">One preset for all of these</span>':'<span class="chip rot">Rotating · next with room</span>';
+    const heroes=g.role==='rot'&&g.m>1?`<span class="math">One preset for all ${g.m}, so they go without heroes</span>`:g.role==='pin'||g.role==='share'?'<span class="math">Own preset: put a joiner hero first</span>':'';
     const name=g.role==='lead'?'Lead preset':g.role==='pin'||g.role==='share'||g.role==='mix'?esc(g.label):'Joiner preset';
-    cards+=`<div class="march">${chip}<span class="name">${name}${g.m>1&&g.role!=='mix'?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span><span class="math">${g.role==='mix'?'avg ':''}${(+g.hits).toFixed(g.hits%1?1:0)} hits × ${(+g.k).toFixed(2)} = ${(g.hits*g.k).toFixed(1)} weight${g.lo?` · min ${fmt(g.lo)}`:''}${g.cap<Infinity?` · cap ${fmt(g.cap)}`:''}${g.role==='share'?` · joins each rally up to ${mss(g.late)} after it opens`:''}</span>${g.avoid&&g.avoid.length?`<span class="math">Skip: ${esc(g.avoid.join(', '))}</span>`:''}</div>`;
+    cards+=`<div class="march">${chip}<span class="name">${name}${g.m>1&&g.role!=='mix'?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span><span class="math">${g.role==='mix'?'avg ':''}${(+g.hits).toFixed(g.hits%1?1:0)} hits × ${(+g.k).toFixed(2)} = ${(g.hits*g.k).toFixed(1)} weight${g.lo?` · min ${fmt(g.lo)}`:''}${g.cap<Infinity?` · cap ${fmt(g.cap)}`:''}${g.role==='share'?` · joins each rally up to ${mss(g.late)} after it opens`:''}</span>${g.avoid&&g.avoid.length?`<span class="math">Skip: ${esc(g.avoid.join(', '))}</span>`:''}${heroes}</div>`;
   });
   $('marchCards').innerHTML=cards;
   const home=P[G.length-1].reduce((a,b)=>a+b,0);
@@ -1471,8 +1446,8 @@ var Guide=(()=>{
         ${rows.some(r=>r.mixed)?'<p class="hint">⚠ These hits fall into far-apart groups (often two different presets), so all of them are averaged.</p>':''}`},
       read:()=>{if(!G.skipped.hits&&measured&&measured.rows.some(r=>r.k>0))applyMeasured()},
       next:()=>!G.skipped.hits&&measured&&measured.rows.some(r=>r.k>0)?'Use these strengths':'Next'},
-    formations:{enter:()=>{G.d.f=S.formations??4},html:()=>`<h2 tabindex="-1">How many presets will you set up?</h2><p class="hint">Formations you're willing to save for bear, counting your rally's. Fewer is simpler; marches of similar size then share one.</p>${stepper('f',G.d.f)}`,
-      act:(k,v)=>{G.d.f=Math.max(1,Math.min(10,G.d.f+(+v)));render()},read:()=>{S.formations=G.d.f},note:()=>`Skip keeps ${S.formations??4} presets.`},
+    formations:{enter:()=>{G.d.f=S.formations??4},html:()=>`<h2 tabindex="-1">How many presets will you set up?</h2><p class="hint">Formations you're willing to save for bear, counting your rally's (the game allows up to 8). A preset's heroes can only be in one march at a time, so each pinned march gets its own preset with a joiner hero, and rotating marches share one without heroes. Fewer presets means fewer pins.</p>${stepper('f',G.d.f)}`,
+      act:(k,v)=>{G.d.f=Math.max(1,Math.min(8,G.d.f+(+v)));render()},read:()=>{S.formations=G.d.f},note:()=>`Skip keeps ${S.formations??4} presets.`},
     joining:{html:()=>`<h2 tabindex="-1">Who's joining this bear?</h2><p class="hint">Tap a leader to switch them on or off. ${joiningLeaders().length} of ${S.leaders.length} joining.</p>
         <div class="gpills">${S.leaders.map(l=>`<button type="button" class="gpill" data-act="join:${esc(l.id)}" aria-pressed="${l.on!==false}">${l.on!==false?'✓ ':''}${esc(l.name)}</button>`).join('')}</div>`,
       act:(k,id)=>{const l=S.leaders.find(l=>l.id===id);if(!l)return;const on=l.on===false;l.on=on;if(on&&Array.isArray(S.order))orderRejoin(id);render()},
