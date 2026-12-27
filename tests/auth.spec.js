@@ -1,26 +1,12 @@
 // Sign-in and saved settings: the server code in lib/app.js against an in-memory SQLite stand-in for D1 and a fake
 // Discord, plus the page's sync behaviour with the API mocked in the browser.
 const { test, expect } = require('@playwright/test');
-const fs = require('fs');
-const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
+const fakeD1 = require('./d1');
 const { open, guild } = require('./helpers');
 
 const ORIGIN = 'https://kingshot.example';
 const env = () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync(path.join(__dirname, '..', 'migrations', '0001_init.sql'), 'utf8'));
-  // the slice of D1's API that lib/app.js uses
-  const DB = {
-    prepare: (sql) => {
-      const st = db.prepare(sql);
-      const bound = (args) => ({
-        run: async () => ({ meta: { changes: Number(st.run(...args).changes) } }),
-        first: async () => { const r = st.get(...args); return r ? { ...r } : null; },
-      });
-      return { bind: (...args) => bound(args), ...bound([]) };
-    },
-  };
+  const { DB, db } = fakeD1();
   return { DB, db, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'csecret', SESSION_SECRET: 'test-session-secret' };
 };
 const cookiesOf = (res) => (res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')])
@@ -76,6 +62,18 @@ test.describe('server', () => {
     const res = await handle(req('/auth/discord/callback?code=abc&state=forged', { cookie: 'ks_oauth_state=real' }), env());
     expect(res.headers.get('location')).toBe(`${ORIGIN}/?signin=failed`);
     expect(cookiesOf(res).some((c) => c.startsWith('ks_session='))).toBe(false);
+  });
+
+  test('signing in from a tool brings you back to it, and only ever to this site', async () => {
+    const back = async (next) => {
+      const login = await handle(req(`/auth/discord/login?next=${encodeURIComponent(next)}`), env());
+      const state = new URL(login.headers.get('location')).searchParams.get('state');
+      const res = await handle(req(`/auth/discord/callback?state=${state}`, { cookie: cookiesOf(login).join('; ') }), env());   // no code: fails, but still returns
+      return res.headers.get('location');
+    };
+    expect(await back('/bear-trap/')).toBe(`${ORIGIN}/bear-trap/?signin=failed`);
+    expect(await back('/buffs/king?k=2546')).toBe(`${ORIGIN}/buffs/king?k=2546&signin=failed`);
+    for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)']) expect(await back(bad)).toBe(`${ORIGIN}/?signin=failed`);
   });
 
   test('signing in stores only the Discord id and name, and /api/me knows you', async () => {

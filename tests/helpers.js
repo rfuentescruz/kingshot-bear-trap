@@ -39,7 +39,7 @@ async function open(page, state, { advanced = true, viewport } = {}) {
     if (s) localStorage.setItem(key, JSON.stringify({ current: 'T', advanced: adv, profiles: { T: s } }));
     else localStorage.removeItem(key);
   }, [state, advanced, KEY]);
-  await page.goto('/');
+  await page.goto('/bear-trap/');
   await expect(page.locator('#gain')).not.toHaveText('–');
   return errors;
 }

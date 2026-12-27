@@ -1,4 +1,43 @@
-# Kingshot Bear Trap March Planner
+# Kingshot tools
+
+| Address | Tool |
+|---|---|
+| `/` | Home page |
+| `/bear-trap/` | [Bear Trap March Planner](#bear-trap-march-planner) |
+| `/buffs/` | [KvK Buffs Planner](#kvk-buffs-planner) |
+
+Hosting and tests are at the end and cover both.
+
+# KvK Buffs Planner
+
+Players say when they can take a kingdom buff during the five days of KvK prep (Monday to Friday). The King turns that into a schedule: 48 half-hour slots a day for each buff, at most one buff per player per day. It needs the server ([deploying](#deploying-with-sign-in-cloudflare-pages--d1)); on plain static hosting its pages only say they can't load.
+
+**Who can do what**
+
+| Who | How they get in | What they can do |
+|---|---|---|
+| Site admin | Discord, with their ID in `ADMIN_DISCORD_IDS` | Add kingdoms, make a one-time King link, remove a King. Can't see rosters or schedules. |
+| King | One-time link `/k/CODE`, then Discord | Everything for their kingdom, including handing over to the next King and adding officers |
+| Officer | One-time link `/k/CODE`, then Discord | Roster, links, schedules and sharing |
+| Player | Their own link `/b/CODE`, then a PIN | Their own times, and the published schedule |
+| Anyone else | `/s/CODE` (expires), or `/buffs/k/<kingdom>` if the King makes it public | See published days: names and times only |
+
+**Trust.** Kingshot has no sign-in other sites can use, so nothing here proves who someone is in the game. The admin sends the first King link through in-game mail to whoever holds the crown, that King passes it on the same way, and vouches for players by sending each one their link in-game. King and officer links work once and last 24 hours. The old King keeps access until the new one accepts. When the crown changes, links the old King made stop working; links made by the admin don't, so a King can't lock the admin out.
+
+**Player links.** Links aren't tappable in the game, so they're eight characters, without 0, O, 1, I or L. The first time, the player enters their alliance and name (matched against the roster, ignoring case and spacing; their Player ID works in place of the name) and chooses a PIN. Any other browser needs the PIN. Five wrong tries lock the link until the King resets it, and 30 wrong links from one visitor block that visitor for ten minutes. A closed link never says whose it is. Links last until the KvK ends, or 24 hours if the King picks that.
+
+**A day, start to finish**
+
+1. *Open.* Players tick every half hour they could make, and can switch from the day's default buff. The defaults are Chief Minister on days 1, 2 and 5, Noble Advisor on day 4 and nothing on day 3; the King can change them. Answers can be edited until the schedule is made.
+2. *Draft.* **Make the schedule** closes answers. Everyone who answered is placed first, at a time they ticked; the matching always fits in as many players as possible. Players who never answered then fill the free slots of the default buff, and are flagged so someone checks with them. Players who said they don't need a buff aren't placed.
+3. *Conflicts.* When more players want a set of times than there are slots, no reshuffling can help, so the King sees exactly those players with their private notes and chooses who gets one. Until then, whoever answered first holds the slot.
+4. *Published.* Players see it. The King ticks slots off as they're appointed in the game, and can move people by hand. **Redo** never moves pinned, appointed or past slots, and turns the day back into a draft.
+
+**Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
+
+Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql`.
+
+# Bear Trap March Planner
 
 A single-page calculator for the Kingshot **Bear Trap** event. It works out how to split your troops across your own rally and your joiner marches to get the most bear damage, and it can measure how strong each rally leader is from your hit list after an event.
 
@@ -44,7 +83,7 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-The page is one static file, `index.html`, with no build step. It works on any static host, and keeps everything in the browser's local storage.
+The Bear Trap planner is one static file, `bear-trap/index.html`, with no build step. It works on any static host.
 
 Signed out, everything stays in the browser's local storage. Sign-in with Discord, which saves settings across devices, needs the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`) and a D1 database. Where the page is served without them (GitHub Pages, opening the file directly), the sign-in button simply doesn't appear.
 
@@ -70,9 +109,10 @@ The `Test and deploy` workflow does the Cloudflare side by itself once these rep
 | `CLOUDFLARE_ACCOUNT_ID` | your account ID |
 | `DISCORD_CLIENT_ID` | the Client ID from step 1 |
 | `DISCORD_CLIENT_SECRET` | the Client Secret from step 1 |
-| `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32` |
+| `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32`. Changing it signs everyone out and voids every player PIN and unused King link. |
+| `ADMIN_DISCORD_IDS` | optional: Discord user IDs, separated by commas, that may set up kingdoms in the KvK Buffs Planner. Sign in at `/buffs/` to see yours. |
 
-Then re-run the workflow (**Actions → Test and deploy → Run workflow**). On every push to `main`, after the tests pass, it creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, sets the two secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
+Then re-run the workflow (**Actions → Test and deploy → Run workflow**). On every push to `main`, after the tests pass, it creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, sets the secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
 
 **4. Move kingshot.auberon.ph over (DNS stays where it is)**
 1. In **Workers & Pages → kingshot-bear-trap → Custom domains**, add `kingshot.auberon.ph`. Do this first: a CNAME added before this step won't resolve.
@@ -81,7 +121,7 @@ Then re-run the workflow (**Actions → Test and deploy → Run workflow**). On 
 
 **Run it locally**
 ```sh
-printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\n' > .dev.vars
+printf 'SESSION_SECRET=any-long-random-string\nDISCORD_CLIENT_SECRET=your-secret\nADMIN_DISCORD_IDS=your-discord-id\n' > .dev.vars
 # put your Client ID into "DISCORD_CLIENT_ID" in wrangler.jsonc (don't commit it)
 npm run dev    # http://localhost:8788
 ```
@@ -95,13 +135,23 @@ npm run dev    # http://localhost:8788
 
 ### Without sign-in
 
-**GitHub Pages:** in **Settings → Pages**, set **Source** to **GitHub Actions**. The workflow publishes `index.html` on every push to `main`, after the tests pass. The `.nojekyll` file stops GitHub Pages from running Jekyll.
+**GitHub Pages:** in **Settings → Pages**, set **Source** to **GitHub Actions**. The workflow publishes the pages on every push to `main`, after the tests pass. The `.nojekyll` file stops GitHub Pages from running Jekyll.
 
-**Any other static host:** serve `index.html`.
+**Any other static host:** serve the files as they are.
 
 ## Tests
 
-The tests open `index.html` in headless Chromium with [Playwright](https://playwright.dev) and check both the optimizer and the page:
+The tests run in headless Chromium with [Playwright](https://playwright.dev).
+
+KvK Buffs Planner:
+
+- matching: 500 random days against brute force (most players possible, only at ticked times), conflicts reported exactly, the King's choices winning, pinned and past slots staying put
+- roles: seeding, handover, expired, cancelled and reused links, officers' limits, kingdoms kept apart
+- player links: alliance and name check, PIN, lockout (including many tries at once), resets, guessing limits, expiry, and never naming the player
+- every request with 300 players staying within the free plan's 50 database queries
+- the pages, end to end against the real server code, on desktop and phone
+
+Bear Trap planner, both the optimizer and the page:
 
 - presets use exactly the troops you have and stay within every cap; low tiers only go in your own rally
 - more march queues never lower the most damage possible, and the most-damage plan is the best of every plan once fully optimized

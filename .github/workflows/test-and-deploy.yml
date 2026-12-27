@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Collect the site files
-        run: mkdir _site && cp -r index.html img CNAME .nojekyll _site/
+        run: mkdir _site && cp -r index.html bear-trap buffs CNAME .nojekyll _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -67,6 +67,7 @@ jobs:
       DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
       DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+      ADMIN_DISCORD_IDS: ${{ secrets.ADMIN_DISCORD_IDS }}   # optional: who can set up kingdoms in the KvK Buffs Planner
       PROJECT: kingshot-bear-trap
     steps:
       - id: check
@@ -110,7 +111,8 @@ jobs:
         if: steps.check.outputs.ok == 'true'
         run: |
           f="$RUNNER_TEMP/secrets.json"
-          jq -n '{DISCORD_CLIENT_SECRET: env.DISCORD_CLIENT_SECRET, SESSION_SECRET: env.SESSION_SECRET}' > "$f"
+          jq -n '{DISCORD_CLIENT_SECRET: env.DISCORD_CLIENT_SECRET, SESSION_SECRET: env.SESSION_SECRET}
+            + (if (env.ADMIN_DISCORD_IDS // "") != "" then {ADMIN_DISCORD_IDS: env.ADMIN_DISCORD_IDS} else {} end)' > "$f"
           npx wrangler pages secret bulk "$f" --project-name "$PROJECT"
           rm -f "$f"
       - name: Deploy
