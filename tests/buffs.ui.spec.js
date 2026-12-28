@@ -123,6 +123,37 @@ test('the crown passes to the next King, and the old one is out', async ({ brows
   await king.reload(); await expect(king.locator('h1')).toHaveText('You can\u2019t open this');
 });
 
+test('a King without Discord sets a password, signs in on a phone and changes it', async ({ browser }) => {
+  const { king, k } = await kingdom(browser);
+  await king.click('[data-tab=people]'); await king.click('[data-act=roleLink][data-role=king]');
+  const link = await pathOf(king.locator('.linkbox code'));
+  const heir = await visitor(browser);
+  await heir.goto(link);
+  await heir.fill('[name=name]', 'Sam'); await heir.fill('[name=password]', 'correct horse 42'); await heir.fill('[name=again]', 'correct horse 43');
+  await heir.click('[data-act=acceptWithPassword] button');
+  await expect(heir.locator('#toast')).toHaveText('The two passwords aren\u2019t the same.');
+  await heir.fill('[name=again]', 'correct horse 42');
+  await heir.click('[data-act=acceptWithPassword] button');
+  await expect(heir.locator('[data-tab=schedule]')).toBeVisible();
+
+  const mobile = await visitor(browser, { viewport: phone });
+  await mobile.goto(`/buffs/king?k=${k}`);                                        // signed out, so it asks, with the kingdom filled in
+  await expect(mobile.locator('[name=kingdom]')).toHaveValue(String(k));
+  expect(await mobile.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await mobile.fill('[name=name]', 'Sam'); await mobile.fill('[name=password]', 'wrong horse 42'); await mobile.click('[data-act=login] button');
+  await expect(mobile.locator('#toast')).toContainText('don\'t match');
+  await mobile.fill('[name=password]', 'correct horse 42'); await mobile.click('[data-act=login] button');
+  await expect(mobile.locator('[data-tab=schedule]')).toBeVisible();
+
+  await heir.click('[data-tab=people]');
+  await heir.fill('[name=current]', 'correct horse 42'); await heir.fill('[name=next]', 'another horse 77'); await heir.fill('[name=again]', 'another horse 77');
+  await heir.click('[data-act=changePassword] button');
+  await expect(heir.locator('#toast')).toHaveText('Password changed');
+  await mobile.reload(); await expect(mobile.locator('[data-act=login]')).toBeVisible();
+  await heir.click('#signout'); await expect(heir.locator('[data-act=login]')).toBeVisible();
+  for (const p of [heir, mobile]) expect(p.errors).toEqual([]);
+});
+
 test('public and shared schedules, and dead links', async ({ browser }) => {
   const { king, k } = await kingdom(browser);
   await king.click('[data-act=generate], [data-tab=schedule]'); await king.click('[data-act=generate]'); await king.click('[data-act=publish]');

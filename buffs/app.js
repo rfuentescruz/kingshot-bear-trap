@@ -102,6 +102,14 @@ document.addEventListener('submit', (e) => { const el = e.target.closest('form[d
 const field = (form, name) => form.elements[name].value;
 
 const discordUrl = () => `/auth/discord/login?next=${encodeURIComponent(location.pathname + location.search.replace(/[?&]signin=failed/, ''))}`;
+// Discord or a password. The password form is on the start page; on a King or officer link it sets a new one instead.
+const passwordForm = () => h`<form class="panel" data-act="login" style="max-width:420px"><h2>Sign in with a password</h2>
+  <label class="f">Kingdom number<input name="kingdom" inputmode="numeric" pattern="[0-9]{1,5}" required value="${new URLSearchParams(location.search).get('k') || ''}" placeholder="2546"></label>
+  <label class="f">Your name<input name="name" required maxlength="30" autocomplete="username" autocapitalize="off"></label>
+  <label class="f">Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+  <div><button class="primary">Sign in</button></div>
+  <p class="muted small">Forgot it? A King asks this site\u2019s admin for a new King link. An officer asks the King to remove them and send a new officer link.</p></form>`;
+const login = async (f) => { const r = await api('POST', 'login', { kingdom: field(f, 'kingdom'), name: field(f, 'name'), password: field(f, 'password') }); location.href = `/buffs/king?k=${r.kingdom}`; };
 const signInButton = () => h`${new URLSearchParams(location.search).has('signin') && h`<p class="flag">Discord sign-in didn\u2019t finish. Try again.</p>`}<div><a class="btn primary" href="${discordUrl()}">Sign in with Discord</a></div>`;
 function who(user) {
   document.getElementById('who').innerHTML = user ? fmt(h`${user.name} <button class="quiet" id="signout">Sign out</button>`) : '';
@@ -258,6 +266,8 @@ async function sharedPage(path) {
 
 /* ---------- becoming King or officer, /k/CODE ---------- */
 
+const samePassword = (a, b) => { if (a !== b) throw Object.assign(new Error('The two passwords aren\u2019t the same.'), { status: 0 }); };
+
 async function claimPage(code) {
   const S = await api('GET', `role/${encodeURIComponent(code)}`);
   const king = S.role === 'king';
@@ -266,9 +276,19 @@ async function claimPage(code) {
   show(h`<div class="stack"><h1>${king ? `Take the crown of Kingdom ${S.kingdom}` : `Help run Kingdom ${S.kingdom}`}</h1>
     <p>${king ? 'This link makes you King in the KvK Buffs Planner: you manage the roster, the links and the buff schedule.' : 'This link makes you an officer in the KvK Buffs Planner: you can manage the roster and the buff schedule, but not hand out roles.'}</p>
     ${S.replaces && h`<p><strong>${S.replaces}</strong> is King now and loses access when you accept.</p>`}
-    ${S.user ? h`<p>You\u2019re signed in to Discord as <strong>${S.user.name}</strong>. Not you? Sign out at the top first.</p><div><button class="primary" data-act="accept">${king ? 'Become King' : 'Become an officer'}</button></div>` : h`<p>Sign in with Discord first, so you can get back in later.</p>${signInButton()}`}
+    ${S.user ? h`<p>You\u2019re signed in${S.user.password ? '' : ' to Discord'} as <strong>${S.user.name}</strong>. Not you? Sign out at the top first.</p><div><button class="primary" data-act="accept">${king ? 'Become King' : 'Become an officer'}</button></div>` : h`<p>Choose how you\u2019ll sign in from now on. Discord is the safer choice if you have it, because there\u2019s no password to share or forget.</p>${signInButton()}
+      <form class="panel" data-act="acceptWithPassword" style="max-width:420px"><h2>Or set a password</h2>
+        <label class="f">Your name<input name="name" required minlength="2" maxlength="30" autocomplete="username" autocapitalize="off"></label>
+        <label class="f">Password, at least 10 characters<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+        <label class="f">Password again<input name="again" type="password" required maxlength="128" autocomplete="new-password"></label>
+        <p class="muted small">Don\u2019t reuse your Kingshot or email password. You\u2019ll sign in with kingdom ${S.kingdom}, this name and this password.</p>
+        <div><button class="primary">${king ? 'Become King' : 'Become an officer'}</button></div></form>`}
     <p class="muted small">Works once, until ${when(S.expiresAt)}.</p></div>`);
-  actions = { accept: async () => { const r = await api('POST', `role/${encodeURIComponent(code)}/claim`); location.href = `/buffs/king?k=${r.kingdom}`; } };
+  const accept = async (body) => { const r = await api('POST', `role/${encodeURIComponent(code)}/claim`, body); location.href = `/buffs/king?k=${r.kingdom}`; };
+  actions = {
+    accept: () => accept(),
+    acceptWithPassword: (f) => { samePassword(field(f, 'password'), field(f, 'again')); return accept({ name: field(f, 'name'), password: field(f, 'password') }); },
+  };
 }
 
 /* ---------- /buffs/ ---------- */
@@ -282,8 +302,8 @@ async function homePage() {
       <p class="lede">Players say when they can take a buff in prep week. The King turns that into a schedule, one half hour each.</p></div>
     ${me.user ? h`${me.kingdoms.length ? h`<nav class="tools" aria-label="Your kingdoms">${me.kingdoms.map((k) => h`<a href="/buffs/king?k=${k.id}"><strong>Kingdom ${k.id}</strong><span>You\u2019re ${k.role === 'king' ? 'King' : 'an officer'}</span></a>`)}</nav>`
         : !me.admin && h`<p>You don\u2019t run a kingdom yet. The King link comes from the last King, or from this site\u2019s admin for a kingdom that\u2019s new here.</p>`}
-        <p class="muted small">Your Discord ID is ${me.user.id}.</p>`
-      : h`<p>Picking your times? Open the short link your King sent you in the game. You don\u2019t need an account.</p><p>Running the schedule as King or officer? Sign in.</p>${signInButton()}`}
+        ${!me.user.password && h`<p class="muted small">Your Discord ID is ${me.user.id}.</p>`}`
+      : h`<p>Picking your times? Open the short link your King sent you in the game. You don\u2019t need an account.</p><p>Running the schedule as King or officer? Sign in the way you chose when you opened your King or officer link.</p>${signInButton()}${passwordForm()}`}
     ${A && adminView()}`);
   const adminView = () => h`<section class="panel"><h2>All kingdoms</h2>
     <p class="muted small">Send the King link through in-game mail to whoever holds the crown. That mail is the only proof it reached the real King.</p>
@@ -293,6 +313,7 @@ async function homePage() {
     <form class="row end" data-act="add"><label class="f">Add a kingdom<input name="id" inputmode="numeric" pattern="[0-9]{1,5}" required placeholder="2546" style="width:130px"></label><button>Add</button></form>
     ${A.history.length > 0 && h`<details><summary>Past handovers</summary><ul>${A.history.map((x) => h`<li>${when(x.at)}: ${x.king} became King of ${x.kingdom}, from ${x.byAdmin ? 'the site admin' : x.fromName}</li>`)}</ul></details>`}</section>`;
   actions = {
+    login,
     add: async (f) => { A = await api('POST', 'admin/kingdoms', { id: field(f, 'id') }); issued = null; render(); },
     kingLink: async (el) => { const r = await api('POST', `admin/kingdoms/${el.dataset.k}/king`); issued = { code: r.code, kingdom: r.kingdom, expiresAt: r.expiresAt }; A = r; render(); },
     cancel: async (el) => { A = await api('DELETE', `admin/kingdoms/${el.dataset.k}/code`); issued = null; render(); toast('Link cancelled'); },
@@ -459,8 +480,13 @@ async function kingPage(k) {
     return h`<section class="panel"><h2>King</h2><p>${kings.map((m) => m.name).join('') || 'Nobody'}${kings[0] && kings[0].id === S.me.id && ' (you)'}</p>
         ${isKing() && h`<h3>Hand over the crown</h3><p>Send this link to the next King through in-game mail, so it can only reach their account. You stay King until they use it, then you lose access.</p>${pending('king')}${buttons('king', 'Make a link for the next King')}`}</section>
       <section class="panel"><h2>Officers</h2><p>Officers can manage players and schedules. They can\u2019t hand out roles or start a KvK.</p>
-        <ul class="people">${officers.length ? officers.map((m) => h`<li><span>${m.name}</span>${isKing() && h`<button class="quiet danger" data-act="removeOfficer" data-id="${m.id}" data-sure="Tap again to remove">Remove</button>`}</li>`) : h`<li>No officers yet.</li>`}</ul>
+        <ul class="people">${officers.length ? officers.map((m) => h`<li><span>${m.name}${m.password ? h`<span class="tagline">Signs in with a password</span>` : ''}</span>${isKing() && h`<button class="quiet danger" data-act="removeOfficer" data-id="${m.id}" data-sure="Tap again to remove">Remove</button>`}</li>`) : h`<li>No officers yet.</li>`}</ul>
         ${isKing() && h`${pending('officer')}${buttons('officer', 'Make an officer link')}`}</section>
+      ${S.me.password && h`<form class="panel" data-act="changePassword"><h2>Your password</h2><p>Changing it signs you out everywhere else.</p>
+        <input type="text" name="username" value="${S.me.name}" autocomplete="username" hidden>
+        <div class="row end"><label class="f" style="flex:1 1 200px">Current password<input name="current" type="password" required maxlength="128" autocomplete="current-password"></label>
+        <label class="f" style="flex:1 1 200px">New password, at least 10 characters<input name="next" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+        <label class="f" style="flex:1 1 200px">New password again<input name="again" type="password" required maxlength="128" autocomplete="new-password"></label><button>Change password</button></div></form>`}
       ${isKing() && S.now >= dayAt(S.cycle.start, 5) && startForm('Start the next KvK')}`;
   }
 
@@ -500,6 +526,7 @@ async function kingPage(k) {
     unshare: (el) => act('DELETE', `shares/${el.dataset.id}`, {}, 'Link removed'),
     roleLink: async (el) => { await load(api('POST', `${base}/codes`, { role: el.dataset.role })); issued = S.issued; render(); },
     cancelRole: async (el) => { issued = null; await act('DELETE', `codes/${el.dataset.role}`, {}, 'Link cancelled'); },
+    changePassword: async (f) => { samePassword(field(f, 'next'), field(f, 'again')); await api('POST', 'password', { current: field(f, 'current'), next: field(f, 'next') }); f.reset(); toast('Password changed'); },
     removeOfficer: (el) => act('DELETE', `officers/${el.dataset.id}`, {}, 'Officer removed'),
   };
   $app.addEventListener('input', (e) => { if (e.target.id !== 'find') return; find = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById('find'); i.focus(); i.setSelectionRange(pos, pos); });

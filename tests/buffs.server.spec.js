@@ -211,6 +211,128 @@ test.describe('who runs a kingdom', () => {
   });
 });
 
+test.describe('kings and officers without Discord', () => {
+  const PW = 'correct horse 42', OTHER = 'another horse 77';
+  // Kingdom 2546 whose King set a password instead of using Discord
+  async function withPassword() {
+    at(T0 - 10 * HOUR);
+    const s = site();
+    const admin = await s.visitor('9.9.9.9').discord('lando');
+    await admin.post('admin/kingdoms', { id: 2546 });
+    const kingLink = async () => (await admin.post('admin/kingdoms/2546/king')).code;
+    const king = s.visitor('8.8.8.8');
+    expect(await king.post(`role/${await kingLink()}/claim`, { name: 'Pat', password: PW })).toMatchObject({ status: 200, role: 'king' });
+    const login = (v, name, password, kingdom = 2546) => v.post('login', { kingdom, name, password });
+    return { ...s, admin, king, kingLink, login };
+  }
+
+  test('a King sets a password from the link, and signs in with it on another phone', async () => {
+    const { king, visitor, login, db } = await withPassword();
+    expect((await king.get('kingdom/2546')).me).toMatchObject({ name: 'Pat', password: true });
+    const phone = visitor('3.3.3.3');
+    expect((await phone.get('kingdom/2546')).status).toBe(401);
+    expect(await login(phone, ' pat ', PW)).toMatchObject({ status: 200, kingdom: 2546 });
+    expect(await phone.get('kingdom/2546')).toMatchObject({ status: 200, role: 'king', members: [{ name: 'Pat', password: 1 }] });
+    expect(JSON.stringify([db.prepare('SELECT * FROM password_logins').all(), db.prepare('SELECT * FROM users').all()])).not.toContain(PW);
+  });
+
+  test('wrong kingdom, name or password all get the same answer', async () => {
+    const { visitor, login } = await withPassword();
+    const v = visitor('3.3.3.3');
+    const replies = [await login(v, 'Pat', 'wrong horse 42'), await login(v, 'Nobody', PW), await login(v, 'Pat', PW, 1)];
+    expect(new Set(replies.map((r) => JSON.stringify(r))).size).toBe(1);
+    expect(replies[0].status).toBe(403);
+    expect(v.jar.size).toBe(0);
+  });
+
+  test('guessing blocks the guesser for ten minutes, even many at once, and never the King', async () => {
+    const { visitor, login, counts } = await withPassword();
+    const bot = visitor('5.5.5.5');
+    counts.together = true;
+    const tries = await Promise.all(Array.from({ length: 25 }, (_, i) => login(bot, 'Pat', `wrong horse ${i}`)));
+    counts.together = false;
+    expect(tries.filter((r) => r.status === 403)).toHaveLength(10);
+    expect((await login(bot, 'Pat', PW)).status).toBe(429);
+    const king = visitor('3.3.3.3');
+    for (let i = 0; i < 15; i++) expect((await login(king, 'Pat', PW)).status).toBe(200);     // right ones don't count
+    at(Date.now() + 11 * 60e3);
+    expect((await login(bot, 'Pat', PW)).status).toBe(200);
+  });
+
+  test('weak passwords are refused and leave the link unused', async () => {
+    const { visitor, kingLink } = await withPassword();
+    const code = await kingLink(), v = visitor('3.3.3.3');
+    for (const password of ['short', '', 'aaaaaaaaaaaa']) expect((await v.post(`role/${code}/claim`, { name: 'Sam', password })).error).toBe('weak_password');
+    expect((await v.post(`role/${code}/claim`, { name: ' ', password: PW })).error).toBe('bad_name');
+    expect((await v.post(`role/${code}/claim`)).status).toBe(401);
+    expect((await v.post(`role/${code}/claim`, { name: 'Sam', password: PW })).status).toBe(200);
+  });
+
+  test('changing the password signs out every other device', async () => {
+    const { king, visitor, login } = await withPassword();
+    const phone = visitor('3.3.3.3');
+    await login(phone, 'Pat', PW);
+    expect((await king.post('password', { current: 'not it at all', next: OTHER })).status).toBe(403);
+    expect((await king.post('password', { current: PW, next: OTHER })).status).toBe(200);
+    expect((await king.get('kingdom/2546')).status).toBe(200);
+    expect((await phone.get('kingdom/2546')).status).toBe(401);
+    expect((await login(phone, 'Pat', PW)).status).toBe(403);
+    expect((await login(phone, 'Pat', OTHER)).status).toBe(200);
+  });
+
+  test('a King who forgot the password gets back in with a new King link, under the same name', async () => {
+    const { king, visitor, kingLink, login } = await withPassword();
+    const phone = visitor('3.3.3.3');
+    expect((await phone.post(`role/${await kingLink()}/claim`, { name: 'Pat', password: OTHER })).status).toBe(200);
+    expect((await phone.get('kingdom/2546')).members).toHaveLength(1);
+    expect((await king.get('kingdom/2546')).status).toBe(401);                     // the old password's devices are out
+    expect((await login(visitor('2.2.2.2'), 'Pat', PW)).status).toBe(403);
+  });
+
+  test('losing the role ends the password: handover, removal by the admin, removal by the King', async () => {
+    const { king, admin, visitor, login } = await withPassword();
+    const officer = visitor('4.4.4.4');
+    const o = (await king.post('kingdom/2546/codes', { role: 'officer' })).issued.code;
+    expect((await officer.post(`role/${o}/claim`, { name: 'Pat', password: OTHER })).error).toBe('name_taken');    // can't pose as the King
+    expect((await officer.post(`role/${o}/claim`, { name: 'Olli', password: OTHER })).status).toBe(200);
+    expect((await officer.post('kingdom/2546/codes', { role: 'king' })).status).toBe(403);
+    const { members } = await king.get('kingdom/2546');
+    await king.del(`kingdom/2546/officers/${encodeURIComponent(members.find((m) => m.name === 'Olli').id)}`);
+    expect((await login(officer, 'Olli', OTHER)).status).toBe(403);
+
+    // the crown goes to someone on Discord
+    const next = await visitor('2.2.2.2').discord('next');
+    await next.post(`role/${(await king.post('kingdom/2546/codes', { role: 'king' })).issued.code}/claim`);
+    expect((await login(king, 'Pat', PW)).status).toBe(403);
+    expect((await king.get('kingdom/2546')).status).toBe(401);
+    expect((await admin.get('admin')).history.map((h) => h.king)).toEqual(['next', 'Pat']);
+  });
+
+  test('an officer with a password can take the crown and keep that password', async () => {
+    const { king, visitor, login } = await withPassword();
+    const heir = visitor('4.4.4.4');
+    await heir.post(`role/${(await king.post('kingdom/2546/codes', { role: 'officer' })).issued.code}/claim`, { name: 'Olli', password: OTHER });
+    expect((await heir.post(`role/${(await king.post('kingdom/2546/codes', { role: 'king' })).issued.code}/claim`)).status).toBe(200);
+    expect(await heir.get('kingdom/2546')).toMatchObject({ role: 'king', members: [{ name: 'Olli', role: 'king' }] });
+    expect((await login(visitor('2.2.2.2'), 'Olli', OTHER)).status).toBe(200);
+    expect((await login(visitor('2.2.2.2'), 'Pat', PW)).status).toBe(403);
+  });
+
+  test('a password works for one kingdom, never for the admin pages or the Bear Trap planner, and signing out ends it', async () => {
+    const { king, admin, env } = await withPassword();
+    await admin.post('admin/kingdoms', { id: 1000 });
+    const { code } = await admin.post('admin/kingdoms/1000/king');
+    expect((await king.get(`role/${code}`)).user).toBe(null);
+    expect((await king.post(`role/${code}/claim`)).status).toBe(401);
+    expect((await king.get('admin')).status).toBe(403);
+    const cookie = [...king.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+    const me = await handle(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }), env);
+    expect(await me.json()).toEqual({ user: null });
+    const out = await handle(new Request(`${ORIGIN}/auth/logout`, { method: 'POST', headers: { cookie } }), env);
+    expect(out.headers.getSetCookie().filter((c) => /Max-Age=0/.test(c)).map((c) => c.split('=')[0]).sort()).toEqual(['ks_pw', 'ks_session']);
+  });
+});
+
 test.describe('roster and player links', () => {
   test('reads rosters pasted in different shapes', () => {
     const { rows, skipped } = parseRoster('Alliance,Name,ID\nABC, Nines, 12345678\n[XYZ] Dark Lord 87654321\n[XYZ] Agent 47\nABC\tTabby\t\n[QQQ] Ann, 5555\njust a name\nABC, Bad, id?');

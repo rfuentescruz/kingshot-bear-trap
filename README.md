@@ -17,12 +17,14 @@ Players say when they can take a kingdom buff during the five days of KvK prep (
 | Who | How they get in | What they can do |
 |---|---|---|
 | Site admin | Discord, with their ID in `ADMIN_DISCORD_IDS` | Add kingdoms, make a one-time King link, remove a King. Can't see rosters or schedules. |
-| King | One-time link `/k/CODE`, then Discord | Everything for their kingdom, including handing over to the next King and adding officers |
-| Officer | One-time link `/k/CODE`, then Discord | Roster, links, schedules and sharing |
+| King | One-time link `/k/CODE`, then Discord or a password | Everything for their kingdom, including handing over to the next King and adding officers |
+| Officer | One-time link `/k/CODE`, then Discord or a password | Roster, links, schedules and sharing |
 | Player | Their own link `/b/CODE`, then a PIN | Their own times, and the published schedule |
 | Anyone else | `/s/CODE` (expires), or `/buffs/k/<kingdom>` if the King makes it public | See published days: names and times only |
 
 **Trust.** Kingshot has no sign-in other sites can use, so nothing here proves who someone is in the game. The admin sends the first King link through in-game mail to whoever holds the crown, that King passes it on the same way, and vouches for players by sending each one their link in-game. King and officer links work once and last 24 hours. The old King keeps access until the new one accepts. When the crown changes, links the old King made stop working; links made by the admin don't, so a King can't lock the admin out.
+
+**Passwords.** A King or officer without Discord sets a name and password when they open their link, then signs in at `/buffs/` with the kingdom number, name and password. A password belongs to one kingdom, stops working when they lose the role, and never opens the admin pages. Ten wrong tries block the visitor for ten minutes, not the account, so nobody can lock a King out. Changing it signs out every other device. There's no email reset: for a King, the admin sends a new King link; for an officer, the King removes them and sends a new officer link.
 
 **Player links.** Links aren't tappable in the game, so they're eight characters, without 0, O, 1, I or L. The first time, the player enters their alliance and name (matched against the roster, ignoring case and spacing; their Player ID works in place of the name) and chooses a PIN. Any other browser needs the PIN. Five wrong tries lock the link until the King resets it, and 30 wrong links from one visitor block that visitor for ten minutes. A closed link never says whose it is. Links last until the KvK ends, or 24 hours if the King picks that.
 
@@ -33,9 +35,9 @@ Players say when they can take a kingdom buff during the five days of KvK prep (
 3. *Conflicts.* When more players want a set of times than there are slots, no reshuffling can help, so the King sees exactly those players with their private notes and chooses who gets one. Until then, whoever answered first holds the slot.
 4. *Published.* Players see it. The King ticks slots off as they're appointed in the game, and can move people by hand. **Redo** never moves pinned, appointed or past slots, and turns the day back into a draft.
 
-**Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
+**Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. Passwords, PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
 
-Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql`.
+Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql` and `0003_password_logins.sql`.
 
 # Bear Trap March Planner
 
@@ -109,7 +111,7 @@ The `Test and deploy` workflow does the Cloudflare side by itself once these rep
 | `CLOUDFLARE_ACCOUNT_ID` | your account ID |
 | `DISCORD_CLIENT_ID` | the Client ID from step 1 |
 | `DISCORD_CLIENT_SECRET` | the Client Secret from step 1 |
-| `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32`. Changing it signs everyone out and voids every player PIN and unused King link. |
+| `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32`. Changing it signs everyone out and voids every password, player PIN and unused King link. |
 | `ADMIN_DISCORD_IDS` | optional: Discord user IDs, separated by commas, that may set up kingdoms in the KvK Buffs Planner. Sign in at `/buffs/` to see yours. |
 
 Then re-run the workflow (**Actions → Test and deploy → Run workflow**). On every push to `main`, after the tests pass, it creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, sets the secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
@@ -147,6 +149,7 @@ KvK Buffs Planner:
 
 - matching: 500 random days against brute force (most players possible, only at ticked times), conflicts reported exactly, the King's choices winning, pinned and past slots staying put
 - roles: seeding, handover, expired, cancelled and reused links, officers' limits, kingdoms kept apart
+- passwords: setting, signing in, changing, guessing limits, recovery, and ending with the role
 - player links: alliance and name check, PIN, lockout (including many tries at once), resets, guessing limits, expiry, and never naming the player
 - every request with 300 players staying within the free plan's 50 database queries
 - the pages, end to end against the real server code, on desktop and phone
