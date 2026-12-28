@@ -32,6 +32,7 @@ async function kingdom(browser) {
   const start = new Date(Date.now() + 7 * 864e5); start.setUTCDate(start.getUTCDate() + ((8 - start.getUTCDay()) % 7));
   await king.fill('[name=start]', start.toISOString().slice(0, 10));
   await king.click('[data-act=start] button');
+  await king.click('[data-act=asList]');
   await king.fill('[name=text]', 'ABC, Nines\nABC, Raistlin\nXYZ, <b>Jorgen</b>');
   await king.click('[data-act=addPlayers] button.primary');
   await king.click('[data-act=links] button');
@@ -275,6 +276,47 @@ test('finding players, and seeing whose link was already copied', async ({ brows
   await king.click('[data-act=copyLinks][data-alliance=ABC]'); await expect(king.locator('#toast')).toHaveText('Copied 2 links for ABC');
 });
 
+test('adding players: type them in rows, or paste a list', async ({ browser }) => {
+  const { king } = await kingdom(browser);
+  await king.setViewportSize(phone);
+  await king.click('[data-tab=players]'); await king.click('[data-act=adding]');
+  const rows = king.locator('dialog [data-row]'), add = king.locator('dialog button.primary'), cell = (i, name) => rows.nth(i).locator(`[name=${name}]`);
+  await expect(rows).toHaveCount(3);
+  await add.click(); await expect(king.locator('#toast')).toHaveText('Type at least one name.');
+
+  // Enter walks along, the alliance carries down, and there's always an empty row left
+  await cell(0, 'alliance').click(); await king.keyboard.type('NEW'); await king.keyboard.press('Enter'); await king.keyboard.type('Zed'); await king.keyboard.press('Enter');
+  await king.keyboard.type('Yan'); await expect(cell(1, 'alliance')).toHaveValue('NEW'); await king.keyboard.press('Enter');
+  await king.keyboard.type('Xi'); await expect(rows).toHaveCount(4);
+  await expect(add).toHaveText('Add 3 players');
+  await cell(0, 'alliance').fill('NEO'); await expect(cell(2, 'alliance')).toHaveValue('NEO');          // fixing the first fixes the ones that followed it
+  await cell(2, 'alliance').fill('OLD'); await cell(3, 'name').fill('Wim'); await expect(cell(3, 'alliance')).toHaveValue('OLD');
+  await rows.nth(1).getByRole('button').click(); await expect(rows).toHaveCount(4); await expect(cell(1, 'name')).toHaveValue('Xi');
+  expect(await king.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  // what's missing is named, and nothing typed is lost
+  await cell(2, 'alliance').fill(''); await add.click();
+  await expect(king.locator('#toast')).toHaveText('Wim needs an alliance.'); await expect(cell(2, 'alliance')).toBeFocused();
+  await cell(2, 'alliance').fill('[OLD]');
+  await king.locator('[data-act=withIds]').check(); await cell(0, 'id').fill('12x'); await add.click();
+  await expect(king.locator('#toast')).toHaveText('Zed has a Player ID that isn\u2019t a number.');
+  await cell(0, 'id').fill('87654321'); await add.click();
+  await expect(king.locator('#toast')).toHaveText('3 players added'); await expect(king.locator('dialog')).toBeHidden();
+  await expect(king.locator('#roster')).toContainText('Wim');
+  await king.fill('#find', '87654321'); await expect(king.locator('#roster li')).toHaveCount(1); await king.fill('#find', '');
+
+  // a whole list pasted into a row moves to the list box, with what was typed; bare names take the alliance
+  await king.click('[data-act=adding]'); await expect(cell(0, 'name')).toHaveValue('');
+  await cell(0, 'alliance').fill('PHX'); await cell(0, 'name').fill('First'); await cell(1, 'name').click();
+  await king.evaluate(() => { const data = new DataTransfer(); data.setData('text', 'Bituin\nKOR, Minho\nAling Nena\n'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
+  await expect(king.locator('dialog textarea')).toHaveValue('PHX, First\nBituin\nKOR, Minho\nAling Nena');
+  await expect(king.locator('dialog [name=alliance]')).toHaveValue('PHX');
+  await king.locator('dialog button.primary').click();
+  await expect(king.locator('#toast')).toHaveText('4 players added');
+  await expect(king.locator('#roster section', { has: king.locator('h3', { hasText: 'PHX' }) }).locator('li')).toHaveCount(3);
+  expect(king.errors).toEqual([]);
+});
+
 test('picking times: slide, whole blocks, skipping, and on to the next day', async ({ browser }) => {
   const { player } = await kingdom(browser);
   const a = await player('Nines', 'ABC');
@@ -388,7 +430,7 @@ test('public and shared schedules, and dead links', async ({ browser }) => {
 test('no sideways scrolling, with long and unusual names, on any page', async ({ browser }) => {
   const { king, player } = await kingdom(browser);
   const small = { width: 320, height: 640 };
-  await king.click('[data-act=adding]'); await king.fill('[name=text]', `LONGALLIANCE, ${'W'.repeat(40)}\nABC, \u{1F525}Inferno\u{1F525}\nKOR, \uAE40\uBBFC\uC900\nABC, \u0645\u062D\u0645\u062F \u0627\u0644\u0641\u0627\u0631\u0633`); await king.click('[data-act=addPlayers] button');
+  await king.click('[data-act=adding]'); await king.click('[data-act=asList]'); await king.fill('[name=text]', `LONGALLIANCE, ${'W'.repeat(40)}\nABC, \u{1F525}Inferno\u{1F525}\nKOR, \uAE40\uBBFC\uC900\nABC, \u0645\u062D\u0645\u062F \u0627\u0644\u0641\u0627\u0631\u0633`); await king.click('[data-act=addPlayers] button');
   await expect(king.locator('#roster li')).toHaveCount(7);
   const a = await player('Nines', 'ABC', { viewport: small });
   await king.setViewportSize(small);

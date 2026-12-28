@@ -340,6 +340,8 @@ test.describe('roster and player links', () => {
       ['ABC', 'Nines', '12345678'], ['XYZ', 'Dark Lord', '87654321'], ['XYZ', 'Agent 47', null], ['ABC', 'Tabby', null], ['QQQ', 'Ann', '5555'],
     ]);
     expect(skipped).toHaveLength(2);
+    expect(parseRoster('TAG\tNines').rows).toHaveLength(1);                                     // an alliance can be called TAG
+    expect(parseRoster('Tag\tPlayer name\nABC\tNines').rows.map((r) => r.name)).toEqual(['Nines']);
   });
 
   test('pasting the roster again updates people instead of doubling them', async () => {

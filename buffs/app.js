@@ -543,6 +543,7 @@ async function kingPage(k) {
   let find = '', only = 'all';                             // players: search and filter
   let sel = null, picking = '', typing = false;            // the slot that's open: { buff, slot, any }; the search in it; adding someone new
   let who = null, editing = false, changing = false;       // the player that's open, editing them, and the buff form in a day's options
+  let adds = [], addNo = 0, asList = false, listText = '', listAlliance = '', withIds = false;   // players being typed in, or pasted as a list
   const load = async (promise) => { S = await promise; user = S.me; };
   const act = async (method, path, body, done) => { await load(api(method, `${base}/${path}`, body)); render(); if (done) toast(done); };
   const byId = (id) => S.players.find((p) => p.id === id);
@@ -793,8 +794,65 @@ async function kingPage(k) {
       ${p.code ? h`<button type="button" class="get ${did ? 'did' : ''}" data-act="copy" data-text="${linkText('b', p.code)}" data-code="${p.code}" data-done="Copied ${p.name}\u2019s link" aria-label="Copy ${p.name}\u2019s link${did ? ', copied before' : ''}">${icon(did ? 'check' : 'copy')}<span class="txt">${did ? 'Copied' : 'Copy link'}</span></button>`
         : h`<button type="button" class="get" data-act="oneLink" data-id="${p.id}" aria-label="Make a link for ${p.name}">${icon('plus')}<span class="txt">Make link</span></button>`}</li>`;
   }
-  const addForm = () => h`<form class="stack" data-act="addPlayers"><p>One player per line: alliance, name, and their Player ID if you have it. You can paste straight from a sheet. Pasting someone again updates them.</p>
-    <label class="f">Players<textarea name="text" rows="8" required placeholder="ABC, Nines, 12345678&#10;ABC, Raistlin"></textarea></label><button class="primary">Add players</button></form>`;
+  // Adding players: a row each, with an empty one always waiting at the end, or a pasted list
+  const addRow = (v) => { adds.push({ n: ++addNo, alliance: '', name: '', id: '', ...v }); };
+  const startAdding = () => { adds = []; asList = withIds = false; listText = listAlliance = ''; range(1, 3).forEach(() => addRow()); };
+  const typed = () => adds.filter((x) => x.name.trim() || (withIds && x.id.trim()));
+  function addForm() {
+    if (asList) return h`<form class="stack" data-act="addPlayers" data-part="aslist"><p>One player per line. Copy it straight from a sheet, or separate alliance, name and Player ID with commas.</p>
+      <label class="f">Your list<textarea name="text" rows="8" required placeholder="ABC, Nines, 12345678&#10;ABC, Raistlin">${listText}</textarea></label>
+      <label class="f">Only names in your list? Their alliance<input name="alliance" value="${listAlliance}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC" style="max-width:140px"></label>
+      <button class="primary wide">Add players</button><button type="button" class="wide" data-act="asRows">Type them in instead</button></form>`;
+    const plain = { html: 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"' }, n = typed().length;
+    return h`<form class="stack" data-act="addPlayers" data-part="asrows" novalidate><p>Type names as they are in the game. Adding someone again updates them.</p>
+      <div class="addrows"><div class="addrow addhead" aria-hidden="true"><span>Alliance</span><span>Name in the game</span></div>
+        ${adds.map((x, i) => h`<div class="addrow" role="group" aria-label="Player ${i + 1}" data-part="add${x.n}" data-row="${x.n}"><input name="alliance" value="${x.alliance}" maxlength="12" aria-label="Alliance" ${!i ? { html: 'placeholder="ABC"' } : ''} ${plain}><input name="name" value="${x.name}" maxlength="40" aria-label="Name in the game" ${plain}>
+          ${x.alliance || x.name || x.id ? h`<button type="button" class="quiet icon" data-act="dropRow" data-n="${x.n}" aria-label="Remove this row">${icon('x')}</button>` : h`<span></span>`}${withIds && h`<input name="id" value="${x.id}" maxlength="12" inputmode="numeric" placeholder="Player ID" aria-label="Player ID" ${plain}>`}</div>`)}</div>
+      <label class="check"><input type="checkbox" role="switch" data-act="withIds" ${withIds ? { html: 'checked' } : ''}>Add Player IDs too</label>
+      <button class="primary wide">Add ${n ? plural(n, 'player') : 'players'}</button><div class="or">or</div><button type="button" class="wide" data-act="asList">Paste a list</button></form>`;
+  }
+  const addField = (n, name) => document.querySelector(`[data-row="${n}"] [name=${name}]`);
+  const tidyTag = (v) => v.replace(/[[\]()\s]/g, '');
+  // What's in the rows as lines the server reads, or what's missing and where
+  function rowsText() {
+    const used = typed();
+    if (!used.length) { addField(adds[0].n, 'name').focus(); throw oops('Type at least one name.'); }
+    for (const x of used) {
+      const wrong = !tidyTag(x.alliance) ? ['alliance', 'needs an alliance'] : !x.name.trim() ? ['name', 'needs a name'] : withIds && x.id.trim() && !/^\d{4,12}$/.test(x.id.trim()) ? ['id', 'has a Player ID that isn\u2019t a number'] : null;
+      if (wrong) { addField(x.n, wrong[0]).focus(); throw oops(`${x.name.trim() || `Row ${adds.indexOf(x) + 1}`} ${wrong[1]}.`); }
+    }
+    return used.map((x) => [tidyTag(x.alliance), x.name.trim(), withIds ? x.id.trim() : ''].join('\t')).join('\n');
+  }
+  const pastedText = (f) => { const a = tidyTag(field(f, 'alliance')); return field(f, 'text').split('\n').map((l) => (a && l.trim() && !/[,\t]|^\s*[[(]/.test(l) ? `${a}\t${l.trim()}` : l)).join('\n'); };
+  const rowOf = (e) => { const el = e.target.closest && e.target.closest('[data-row]'); return el && adds.find((x) => x.n === +el.dataset.row); };
+  document.addEventListener('input', (e) => {
+    const x = rowOf(e), i = adds.indexOf(x);
+    if (!x) return;
+    x[e.target.name] = e.target.value;
+    // The alliance carries down: a name typed under others joins the same one, until the King types a different one
+    if (e.target.name === 'alliance') { x.same = false; for (const y of adds.slice(i + 1)) { if (y.same) y.alliance = x.alliance; else if (y.alliance) break; } }
+    else if (x.name && !x.alliance) { const above = adds.slice(0, i).reverse().find((y) => y.alliance); if (above) Object.assign(x, { alliance: above.alliance, same: true }); }
+    if (x === adds[adds.length - 1] && (x.name || x.id)) addRow();
+    render();
+  });
+  document.addEventListener('keydown', (e) => {                            // Enter goes to the next field, then the next player
+    const x = e.key === 'Enter' && !e.isComposing && e.target.name && rowOf(e);
+    if (!x) return;
+    e.preventDefault();
+    const next = adds[adds.indexOf(x) + 1], to = e.target.name === 'alliance' ? addField(x.n, 'name') : e.target.name === 'name' && withIds ? addField(x.n, 'id') : x.name.trim() && next ? addField(next.n, 'name') : e.target.form.querySelector('.primary');
+    to.focus();
+  });
+  document.addEventListener('paste', (e) => {                              // a whole list pasted into a row becomes a list
+    const x = rowOf(e), text = x && e.clipboardData ? e.clipboardData.getData('text').trim() : '';
+    if (!/[\n\t]/.test(text)) return;
+    e.preventDefault();
+    if (!text.includes('\n')) { [x.alliance, x.name, x.id = ''] = text.split('\t').map((v) => v.trim()); if (x.id) withIds = true; if (x === adds[adds.length - 1]) addRow(); return render(); }
+    listAlliance = x.alliance || (adds.slice(0, adds.indexOf(x)).reverse().find((y) => y.alliance) || {}).alliance || '';
+    listText = [...typed().filter((y) => y !== x).map((y) => [y.alliance, y.name, y.id].filter(Boolean).join(', ')), text].join('\n');
+    asList = true; render();
+    const box = document.querySelector('[data-part=aslist] textarea'); if (box) box.focus();
+    toast('That\u2019s a whole list, so here it is in one box. Check it, then add.');
+  });
   const skippedNote = () => skipped.length > 0 && h`<div class="callout" data-part="skipped">${icon('alert')}<div class="stack"><h3>${plural(skipped.length, 'line')} skipped</h3><ul>${skipped.map((s) => h`<li>${s.line}: ${s.why}</li>`)}</ul><div><button type="button" data-act="seen">Got it</button></div></div></div>`;
 
   function playerSheet() {
@@ -901,9 +959,13 @@ async function kingPage(k) {
     appointed: (d) => days('appointed', 'PUT', { ...from(d), on: !!d.to }),
     cancelSlot: async (d) => { const x = from(d), was = at(x.buff, x.slot); await load(api('PUT', `${base}/days/${day}/cancel`, x)); sel = null; closeSheet(); render(); toast(`Cancelled ${byId(was.playerId).name}\u2019s slot.${inGame(was)}`); },
     restore: async (d) => { const id = +d.id, { slot } = info().cancelled.find((x) => x.playerId === id); await days('restore', 'POST', { playerId: id }); toast(slotOf(info(), id) ? `${byId(id).name} is back at ${utc(slot)}` : `Not cancelled any more, but ${utc(slot)} is taken or past. Give them another time.`); },
-    adding: () => { skipped = []; openSheet(() => ({ id: 'adding', title: 'Add players', body: addForm() })); },
+    adding: () => { skipped = []; startAdding(); openSheet(() => ({ id: 'adding', title: 'Add players', body: addForm() })); },
     seen: () => { skipped = []; render(); },
-    addPlayers: async (d, f) => { await load(api('POST', `${base}/players`, { text: field(f, 'text') })); ({ skipped } = S.result); f.reset(); closeSheet(); render(); scrollTo(0, 0); toast(`${plural(S.result.added, 'player')} added${S.result.updated ? `, ${S.result.updated} updated` : ''}`); },
+    addPlayers: async (d, f) => { const text = asList ? pastedText(f) : rowsText(); await load(api('POST', `${base}/players`, { text })); ({ skipped } = S.result); startAdding(); closeSheet(); render(); scrollTo(0, 0); toast(`${plural(S.result.added, 'player')} added${S.result.updated ? `, ${S.result.updated} updated` : ''}`); },
+    asList: () => { listText = typed().map((x) => [x.alliance, x.name, withIds && x.id].filter(Boolean).join(', ')).join('\n'); asList = true; render(); },
+    asRows: () => { asList = false; render(); },
+    withIds: (d, f, on) => { withIds = on; render(); },
+    dropRow: (d) => { adds = adds.filter((x) => x.n !== +d.n); if (adds[adds.length - 1].name) addRow(); render(); },
     links: (d, f) => act('POST', 'links', { ttl: field(f, 'ttl') }, 'Links created'),
     oneLink: (d) => act('POST', 'links', { ids: [+d.id] }, 'Link made. Send it to them in the game.'),
     copyLinks: async (d) => { const list = S.players.filter((p) => p.alliance === d.alliance && p.code); await copy(list.map((p) => `${p.name}: ${linkText('b', p.code)}`).join('\n'), `Copied ${plural(list.length, 'link')} for ${d.alliance}`); markCopied(list.map((p) => p.code)); render(); },
@@ -926,6 +988,7 @@ async function kingPage(k) {
     removeOfficer: (d) => act('DELETE', `officers/${d.id}`, {}, 'Officer removed'),
   };
 
+  startAdding();
   await load(api('GET', base));
   if (TABS[location.hash.slice(1)]) tab = location.hash.slice(1);
   if (S.cycle) day = todayOf(start(), S.days);

@@ -390,3 +390,10 @@ dialog.tall{height:90vh;height:90dvh}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}button:active,.btn:active{transform:none}}
 @media (forced-colors:active){.strip i.done,.strip i.now,.dot.yes,.dot.none{forced-color-adjust:none}}
+
+/* ---------- adding players: a row each ---------- */
+.addrows{display:flex;flex-direction:column;gap:8px}
+.addrow{display:grid;grid-template-columns:84px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.addrow [name=id]{grid-column:2}
+.addhead{font-size:.95rem;font-weight:500;margin-bottom:-3px}
+.addrows .addrow:nth-last-child(1):not(:focus-within) input{border-style:dashed}
