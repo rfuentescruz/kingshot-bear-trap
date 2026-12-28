@@ -28,21 +28,23 @@ Players say when they can take a kingdom buff during the five days of KvK prep (
 
 **Player links.** Links aren't tappable in the game, so they're eight characters, without 0, O, 1, I or L. The first time, the player enters their alliance and name (matched against the roster, ignoring case and spacing; their Player ID works in place of the name) and chooses a PIN. Any other browser needs the PIN. Five wrong tries lock the link until the King resets it, and 30 wrong links from one visitor block that visitor for ten minutes. A closed link never says whose it is. Links last until the KvK ends, or 24 hours if the King picks that.
 
+**Finding your way around.** A King has four sections, in a bar at the bottom on phones: Schedule, Players, Sharing and Team. Tapping a slot, a player or **More** opens a sheet with everything you can do there. On the day itself, Schedule opens on who to appoint now and who's next, folds away the slots that have passed, and puts free half hours in a row on one line. Players are grouped by alliance, with a dot per day for who has answered, and links already copied on this device are marked.
+
 **A day, start to finish**
 
 1. *Open.* Players tick every half hour they could make, and can switch from the day's default buff. The defaults are Chief Minister on days 1, 2 and 5, Noble Advisor on day 4 and nothing on day 3; the King can change them. Answers can be edited until the schedule is made.
-2. *Draft.* **Make the schedule** closes answers. Everyone who answered is placed first, at a time they ticked; the matching always fits in as many players as possible. Players who never answered then fill the free slots of the default buff, and are flagged so someone checks with them. Players who said they don't need a buff aren't placed.
-3. *Conflicts.* When more players want a set of times than there are slots, no reshuffling can help, so the King sees exactly those players with their private notes and chooses who gets one. Until then, whoever answered first holds the slot.
-4. *Preview and publish.* A draft is private to the King and officers. **Preview** shows the day exactly as players will see it; nothing reaches them until **Publish**. The King then ticks slots off as they're appointed in the game.
+2. *Draft.* **Make the day's schedule** closes answers. Everyone who answered is placed first, at a time they ticked; the matching always fits in as many players as possible. Players who never answered then fill the free slots of the default buff, and are flagged so someone checks with them. Players who said they don't need a buff aren't placed.
+3. *Conflicts.* When more players want a set of times than there are slots, no reshuffling can help, so the King sees exactly those players with their private notes and chooses who gets one. Until then, whoever answered first holds the slot. If a time opens up later, it can be given straight to someone who picked it.
+4. *Preview and publish.* A draft is private to the King and officers. **Preview and publish** shows the day exactly as players will see it; nothing reaches them until **Publish** on that screen. The King then ticks slots off as they're appointed in the game.
 
-**Changing a schedule by hand** works before it's made, on a draft and after publishing, where changes show right away:
+**Changing a schedule by hand** (tap a slot) works before it's made, on a draft and after publishing, where changes show right away:
 
 - *Reorder:* move someone earlier, later or to any time. If the time is taken, the two swap, so nobody loses their slot.
 - *Cancel:* the player leaves the day and stays out of a redo until the King puts them back.
 - *Type someone in:* an alliance and name go straight into a slot, and onto the roster if they're new. Their link can be made from the same place.
-- *Change the day's buff:* everyone on the old default keeps their time and gets the new one, answers included. Slots already appointed or past stay, as does anyone whose time is taken on the new buff.
+- *Change the day's buff* (under **More**): everyone on the old default keeps their time and gets the new one, answers included. Slots already appointed or past stay, as does anyone whose time is taken on the new buff.
 
-Players moved or cancelled after publishing see what changed on their own page, but nobody gets a message, so the King should tell them. Moving a slot that was ticked as appointed unticks it, because it has to be redone in the game. **Redo** never moves pinned, appointed or past slots (anything placed by hand is pinned), and turns the day back into a draft.
+Players moved or cancelled after publishing see what changed on their own page, but nobody gets a message, so the King should tell them. Moving a slot that was ticked as appointed unticks it, because it has to be redone in the game. **Redo the schedule** (under **More**) never moves pinned, appointed or past slots (anything placed by hand is pinned). It turns a published day back into a draft, as does settling a conflict after publishing, so both ask first.
 
 **Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. Passwords, PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
 
@@ -162,7 +164,7 @@ KvK Buffs Planner:
 - passwords: setting, signing in, changing, guessing limits, recovery, and ending with the role
 - player links: alliance and name check, PIN, lockout (including many tries at once), resets, guessing limits, expiry, and never naming the player
 - every request with 300 players staying within the free plan's 50 database queries
-- the pages, end to end against the real server code, on desktop and phone
+- the pages, end to end against the real server code, on desktop and phone: now and next on the day, runs of free slots, sheets (focus, Escape, notes saved on the way out), picking times by tapping and sliding, and no sideways scrolling at 320px with long names
 
 Bear Trap planner, both the optimizer and the page:
 
