@@ -155,3 +155,77 @@ test('Clear all empties the hit grid and presets after a second click', async ({
   expect(s.profiles.T.mGrid).toEqual({});
   expect(s.profiles.T.mPresets).toBe('');
 });
+
+// Phone layout: the whole page, not just the guide, has to work on a 360px screen.
+const PHONE = { width: 360, height: 740 };
+for (const advanced of [false, true]) {
+  test(`at 360px nothing sticks out sideways, inputs are 16px and controls are big enough to tap (${advanced ? 'Advanced' : 'Simple'})`, async ({ page }) => {
+    const st = guild();
+    st.mPresets = 'Lead (119,350)\n  T9 Archers: 119,350';
+    st.mGrid = { me: ['10,415,137', '10,200,000', '', '', ''] };
+    await open(page, st, { advanced, viewport: PHONE });
+    const r = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth, shown = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('#guide');
+      // a table may scroll inside its own box; anything else wider than the screen is a bug
+      const scroller = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true; return false; };
+      const wide = [...document.querySelectorAll('.wrap *')].filter(e => shown(e) && e.getBoundingClientRect().right > vw + 1 && !scroller(e)).map(e => e.id || e.className);
+      const fonts = [...document.querySelectorAll('.wrap input:not([type=checkbox]), .wrap select, .wrap textarea')].filter(shown).filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.getAttribute('aria-label'));
+      const sel = '#marches, #formations, #viewAdv, #viewSimple, #guideBtn, #addLeader, #leaders .jtog, #leaders [data-del], #leaders input:not([type=checkbox]), #leaders label.lf, #copyBtn, #troopAll, #orderList .ochip, #mGrid input, #oFirst, #tWait, summary';
+      const small = [...document.querySelectorAll(sel)].filter(shown).filter(e => e.getBoundingClientRect().height < (e.matches('label.lf') ? 40 : 44)).map(e => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height));
+      return { over: document.documentElement.scrollWidth - vw, wide, fonts, small };
+    });
+    expect(r.over).toBeLessThanOrEqual(0);
+    expect(r.wide).toEqual([]);
+    expect(r.fonts).toEqual([]);
+    expect(r.small).toEqual([]);
+    // the hit grid is a card per leader here: the strength sits beside the name, inside the screen
+    const k = await page.locator('#mGrid tr[data-row="me"] [data-k]').boundingBox();
+    if (advanced) expect(k.x + k.width).toBeLessThanOrEqual(PHONE.width);
+  });
+}
+
+test('on a phone the plan is one tap away: the dock shows the result and See plan scrolls to it', async ({ page }) => {
+  await open(page, guild(), { viewport: PHONE });
+  const dock = page.locator('#planDock');
+  await expect(dock).toBeVisible();
+  await expect(page.locator('#dockGain')).toHaveText(await page.locator('#gain').textContent());
+  await expect(page.locator('#dockLabel')).toHaveText('Recommended');
+  await page.click('#dockGo');
+  await expect(page.locator('#h-plan')).toBeFocused();
+  await expect(page.locator('#h-plan')).toBeInViewport();
+  await expect(dock).toBeHidden();                       // the plan itself is on screen now
+  // picking another plan shows in the dock
+  await page.locator('#alts .altbtn').first().click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(dock).toBeVisible();
+  await expect(page.locator('#dockGain')).toHaveText(await page.locator('#gain').textContent());
+  // wide screens have the plan beside the inputs and no dock
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(dock).toBeHidden();
+});
+
+test('on a touch screen a leader moves without dragging: tap it, then Earlier / Later; swiping the pill scrolls the page', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await open(page, guild());
+  await chip(page, 'Dipa').tap();
+  await expect(chip(page, 'Dipa')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#oMoveName')).toHaveText('Moving Dipa');
+  await page.locator('#oUp').tap();                      // joins Ferox's row, like ArrowUp
+  expect(await rows(page)).toContain('27:00: Ferox, Dipa');
+  await page.locator('#oUp').tap();
+  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Dipa', '26:15: Ferox']);
+  await page.locator('#oDone').tap();
+  await expect(page.locator('#oMove')).toBeHidden();
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Dipa').at).toBe('27:00');
+  // only the grip drags on touch: a swipe that starts on the rest of the pill scrolls the page
+  const cdp = await ctx.newCDPSession(page);
+  await chip(page, 'Jorgen').scrollIntoViewIfNeeded();
+  const b = await chip(page, 'Jorgen').boundingBox(), y0 = await page.evaluate(() => scrollY), x = b.x + b.width - 12, y = b.y + b.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 20 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0 + 50);
+  expect(await rows(page)).toContain('28:30: Jorgen');
+  await ctx.close();
+});

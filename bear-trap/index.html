@@ -10,148 +10,265 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>
-/* Layout: inputs column + sticky results column on wide screens; one column on phones. */
+/* Layout: inputs column + sticky results column on wide screens; one column on phones, with the result one tap away
+   in a dock at the bottom. Phone first in the same spirit as /buffs/: 16px text, 44px touch targets, hover only where
+   a pointer can hover. */
 :root{
-  --bg:#EEF1F5; --surface:#FFFFFF; --sunk:#F5F7FA; --ink:#17202B; --muted:#5A6576; --line:#D7DDE6;
-  --accent:#2F5FD0; --accent-soft:#E3EBFB; --gold:#9A7414; --gold-soft:#F6EED7; --good:#2B7A4B; --warn:#A2561B;
+  --bg:#EEF1F5; --surface:#FFFFFF; --sunk:#F5F7FA; --ink:#17202B; --muted:#56616F; --line:#D7DDE6; --edge:#8490A3;
+  --accent:#2F5FD0; --accent-soft:#E3EBFB; --gold:#735407; --gold-soft:#F6EED7; --good:#22704A; --warn:#A2561B;
+  --navy:#1B2D54; --navy-line:#3E5180; --navy-muted:#B9C5DF; --gold-hi:#F0CB6B;
   --display:"Saira Condensed","Arial Narrow",Arial,sans-serif;
   --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --side:16px; --tap:44px;
 }
+@media (min-width:901px) and (pointer:fine){:root{--tap:38px}}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#10151C; --surface:#18202A; --sunk:#141B24; --ink:#E5EAF1; --muted:#9AA6B6; --line:#2A3441;
-  --accent:#86A6F3; --accent-soft:#1F2C45; --gold:#E2BC55; --gold-soft:#332A14; --good:#6CC48F; --warn:#E59A5C; color-scheme:dark}}
+  --bg:#10151C; --surface:#18202A; --sunk:#141B24; --ink:#E5EAF1; --muted:#9AA6B6; --line:#2A3441; --edge:#6B7A8F;
+  --accent:#86A6F3; --accent-soft:#1F2C45; --gold:#E2BC55; --gold-soft:#332A14; --good:#6CC48F; --warn:#E59A5C; --navy:#20325C; --navy-line:#47598A; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#10151C; --surface:#18202A; --sunk:#141B24; --ink:#E5EAF1; --muted:#9AA6B6; --line:#2A3441;
-  --accent:#86A6F3; --accent-soft:#1F2C45; --gold:#E2BC55; --gold-soft:#332A14; --good:#6CC48F; --warn:#E59A5C; color-scheme:dark}
+  --bg:#10151C; --surface:#18202A; --sunk:#141B24; --ink:#E5EAF1; --muted:#9AA6B6; --line:#2A3441; --edge:#6B7A8F;
+  --accent:#86A6F3; --accent-soft:#1F2C45; --gold:#E2BC55; --gold-soft:#332A14; --good:#6CC48F; --warn:#E59A5C; --navy:#20325C; --navy-line:#47598A; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
-.wrap{max-width:1920px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;overflow-wrap:break-word}
+.wrap{max-width:1920px;margin:0 auto;padding-block:20px 48px;padding-left:max(var(--side),env(safe-area-inset-left,0px));padding-right:max(var(--side),env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
 h1{font-size:2rem;line-height:1.1}
-h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
+h2{font-size:1.2rem;text-transform:uppercase;letter-spacing:.06em}
+h2:focus{outline:none}
 .lede{color:var(--muted);max-width:62ch;margin:.35rem 0 0}
 header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
 .profiles{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
-.profiles .ghost{padding:6px 8px}
-.sync{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted);min-height:34px;margin-left:auto}
+.sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.9rem;color:var(--muted);min-height:var(--tap);margin-left:auto}
 .sync #syncStatus.err{color:var(--warn)}
 .conflict{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
 .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
-.results{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
-@media (max-width:900px){.results{position:static}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.hint{color:var(--muted);font-size:.86rem;margin:0}
-label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500}
+/* the results column stays in view on wide screens, and scrolls on its own when it's taller than the window */
+.results{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;margin:-4px;padding:4px;scrollbar-width:thin}
+@media (max-width:900px){.results{position:static;max-height:none;overflow:visible}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;min-height:var(--tap)}
+.hint{color:var(--muted);font-size:.9rem;margin:0;max-width:72ch}
+label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted);font-weight:500;min-width:0}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
-input[type=number],input[type=text],select{font:inherit;font-size:.95rem;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
-input[type=number]{font-family:var(--mono);font-size:.88rem;text-align:right;font-variant-numeric:tabular-nums}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=number],input[type=text],select{font:inherit;font-size:1rem;color:var(--ink);background:var(--sunk);border:1px solid var(--edge);border-radius:8px;padding:6px 10px;min-width:0;width:100%;min-height:var(--tap)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.8}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer;flex:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0}
 .grp{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
-.sub{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-input.w-s,select.w-s{width:92px}input.w-m,select.w-m{width:120px}
-button{font:inherit;font-weight:600;font-size:.88rem;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;cursor:pointer}
+.sub{font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+input.w-s,select.w-s{width:96px}input.w-m,select.w-m{width:128px}
+button{font:inherit;font-weight:600;font-size:.95rem;line-height:1.2;border-radius:8px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);padding:6px 14px;min-height:var(--tap);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-button.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:4px 6px}
-button:hover{border-color:var(--accent)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg button{border:0;border-radius:0;background:var(--sunk);color:var(--muted)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:4px 10px}
+button.quiet{background:none;border-color:transparent;color:var(--accent);padding-inline:8px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--sunk);color:var(--muted);flex:1;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
-/* troop grid */
-.troops{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center}
-.troops .th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:right}
-.tier{display:inline-flex;align-items:center;justify-content:center;width:38px;height:22px;font-family:var(--display);font-weight:700;font-size:.82rem;color:var(--ink);background:var(--accent-soft);clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
+/* troop grid: one row per tier, only the tiers you have unless Show all tiers */
+.troops{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center}
+.trow{display:contents}
+.troops .th{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:right}
+.troops input{padding-inline:8px}
+.tier{display:inline-flex;align-items:center;justify-content:center;width:38px;height:24px;font-family:var(--display);font-weight:700;font-size:.88rem;color:var(--ink);background:var(--accent-soft);clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
 .tier.hi{background:var(--gold-soft);color:var(--gold)}
 .trow-empty{opacity:.55}
-.sum-line{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)}
+.sum-line{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--muted)}
+.sum-line .quiet{margin-left:-8px;font-size:.9rem}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-/* leaders */
-.leaders{display:flex;flex-direction:column;gap:8px}
-.leaders{container-type:inline-size}
-.lrow{display:grid;grid-template-columns:minmax(0,260px) 70px 56px 26px;gap:4px 6px;align-items:center}
-.lopts{grid-column:1/-1;display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
-.lrow.head .lopts{padding-bottom:0;border-bottom:0}
+/* leaders: a card per leader on phones (name, strength, joining, remove; then the options with their own labels),
+   one line per leader once the card is wide enough */
+.leaders{display:flex;flex-direction:column;gap:8px;container-type:inline-size}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 76px 60px 40px;gap:6px;align-items:center}
+.lrow input[type=number]{padding-inline:8px}
+.lopts{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.lopts .lf{display:flex;align-items:center;gap:6px;min-width:0}
+.lopts .lf.cb{justify-content:flex-start;min-height:var(--tap);cursor:pointer;align-self:stretch}
+.lmini{font-size:.85rem;color:var(--muted);font-weight:500;white-space:nowrap;cursor:pointer}
+.lrow.head{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.lrow.head .lopts{display:none}
 .lrow.head span{white-space:nowrap}
-@container (min-width:600px){.lrow [data-del],.lrow .delh{order:9}.lrow{grid-template-columns:minmax(110px,240px) 70px 54px 80px 80px 80px 26px}.lopts{display:contents}.lrow{padding-bottom:0;border-bottom:0}}
+.lrow [data-del]{width:40px;padding:0;font-size:1.05rem}
+@container (min-width:600px){
+  .lrow{grid-template-columns:minmax(110px,1fr) 80px 64px 84px 100px 100px 40px;padding-bottom:0}
+  .lrow [data-del],.lrow .delh{order:9}
+  .lopts,.lrow.head .lopts{display:contents}
+  .lopts .lf.cb{justify-content:center}
+  .lmini{display:none}
+}
 .simple .adv-only{display:none!important}
 body:not(.simple) .simple-only{display:none!important}
-.simple .lopts{grid-template-columns:78px}
+.simple .lopts{grid-template-columns:minmax(0,1fr)}
 /* Simple view has fewer columns, so its one-line layout fits a narrower card */
-@container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,260px) 70px 54px 80px 26px;padding-bottom:0;border-bottom:0}.simple .lopts{display:contents}}
+@container (min-width:520px){.simple .lrow [data-del],.simple .lrow .delh{order:9}.simple .lrow{grid-template-columns:minmax(110px,1fr) 80px 64px 84px 40px}.simple .lopts,.simple .lrow.head .lopts{display:contents}.simple .lopts .lf.cb{justify-content:center}.simple .lmini{display:none}}
+/* launch order */
 .olist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.oslot{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;padding:6px 10px;min-height:42px;border-top:1px solid var(--line);background:var(--surface)}
+.oslot{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;padding:5px 10px;min-height:54px;border-top:1px solid var(--line);background:var(--surface)}
 .oslot:first-child{border-top:0}
 .ochips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.ochip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 8px;background:var(--bg);color:var(--ink);font:inherit;font-size:.86rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ochip::before{content:'⠿';color:var(--muted);margin-right:6px}
+.ochip{cursor:grab;touch-action:manipulation;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:999px;padding:4px 14px 4px 0;background:var(--bg);color:var(--ink);font:inherit;font-size:.95rem;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center}
+/* the grip: drag from here on a touch screen (the rest of the pill scrolls the page and a tap picks the leader up) */
+.ochip .ograb{align-self:stretch;display:inline-flex;align-items:center;justify-content:center;width:30px;margin-right:2px;touch-action:none;color:var(--muted)}
+.ochip .ograb::before{content:'⠿'}
 .ochip.me{border-color:var(--accent);background:var(--accent-soft)}
 .ochip.off{opacity:.5}
 .ochip.lifted{opacity:.3}
+.ochip.sel{background:var(--accent);border-color:var(--accent);color:var(--surface);opacity:1}
+.ochip.sel .ograb{color:inherit}
 .oghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:grabbing}
-.ohint{color:var(--muted);font-size:.8rem}
+.ohint{color:var(--muted);font-size:.88rem}
 .oslot.onew{background:var(--sunk)}
 .oslot.otarget{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
 .oslot.ogap{box-shadow:inset 0 3px 0 var(--accent)}
-.otime{font-family:var(--mono,monospace);font-size:.88rem}
-.odiv{padding:6px 10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-top:1px solid var(--line)}
+.otime{font-family:var(--mono,monospace);font-size:.9rem}
+.odiv{padding:6px 10px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-top:1px solid var(--line)}
+.omove{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:12px;background:var(--navy);color:#fff;box-shadow:0 6px 20px rgba(16,21,28,.25)}
+.omove span{flex:1 1 120px;min-width:0}
+.omove button{background:none;border-color:var(--navy-line);color:#fff}
+.omove button.primary{background:var(--gold-hi);border-color:var(--gold-hi);color:#1B2438}
+.omove :focus-visible{outline-color:var(--gold-hi)}
 .lrow.off input[type=text],.lrow.off input[type=number]{opacity:.45}
-.lrow.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .lrow .cb{display:flex;justify-content:center}
-details{border-top:1px dashed var(--line);padding-top:10px}
-summary{cursor:pointer;color:var(--muted);font-size:.86rem;font-weight:600}
-.stats{display:grid;grid-template-columns:80px repeat(2,minmax(0,1fr));gap:6px 8px;align-items:center;margin-top:10px;max-width:360px}
+details{border-top:1px solid var(--line);padding-top:4px}
+summary{cursor:pointer;color:var(--accent);font-size:.95rem;font-weight:600;min-height:var(--tap);display:flex;align-items:center;gap:8px;list-style:none;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px 0 2px;transition:transform .15s;flex:none}
+details[open]>summary::before{transform:rotate(45deg)}
+details.more{border-top:0;padding-top:0;margin-top:-6px}
+details.more summary{font-size:.9rem}
+details.more>.hint+.hint{margin-top:6px}
+.stats{display:grid;grid-template-columns:80px repeat(2,minmax(0,1fr));gap:6px 8px;align-items:center;margin-top:10px;max-width:380px}
 /* results */
 .verdict{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
 .pm:not([hidden])~#gainNote{flex-basis:100%}
 .pm{font-size:1.15rem;font-weight:600;color:var(--ink);margin-left:-6px;white-space:nowrap}
-.big{font-family:var(--display);font-size:2.1rem;font-weight:700;line-height:1}
+.big{font-family:var(--display);font-size:2.4rem;font-weight:700;line-height:1}
 .big.pos{color:var(--good)}
 .marches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.march{border:1px solid var(--line);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:3px;background:var(--sunk)}
-.chip{align-self:flex-start;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:999px}
+.march{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:3px;background:var(--sunk);min-width:0}
+.chip{align-self:flex-start;font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:999px}
 .chip.lead{background:var(--accent);color:var(--surface)}
 .chip.pin{background:var(--gold-soft);color:var(--gold)}
 .chip.rot{background:var(--accent-soft);color:var(--accent)}
 .march .name{font-weight:600}
-.march .troopsN{font-family:var(--mono);font-size:1.05rem}
-.march .math{font-size:.8rem;color:var(--muted)}
-.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
-th,td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
-thead th{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--surface);vertical-align:bottom}
+.march .troopsN{font-family:var(--mono);font-size:1.1rem}
+.march .math{font-size:.85rem;color:var(--muted)}
+/* tables that may be wider than their card scroll inside it; a fade and a note say there's more */
+.tframe{position:relative;min-width:0}
+.tframe::after{content:"";position:absolute;top:1px;bottom:1px;right:1px;width:44px;border-radius:0 8px 8px 0;background:linear-gradient(to right,transparent,var(--surface) 85%);pointer-events:none;opacity:0;transition:opacity .15s}
+.tframe.more-r::after{opacity:1}
+.swipe{display:none}
+.tframe.more-r~.swipe,.tframe.more-l~.swipe{display:block}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;overscroll-behavior-x:contain}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
+.more-l th:first-child,.more-l td:first-child{box-shadow:6px 0 6px -6px rgba(16,21,28,.3)}
+thead th{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--surface);vertical-align:bottom}
 tbody td{font-family:var(--mono);font-variant-numeric:tabular-nums}
 tbody td:first-child{font-family:var(--body)}
 tr.total td{font-weight:600;border-top:2px solid var(--line);border-bottom:0}
-tr.mix td{color:var(--muted);font-size:.78rem;border-bottom:0}
-.alts{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:.88rem}
-.alts li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted var(--line);padding:3px 0}
-.alts li.best .altbtn{font-weight:600}
+tr.mix td{color:var(--muted);font-size:.82rem;border-bottom:0}
+.alts{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;font-size:.95rem}
+.alts li{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:9px 6px;min-height:var(--tap);border-radius:6px}
+.alts li:last-child{border-bottom:0}
+.alts li.best{background:var(--accent-soft)}
 .altmain{min-width:0}
-.altdesc{font-size:.8rem;color:var(--muted);margin-top:1px}
-.warnbox{border-left:3px solid var(--warn);padding:6px 10px;background:var(--sunk);font-size:.86rem;color:var(--ink)}
-.notes{font-size:.82rem;color:var(--muted);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
-.toast{font-size:.8rem;color:var(--good);min-height:1em}
-.altbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-align:left;cursor:pointer}
-.altbtn:hover{text-decoration:underline}
+.altdesc{font-size:.86rem;color:var(--muted);margin-top:1px}
+.warnbox{border-left:3px solid var(--warn);padding:8px 12px;background:var(--sunk);font-size:.92rem;color:var(--ink);margin:0;border-radius:0 6px 6px 0}
+.notes{font-size:.88rem;color:var(--muted);margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.toast{font-size:.88rem;color:var(--good);min-height:1em}
+.altbtn{background:none;border:0;padding:0;min-height:0;font:inherit;font-weight:600;color:var(--accent);text-align:left;cursor:pointer}
+/* the whole row picks the plan */
+.altbtn::after{content:"";position:absolute;inset:0;border-radius:6px}
+.altbtn:focus-visible{outline:none}
+.altbtn:focus-visible::after{outline:3px solid var(--accent);outline-offset:-2px}
+.alts li .mono{position:relative;pointer-events:none}
 .alts li.best .altbtn{color:var(--ink)}
-.alts .tag{font-size:.72rem;color:var(--good);font-weight:600;margin-left:6px;white-space:nowrap;display:inline-block}
+.alts .tag{font-size:.78rem;color:var(--good);font-weight:600;margin-left:6px;white-space:nowrap;display:inline-block}
 .alts .tag.muted{color:var(--muted);font-weight:500}
-textarea{font-family:var(--mono);font-size:.8rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;resize:vertical}
+textarea{font-family:var(--mono);font-size:1rem;line-height:1.4;color:var(--ink);background:var(--sunk);border:1px solid var(--edge);border-radius:8px;padding:8px;width:100%;resize:vertical}
 td.miss{color:var(--warn);font-family:var(--body)}
 button.danger{border-color:var(--warn);color:var(--warn)}
-.mgrid td,.mgrid th{padding:3px 3px}
-.mgrid th{font-size:.7rem}
-.mgrid input{width:100%;min-width:94px;padding:5px 5px;text-align:right;font-family:var(--mono,monospace);font-size:.78rem}
+/* hit grid: a table when there's room for all seven columns, otherwise a small card per leader (name and strength,
+   then the hits, then the average) */
+.mcard{container-type:inline-size}
+.mgrid td,.mgrid th{padding:3px 4px}
+.mgrid th{font-size:.74rem}
+.mgrid input{width:100%;min-width:84px;padding:5px 6px;text-align:right;font-family:var(--body);font-variant-numeric:tabular-nums}
 .mgrid td.mname{white-space:nowrap;font-family:var(--body)}
 .mgrid td.mout{white-space:nowrap;text-align:right}
+@container (max-width:719px){
+  .mwrap{border:0;border-radius:0;overflow:visible}
+  .mgrid,.mgrid tbody{display:block}
+  .mgrid thead{display:none}
+  .mgrid tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .mgrid tr:first-child{padding-top:0}
+  .mgrid td,.mgrid td:first-child{display:block;padding:0;border:0;position:static;background:none;min-width:0}
+  .mgrid td.mname{grid-column:1/2;order:-2;font-weight:600;align-self:center;overflow:hidden;text-overflow:ellipsis}
+  .mgrid td.mout{align-self:center;font-size:.92rem}
+  .mgrid td[data-k]{order:-1;grid-column:2/4;overflow:hidden;text-overflow:ellipsis}
+  .mgrid td[data-avg]{color:var(--muted)}
+  .mgrid td[data-k]:not(:empty)::before{content:"Strength ";font-family:var(--body);color:var(--muted);font-size:.85rem}
+  .mgrid td[data-avg]:not(:empty)::before{content:"Avg ";font-family:var(--body);font-size:.85rem}
+  .mgrid input{min-width:0;min-height:44px}
+}
+@container (min-width:430px) and (max-width:719px){
+  .mgrid tr{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .mgrid td.mname{grid-column:1/3}
+  .mgrid td[data-k]{grid-column:3/6}
+  .mgrid td[data-avg]{grid-column:1/-1}
+  .mgrid td[data-avg]:empty{display:none}
+}
 /* joining toggle in leader rows */
-.jtog{min-width:48px;padding:5px 6px;border-radius:14px;font-size:.8rem}
+.jtog{min-width:56px;padding:4px 6px;border-radius:999px;font-size:.88rem}
 .jtog[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
 .jtog[aria-pressed=false]{color:var(--muted)}
+/* the result, one tap away on phones and tablets while you fill in the inputs */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:12px;padding:8px max(var(--side),env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(var(--side),env(safe-area-inset-left,0px));background:var(--navy);color:#fff;box-shadow:0 -4px 18px rgba(16,21,28,.2)}
+.dock .dgain{font:700 1.9rem/1 var(--display);color:var(--gold-hi);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dock .dtxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.dock .dlabel{font:700 .8rem/1.2 var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--navy-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock .dline{font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock button{background:var(--gold-hi);border-color:var(--gold-hi);color:#1B2438;flex:none;padding-inline:12px}
+.dock :focus-visible{outline-color:var(--gold-hi)}
+@media (min-width:901px){.dock{display:none!important}}
+@media (max-width:900px){body.docked .wrap{padding-bottom:96px}}
+/* phones: cards run edge to edge (as lists do in /buffs/), fields sit two to a row */
+@media (max-width:560px){
+  .wrap{padding-top:14px}
+  h1{font-size:1.65rem}
+  .lede{font-size:.95rem}
+  header{gap:12px;margin-bottom:14px}
+  /* account and its buttons on one row, View and Guide on the next, sign-in under them */
+  .profiles{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end}
+  .profiles>div.f{grid-column:1/3}
+  .profiles .seg{display:flex}
+  .profiles #guideBtn{min-width:88px}
+  .profiles .sync{grid-column:1/-1;margin-left:0}
+  .profiles #saveAsBtn{padding-inline:12px}
+  .layout,.col{gap:10px}
+  .layout .card{margin-inline:calc(-1*max(var(--side),env(safe-area-inset-left,0px)));border-radius:0;border-left:0;border-right:0;padding:14px max(var(--side),env(safe-area-inset-left,0px)) 16px}
+  .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+  .fields input.w-s,.fields input.w-m,.fields select.w-s,.fields select.w-m{width:100%}
+  .fields .seg{display:flex}
+  .newbie{margin-inline:calc(-1*var(--side));border-radius:0}
+  th,td{padding:7px 8px}
+  .lopts .lf.cb{min-height:40px}
+  .lopts{padding-bottom:8px}
+}
+@media (hover:hover){
+  button:hover{border-color:var(--accent)}
+  button.ghost:hover,button.quiet:hover{border-color:transparent;background:var(--accent-soft)}
+  .altbtn:hover{text-decoration:underline}
+  .alts li:hover{background:var(--accent-soft)}
+  .omove button:hover{border-color:var(--gold-hi)}
+}
 /* guided setup */
 .gwrap{position:fixed;inset:0;z-index:50;background:rgba(16,21,28,.55);display:flex;align-items:center;justify-content:center}
 .gbox{background:var(--surface);color:var(--ink);width:min(1080px,96vw);height:min(800px,94vh);border-radius:14px;display:flex;overflow:hidden;box-shadow:0 24px 60px rgba(16,21,28,.35)}
@@ -195,7 +312,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
 .glist{display:flex;flex-direction:column;gap:8px}.glist .row{flex-wrap:nowrap}
 .gpre{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .ghits{display:grid;grid-template-columns:minmax(90px,140px) repeat(5,minmax(0,1fr));gap:6px;align-items:center}
-.ghits input{font-size:.8rem;padding:6px 4px}
+.ghits input{padding:6px 6px}
 .gres{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 52px;gap:8px 12px;align-items:center}
 .gres .bar{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}.gres .bar span{display:block;height:10px;background:var(--accent);border-radius:5px}
 .gerr{color:var(--warn);font-size:.9rem}
@@ -204,7 +321,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
 @media (max-width:760px){.gwrap{align-items:stretch}.gbox{width:100vw;height:100%;border-radius:0}.gnav{display:none}.gbody{padding:18px 16px}.ghead,.gfoot{padding-left:16px;padding-right:16px}
   .ghits{grid-template-columns:repeat(3,minmax(0,1fr))}.ghits .gname{grid-column:1/-1;font-weight:600;margin-top:6px}.gfoot .primary{flex:1}}
 .newbie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--accent-soft)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -223,7 +340,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
   <header>
     <div>
       <h1>Bear Trap March Planner</h1>
-      <p class="lede">Enter your troops, your marches and how strong each leader's rally is. The planner picks which rallies to pin, how many marches to rotate, and how many troops of each tier go into each preset.</p>
+      <p class="lede">Enter your troops, marches and the leaders you join. The planner picks which rallies to pin, how many marches to rotate, and what goes in each preset.</p>
     </div>
     <div class="profiles">
       <label class="f" for="profileSel">Account
@@ -261,14 +378,14 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <section class="card" aria-labelledby="h-troops">
         <div class="card-head"><h2 id="h-troops">1 · Troops</h2><span class="hint">From Troops Preview, all troops</span></div>
         <div class="troops" id="troopGrid"></div>
-        <div class="sum-line"><span>Total</span><span class="mono" id="troopTotal">0</span></div>
+        <div class="sum-line"><button type="button" class="quiet" id="troopAll" aria-controls="troopGrid" hidden></button><span>Total <span class="mono" id="troopTotal">0</span></span></div>
       </section>
 
       <section class="card" aria-labelledby="h-you">
         <div class="card-head"><h2 id="h-you">2 · Your marches</h2></div>
-        <div class="row">
-          <label class="f" for="marches">March queues<input id="marches" type="number" min="1" max="8" step="1" class="w-s"></label>
-          <label class="f" for="formations">Formations to use<input id="formations" type="number" min="1" max="8" step="1" class="w-s"></label>
+        <div class="row fields">
+          <label class="f" for="marches">March queues<input id="marches" type="number" inputmode="numeric" min="1" max="8" step="1" class="w-s"></label>
+          <label class="f" for="formations">Formations to use<input id="formations" type="number" inputmode="numeric" min="1" max="8" step="1" class="w-s"></label>
           <div class="f"><span>Leading a rally?</span>
             <div class="seg" role="group" aria-label="Leading a rally">
               <button type="button" id="leadYes" aria-pressed="true">Yes</button>
@@ -276,26 +393,28 @@ button.danger{border-color:var(--warn);color:var(--warn)}
             </div>
           </div>
         </div>
-        <p class="hint">Formations to use is how many presets you'll save for bear (1 to 8, the game's limit), counting your rally's. A preset's heroes can only be out in one march at a time, so pinned and shared marches each get a preset of their own and can carry a joiner hero; rotating marches share one preset and go without heroes. Fewer formations means fewer pins.</p>
+        <p class="hint">Formations to use: how many presets you'll save for bear (1 to 8), counting your rally's.</p>
+        <details class="more"><summary>More about formations</summary><p class="hint">A preset's heroes can only be out in one march at a time, so pinned and shared marches each get a preset of their own and can carry a joiner hero; rotating marches share one preset and go without heroes. Fewer formations means fewer pins.</p></details>
         <div class="grp lead-only">
           <h3 class="sub">Your rally</h3>
-          <div class="row">
-            <label class="f" for="ownK">Strength<input id="ownK" type="number" min="0" step="0.01" class="w-s"></label>
+          <div class="row fields">
+            <label class="f" for="ownK">Strength<input id="ownK" type="number" inputmode="decimal" min="0" step="0.01" class="w-s"></label>
             <label class="f simple-only" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
-            <label class="f" for="leadCap">March max<input id="leadCap" type="number" min="0" step="1000" class="w-m" placeholder="no limit"></label>
+            <label class="f" for="leadCap">March max<input id="leadCap" type="number" inputmode="numeric" min="0" step="1000" class="w-m" placeholder="no limit"></label>
             <label class="f" for="lowTier">Low tiers, if room<select id="lowTier" class="w-m"><option value="0">None</option><option value="4">T4 and below</option><option value="5">T5 and below</option><option value="6">T6 and below</option><option value="7">T7 and below</option></select></label>
           </div>
           <details class="adv-only">
             <summary>Your stats</summary>
             <p class="hint" style="margin-top:8px">From your own Rally Bonus screen (Squad Bonus via Captain), leaving out buff lines: set those under Your buffs. Used for your rally, where you're the captain.</p>
             <div class="stats" id="statsGrid"></div>
-            <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Bear attack bonus %<input id="pitfall" type="number" min="0" max="25" step="5" class="w-s"></label></div>
+            <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Bear attack bonus %<input id="pitfall" type="number" inputmode="numeric" min="0" max="25" step="5" class="w-s"></label></div>
           </details>
-          <p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop. <span class="simple-only">Opens at is the event timer when your first rally opens. </span>The planner counts how many of your rallies hit before 0:00: <span id="ownHitsNote">5</span><span class="adv-only"> (from your place in the launch order)</span>. Your rally doesn't use a march queue.</p>
+          <p class="hint">Your rallies that hit before 0:00: <b id="ownHitsNote">5</b><span class="adv-only"> (from your place in the launch order)</span>. <span class="simple-only">Opens at is the event timer when your first rally opens. </span>Your rally doesn't use a march queue.</p>
+          <details class="more"><summary>What strength means</summary><p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop.</p></details>
         </div>
         <div class="grp">
           <h3 class="sub">Your buffs</h3>
-          <div class="row">
+          <div class="row fields">
             <label class="f" for="buffA">Attack<select id="buffA" class="w-s"><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
             <label class="f" for="buffL">Lethality<select id="buffL" class="w-s"><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
           </div>
@@ -306,7 +425,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <section class="card" aria-labelledby="h-leaders">
         <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
-        <p class="hint"><span class="adv-only">Fill in strengths with <b>Measure leader strengths</b> below after each bear. </span> Tap <b>Joining</b> to switch a leader off when they aren't playing this event. Tick <b>Full early</b> if their rally is full before your rotating marches can get in. <span class="adv-only"><b>Min</b> and <b>Cap</b> override the joiner minimum and cap for that leader.</span> Rotating marches skip any rally whose minimum is above their size.</p>
+        <p class="hint">Tap <b>Joining</b> to switch off a leader who isn't playing this event. Tick <b>Full early</b> if their rally fills before your rotating marches can get in.<span class="adv-only"> <b>Min</b> and <b>Cap</b> override the joiner march size for that leader; rotating marches skip any rally whose minimum is above their size. Update strengths with <b>Measure leader strengths</b> after each bear.</span></p>
         <details class="adv-only">
           <summary>Typical leader stats</summary>
           <p class="hint" style="margin-top:8px">Used to choose the troop mix for marches you send into other leaders' rallies, where the captain's stats apply. Only the balance between troop types matters: how hard each leader hits is their strength. Prefilled with an average of real leaders' Rally Bonus screens; replace it with your guild's own if you like.</p>
@@ -315,15 +434,15 @@ button.danger{border-color:var(--warn);color:var(--warn)}
         </details>
       </section>
 
-      <section class="card adv-only" aria-labelledby="h-measure">
+      <section class="card adv-only mcard" aria-labelledby="h-measure">
         <div class="card-head"><h2 id="h-measure">Measure leader strengths</h2></div>
-        <p class="hint">After a bear, paste the presets you used (same format as Copy presets), then type each of your hits from the damage list into its leader's row: up to 5, one per rally. Hits in your own rally go in the You row. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p>
+        <p class="hint">After a bear: paste the presets you used (as Copy presets gives them), then type up to 5 of your hits per leader from the damage list. Hits in your own rally go in the You row. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p>
         <label class="f" for="mPresets">Presets you used<textarea id="mPresets" rows="6" spellcheck="false" placeholder="Lead (95,000)&#10;  T9 Infantry: 38,000&#10;  ...&#10;Leader 1 (60,000)&#10;  ...&#10;Joiner ×4 (40,000)&#10;  ..."></textarea></label>
-        <div class="row">
-          <label class="f" for="mBuffA">Attack buff during these hits<select id="mBuffA" class="w-s"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
-          <label class="f" for="mBuffL">Lethality buff<select id="mBuffL" class="w-s"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
+        <div class="row fields">
+          <label class="f" for="mBuffA">Attack buff during these hits<select id="mBuffA" class="w-m"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
+          <label class="f" for="mBuffL">Lethality buff<select id="mBuffL" class="w-m"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
         </div>
-        <div class="tablewrap"><table id="mGrid" class="mgrid"></table></div>
+        <div class="tablewrap mwrap"><table id="mGrid" class="mgrid"></table></div>
         <p class="hint" id="mNote"></p>
         <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button><button id="mClear" type="button">Clear all</button><button type="button" data-guide="measure">Step by step</button></div>
       </section>
@@ -341,24 +460,26 @@ button.danger{border-color:var(--warn);color:var(--warn)}
         <p class="hint" id="launchHint"><b>Staggered:</b> rallies open a few seconds apart, so a free march can join whichever rally leaves next. <b>All at once:</b> every rally opens and launches together, so each march joins one leader every round. <span id="hitsNote"></span></p>
         <div class="grp">
           <h3 class="sub">Joiner march size</h3>
-          <div class="row">
-            <label class="f" for="joinMin">Minimum<input id="joinMin" type="number" min="0" step="1000" class="w-m" placeholder="none"></label>
-            <label class="f" for="joinCap">Cap<input id="joinCap" type="number" min="0" step="1000" class="w-m" placeholder="no cap"></label>
+          <div class="row fields">
+            <label class="f" for="joinMin">Minimum<input id="joinMin" type="number" inputmode="numeric" min="0" step="1000" class="w-m" placeholder="none"></label>
+            <label class="f" for="joinCap">Cap<input id="joinCap" type="number" inputmode="numeric" min="0" step="1000" class="w-m" placeholder="no cap"></label>
           </div>
           <p class="hint">Applies to every leader unless their Min or Cap says otherwise.</p>
         </div>
         <div class="grp rot-only adv-only">
           <h3 class="sub">Launch order</h3>
-          <div class="row">
+          <div class="row fields">
             <label class="f" for="oFirst">First rally at<input id="oFirst" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
             <label class="f" for="oStagger">Stagger<input id="oStagger" type="text" inputmode="numeric" class="w-s" placeholder="0:45"></label>
           </div>
+          <p class="hint">Each row is a time slot, one stagger after the row above. Drag a leader by <span aria-hidden="true">⠿</span> onto a row to open with the leaders there, or between rows for a slot of its own. Or tap a leader, then <b>Earlier</b> / <b>Later</b> (arrow keys do the same).</p>
           <div id="orderList" class="olist" aria-label="Launch order"></div>
-          <p class="hint">Each row is a time slot, one stagger after the row above. Drag a leader onto a row to open with the leaders already there, or between rows to give it a slot of its own; arrow keys move it one step. Leaders under <b>Not on the timer</b> rally whenever: they're treated as opening at 30:00 and never share a march.</p>
+          <div class="omove" id="oMove" role="group" aria-label="Move leader" hidden><span id="oMoveName" aria-live="polite"></span><button type="button" id="oUp">▲ Earlier</button><button type="button" id="oDown">▼ Later</button><button type="button" id="oDone" class="primary">Done</button></div>
+          <p class="hint">Leaders under <b>Not on the timer</b> rally whenever: they're treated as opening at 30:00 and never share a march.</p>
         </div>
         <div class="grp rot-only adv-only">
           <h3 class="sub">Rally timing</h3>
-          <div class="row">
+          <div class="row fields">
             <label class="f" for="tWait">Rally wait<input id="tWait" type="text" inputmode="numeric" class="w-s" placeholder="5:00"></label>
             <label class="f" for="tTravel">Hit and return<input id="tTravel" type="text" inputmode="numeric" class="w-s" placeholder="0:20"></label>
             <label class="f" id="rotJoinF" for="rotJoin">Time left when you join<input id="rotJoin" type="text" inputmode="numeric" class="w-s" placeholder="2:30"></label>
@@ -366,14 +487,15 @@ button.danger{border-color:var(--warn);color:var(--warn)}
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
-          <p class="hint"><b>Time left when you join</b> is how much time is usually left on a rally when a rotating march gets in: the less, the sooner it's back and the more hits it gets. The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march to it adds at least 2%, or the plan with the most damage adds 3% on top of that.</p>
+          <p class="hint"><b>Time left when you join</b>: how much time is usually left on a rally when a rotating march gets in. The less, the sooner it's back and the more hits it gets.</p>
+          <details class="more"><summary>The other timing settings</summary><p class="hint">The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march to it adds at least 2%, or the plan with the most damage adds 3% on top of that.</p></details>
         </div>
       </section>
     </div>
 
     <div class="col results">
       <section class="card" aria-labelledby="h-plan">
-        <div class="card-head"><h2 id="h-plan">Recommended plan</h2><span class="hint" id="planLine"></span><button type="button" id="backBest" hidden>Back to recommended</button></div>
+        <div class="card-head"><h2 id="h-plan" tabindex="-1">Recommended plan</h2><span class="hint" id="planLine"></span><button type="button" id="backBest" hidden>Back to recommended</button></div>
         <div class="verdict"><span class="big" id="gain">–</span><span class="pm mono" id="gainPm" hidden>± <span id="gainPmV"></span></span><span class="hint" id="gainWhy" hidden>(varies with leader and joiner buffs per rally)</span><span class="hint" id="gainNote">more damage than splitting troops equally across the same marches</span></div>
         <div class="marches" id="marchCards"></div>
         <div id="warnings"></div>
@@ -384,22 +506,25 @@ button.danger{border-color:var(--warn);color:var(--warn)}
           <div class="row" style="gap:8px;align-items:center"><span class="toast" id="toast" role="status"></span><button id="copyBtn" type="button">Copy presets</button></div>
         </div>
         <p class="hint">Save each by quantity. Rows follow the game's order: highest tier first, then Infantry, Cavalry, Archers.</p>
-        <div class="tablewrap"><table id="presetTable"></table></div>
+        <div class="tframe"><div class="tablewrap" id="presetWrap" tabindex="0" role="region" aria-labelledby="h-presets"><table id="presetTable"></table></div></div>
+        <p class="hint swipe">Swipe the table sideways to see every preset.</p>
       </section>
 
       <section class="card" aria-labelledby="h-alts">
-        <div class="card-head"><h2 id="h-alts">Plans</h2><span class="hint">Tap one to use its presets · event damage vs the recommended plan</span></div>
+        <div class="card-head"><h2 id="h-alts">Plans</h2><span class="hint">Tap one to use its presets · damage vs the recommended plan</span></div>
         <ul class="alts" id="alts"></ul>
-        <ul class="notes">
+        <details class="more"><summary>How the planner works</summary><ul class="notes">
           <li>Damage per march = leader strength × hits × √troops, separately for each troop type.</li>
           <li>Each march gets troops in proportion to (hits × strength)². Pinned marches join their leader's rally the moment it opens.</li>
           <li>When a march is at its cap, its slots go mostly to archers and cavalry, which hit hardest per troop. The other marches take the extra infantry.</li>
           <li>Assumes you can't put two of your marches in the same rally.</li>
-        </ul>
+        </ul></details>
       </section>
     </div>
   </div>
 </div>
+
+<div class="dock" id="planDock" hidden><span class="dgain" id="dockGain">–</span><span class="dtxt"><span class="dlabel" id="dockLabel">Recommended</span><span class="dline" id="dockLine"></span></span><button type="button" id="dockGo">See plan</button></div>
 
 <script>
 (function(){
@@ -439,27 +564,33 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 
 /* ---------- inputs ---------- */
 function renderProfiles(){const sel=$('profileSel');sel.innerHTML=Object.keys(store.profiles).map(n=>`<option${n===store.current?' selected':''}>${esc(n)}</option>`).join('')}
+// Only the tiers with troops show, so a phone isn't a wall of zeros; Show all tiers brings back the rest (not saved).
+let troopAll=false;
 function renderTroops(){
+  const has=tier=>TYPES.some(t=>S.troops[t][tier-1]),any=Array.from({length:TIERS},(_,i)=>has(i+1)).some(Boolean),all=troopAll||!any;
   let h='<span></span>'+TYPES.map(t=>`<span class="th">${TNAME[t]}</span>`).join('');
   for(let tier=TIERS;tier>=1;tier--){
-    const empty=TYPES.every(t=>!S.troops[t][tier-1]);
-    h+=`<span class="${empty?'trow-empty':''}"><span class="tier${tier>=8?' hi':''}" title="Tier ${tier}">${ROMAN[tier-1]}</span></span>`;
-    for(const t of TYPES){h+=`<input type="number" min="0" step="1" id="tr-${t}-${tier}" aria-label="T${tier} ${TNAME[t]}" value="${S.troops[t][tier-1]||''}" placeholder="0">`}
+    const empty=!has(tier);
+    h+=`<div class="trow"${empty&&!all?' hidden':''}><span class="${empty?'trow-empty':''}"><span class="tier${tier>=8?' hi':''}" title="Tier ${tier}">${ROMAN[tier-1]}</span></span>`;
+    for(const t of TYPES){h+=`<input type="number" inputmode="numeric" min="0" step="1" id="tr-${t}-${tier}" aria-label="T${tier} ${TNAME[t]}" value="${S.troops[t][tier-1]||''}" placeholder="0">`}
+    h+='</div>';
   }
   $('troopGrid').innerHTML=h;
+  const b=$('troopAll');b.hidden=!any;b.textContent=troopAll?'Only tiers you have':'Show all tiers';b.setAttribute('aria-expanded',troopAll);
 }
 function renderLeaders(){
+  const rot=S.mode==='rot';
   let h='<div class="lrow head"><span>Name</span><span>Strength</span><span style="text-align:center">Joining</span><span class="delh"></span><div class="lopts"><span style="text-align:center"><span class="rot-only">Full early</span></span><span class="adv-only">Min</span><span class="adv-only">Cap</span></div></div>';
   S.leaders.forEach((l,i)=>{
     h+=`<div class="lrow${l.on===false?' off':''}">
       <input type="text" id="ln-${i}" aria-label="Leader name" value="${esc(l.name)}">
-      <input type="number" id="lk-${i}" aria-label="Strength" min="0" step="0.01" value="${l.k}">
+      <input type="number" inputmode="decimal" id="lk-${i}" aria-label="Strength" min="0" step="0.01" value="${l.k}">
       <span class="cb"><button type="button" class="jtog" id="lo-${i}" aria-pressed="${l.on!==false}" aria-label="${esc(l.name||'Leader')} joining this event">${l.on!==false?'Yes':'No'}</button></span>
-      <button type="button" class="ghost" data-del="${i}" aria-label="Remove leader">✕</button>
+      <button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(l.name||'leader')}">✕</button>
       <div class="lopts">
-        <span class="cb"><input type="checkbox" class="rot-only" id="le-${i}" aria-label="Full early"${l.early?' checked':''}></span>
-        <span class="adv-only"><input type="number" id="lm-${i}" aria-label="Minimum" min="0" step="1000" placeholder="min" value="${l.min||''}"></span>
-        <span class="adv-only"><input type="number" id="lp-${i}" aria-label="Cap" min="0" step="1000" placeholder="cap" value="${l.cap}"></span>
+        <label class="lf cb rot-only"${rot?'':' hidden'}><input type="checkbox" class="rot-only" id="le-${i}" aria-label="Full early"${l.early?' checked':''}${rot?'':' hidden'}><span class="lmini">Full early</span></label>
+        <span class="lf adv-only"><label class="lmini" for="lm-${i}">Min</label><input type="number" inputmode="numeric" id="lm-${i}" aria-label="Minimum" min="0" step="1000" placeholder="min" value="${l.min||''}"></span>
+        <span class="lf adv-only"><label class="lmini" for="lp-${i}">Cap</label><input type="number" inputmode="numeric" id="lp-${i}" aria-label="Cap" min="0" step="1000" placeholder="cap" value="${l.cap}"></span>
       </div></div>`;
   });
   $('leaders').innerHTML=h;
@@ -467,7 +598,7 @@ function renderLeaders(){
 function renderStats(){
   const rows=[['sq','Squads'],['inf','Infantry'],['cav','Cavalry'],['arc','Archers']];
   const grid=(st,pa,pl,who)=>{let h='<span></span><span class="th" style="font-size:.72rem;color:var(--muted)">Attack %</span><span class="th" style="font-size:.72rem;color:var(--muted)">Lethality %</span>';
-    for(const [k,n] of rows)h+=`<span style="font-size:.85rem">${n}</span><input type="number" step="0.1" id="${pa}-${k}" aria-label="${who} ${n} attack %" value="${st[k].a}"><input type="number" step="0.1" id="${pl}-${k}" aria-label="${who} ${n} lethality %" value="${st[k].l}">`;
+    for(const [k,n] of rows)h+=`<span style="font-size:.85rem">${n}</span><input type="number" inputmode="decimal" step="0.1" id="${pa}-${k}" aria-label="${who} ${n} attack %" value="${st[k].a}"><input type="number" inputmode="decimal" step="0.1" id="${pl}-${k}" aria-label="${who} ${n} lethality %" value="${st[k].l}">`;
     return h};
   $('statsGrid').innerHTML=grid(S.stats,'sa','sl','Your');
   $('tStatsGrid').innerHTML=grid(S.leaderStats,'ta','tl','Typical leader');
@@ -731,17 +862,19 @@ function orderRejoin(id){
   slots.push([id]);
   setSlots(slots,off.filter(x=>x!==id),out.filter(x=>x!==id));   // by now they count as joining, so they may be listed under off
 }
-let odrag=null;
+let odrag=null,osel=null;   // a leader being dragged; a leader picked up to move with Earlier / Later
 function renderOrder(){
   if(odrag||!$('orderList'))return;
   syncOrder();const name=id=>id==='me'?'You':(S.leaders.find(l=>l.id===id)||{}).name||'Leader';
   const {slots,off,out}=orderSlots(),first=S.oFirst??1800,stag=S.oStagger??45;
-  const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isJoining(id)?'':' off'}" data-id="${esc(id)}" title="Drag, or use the arrow keys">${esc(name(id))}</button>`;
+  if(osel&&osel!=='me'&&!S.leaders.some(l=>l.id===osel))osel=null;
+  const chip=id=>`<button type="button" class="ochip${id==='me'?' me':''}${isJoining(id)?'':' off'}${osel===id?' sel':''}" data-id="${esc(id)}" aria-pressed="${osel===id}" title="Drag, or tap and use Earlier / Later"><span class="ograb" aria-hidden="true"></span>${esc(name(id))}</button>`;
   let h=slots.map((x,i)=>`<div class="oslot" data-slot="${i}"><span class="otime">${mss(Math.max(0,first-i*stag))}</span><div class="ochips">${x.map(chip).join('')}</div></div>`).join('');
   h+=`<div class="oslot onew" data-slot="new"><span class="otime">${mss(Math.max(0,first-slots.length*stag))}</span><div class="ochips"><span class="ohint">Drop here for the next slot</span></div></div>`;
   h+=`<div class="odiv">Not on the timer</div><div class="oslot ooff" data-slot="off"><span class="otime">–</span><div class="ochips">${off.length?off.map(chip).join(''):'<span class="ohint">Drop here to rally whenever</span>'}</div></div>`;
   h+=`<div class="odiv">Not joining this event</div><div class="oslot oout" data-slot="out"><span class="otime">–</span><div class="ochips">${out.length?out.map(chip).join(''):'<span class="ohint">Drop a leader here if they sit this one out</span>'}</div></div>`;
   $('orderList').innerHTML=h;
+  const mv=$('oMove');mv.hidden=!osel;if(osel)$('oMoveName').innerHTML=`Moving <b>${esc(name(osel))}</b>`;
 }
 // where a drop at (x,y) lands: {slot:i} joins row i, {gap:i} makes a new row before row i, {off:true} takes it off the timer,
 // {out:true} marks the leader as not joining
@@ -969,7 +1102,7 @@ function equalValue(plan,its,M){
 
 /* ---------- results ---------- */
 let lastText='',searchMemo=null,lastPlan=null;
-function compute(){
+function computePlan(){
   lastPlan=null;deriveHits();renderOrder();
   const its=items(),T=its.reduce((a,b)=>a+b.n,0);
   $('troopTotal').textContent=fmt(T);
@@ -1076,6 +1209,33 @@ function compute(){
   if(chosen)$('gainNote').textContent+=` · ${(100*best.r.value/bestTop.r.value).toFixed(1)}% of the recommended plan`;
 }
 
+// After every recalculation: the dock mirrors the result, and the preset table says when it's wider than its card.
+function compute(){computePlan();updateDock();tableHint($('presetWrap'))}
+function updateDock(){
+  $('dockGain').textContent=$('gain').textContent;$('dockLabel').textContent=$('h-plan').textContent.replace(/ plan$/,'');
+  const w=$('warnings').textContent.trim();
+  $('dockLine').textContent=lastPlan?lastPlan.name:w||'';
+}
+function tableHint(w){if(!w)return;const f=w.parentElement,max=w.scrollWidth-w.clientWidth;
+  f.classList.toggle('more-r',max>2&&w.scrollLeft<max-2);f.classList.toggle('more-l',w.scrollLeft>2)}
+$('presetWrap').addEventListener('scroll',e=>tableHint(e.currentTarget),{passive:true});
+if(window.ResizeObserver)new ResizeObserver(()=>tableHint($('presetWrap'))).observe($('presetWrap'));
+// In one column (phones, tablets) Measure leader strengths, which is for after a bear, moves below the plan, so the
+// inputs lead straight to the result; it goes back between the inputs on wide screens.
+(function(){
+  const sec=document.querySelector('section[aria-labelledby=h-measure]'),mark=document.createComment('measure'),one=matchMedia('(max-width:900px)');
+  sec.before(mark);
+  const place=()=>{if(one.matches)document.querySelector('.results').appendChild(sec);else mark.after(sec)};
+  place();one.addEventListener('change',place);
+})();
+// the dock shows on phones and tablets while the plan is out of view; See plan scrolls to it
+(function(){
+  const dock=$('planDock'),res=document.querySelector('.results'),still=matchMedia('(prefers-reduced-motion: reduce)');
+  let seen=false;
+  const show=()=>{dock.hidden=seen;document.body.classList.toggle('docked',!seen)};
+  if(window.IntersectionObserver)new IntersectionObserver(es=>{seen=es.some(x=>x.isIntersecting);show()}).observe(res);else show();
+  $('dockGo').addEventListener('click',()=>{const h=$('h-plan');h.closest('.card').scrollIntoView({behavior:still.matches?'auto':'smooth',block:'start'});h.focus({preventScroll:true})});
+})();
 const fmtM=n=>n>=1e6?(n/1e6).toFixed(2)+'M':Math.round(n/1e3).toLocaleString('en-US')+'k';
 function parsePresets(txt){
   const out=[];let cur=null;
@@ -1130,7 +1290,7 @@ function renderMGrid(force){
   if(!force&&key===mGridKey&&$('mGrid').innerHTML)return;mGridKey=key;
   let h='<thead><tr><th>Leader</th>'+[1,2,3,4,5].map(n=>`<th>Hit ${n}</th>`).join('')+'<th>Avg</th><th>Strength</th></tr></thead><tbody>';
   rows.forEach(r=>{const a=S.mGrid[r.id]||[];
-    h+=`<tr data-row="${esc(r.id)}"><td class="mname">${esc(r.name)}</td>`+[0,1,2,3,4].map(n=>`<td><input type="text" inputmode="numeric" data-mid="${esc(r.id)}" data-n="${n}" aria-label="${esc(r.name)} hit ${n+1}" value="${esc(a[n]||'')}"></td>`).join('')+`<td class="mout" data-avg></td><td class="mout" data-k></td></tr>`});
+    h+=`<tr data-row="${esc(r.id)}"><td class="mname">${esc(r.name)}</td>`+[0,1,2,3,4].map(n=>`<td><input type="text" inputmode="numeric" data-mid="${esc(r.id)}" data-n="${n}" aria-label="${esc(r.name)} hit ${n+1}" placeholder="Hit ${n+1}" value="${esc(a[n]||'')}"></td>`).join('')+`<td class="mout" data-avg></td><td class="mout" data-k></td></tr>`});
   $('mGrid').innerHTML=h+'</tbody>';
 }
 $('mGrid').addEventListener('change',e=>{const i=e.target.closest('input[data-mid]');if(!i)return;const n=hitNum(i.value);if(n&&i.value!==fmt(n)){i.value=fmt(n);changed(e)}});
@@ -1189,11 +1349,13 @@ document.addEventListener('change',e=>{if(e.target.type==='checkbox'&&!e.target.
 $('leaders').addEventListener('click',e=>{const j=e.target.closest('.jtog');
   if(j){const on=j.getAttribute('aria-pressed')!=='true';j.setAttribute('aria-pressed',on);j.textContent=on?'Yes':'No';changed(e);return}
   const d=e.target.closest('[data-del]');if(!d)return;readInputs();S.leaders.splice(+d.dataset.del,1);renderLeaders();renderToggles();persist();compute()});
+$('troopAll').addEventListener('click',()=>{readInputs();troopAll=!troopAll;renderTroops();if(troopAll){const f=$('troopGrid').querySelector('.trow:not([hidden]) input');if(f)f.focus()}});
 $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typicalStats();renderStats();persist();compute()});
 $('addLeader').addEventListener('click',()=>{readInputs();S.leaders.push({name:'Leader',k:1,count:1,on:true,early:false,cap:''});ensureIds();renderLeaders();renderToggles();persist();compute()});
 $('leadYes').addEventListener('click',()=>{readInputs();S.leading=true;renderToggles();persist();compute()});
 // launch order: drag a leader chip (mouse or touch) onto a row or between rows, or arrow keys on the chip
-$('orderList').addEventListener('pointerdown',e=>{const c=e.target.closest('.ochip');if(!c||e.button>0)return;e.preventDefault();
+// On a touch screen only the grip drags: the rest of the pill scrolls the page as usual, and a tap picks the leader up.
+$('orderList').addEventListener('pointerdown',e=>{const c=e.target.closest('.ochip');if(!c||e.button>0)return;if(e.pointerType==='touch'&&!e.target.closest('.ograb'))return;e.preventDefault();
   c.setPointerCapture(e.pointerId);odrag={id:c.dataset.id,el:c,x0:e.clientX,y0:e.clientY,ghost:null,t:null}});
 const clearMarks=()=>$('orderList').querySelectorAll('.otarget,.ogap').forEach(x=>x.classList.remove('otarget','ogap'));
 $('orderList').addEventListener('pointermove',e=>{const d=odrag;if(!d)return;
@@ -1203,8 +1365,16 @@ $('orderList').addEventListener('pointermove',e=>{const d=odrag;if(!d)return;
   clearMarks();d.t=orderTarget(e.clientY);
   if(d.t.gapEl)d.t.gapEl.classList.add('ogap');else if(d.t.el)d.t.el.classList.add('otarget')});
 const endDrag=e=>{const d=odrag;if(!d)return;odrag=null;clearMarks();
-  if(d.ghost){d.ghost.remove();if(e.type==='pointerup'&&d.t)moveOrder(d.id,d.t)}
-  orderChanged();if(!d.ghost){const c=[...$('orderList').querySelectorAll('.ochip')].find(x=>x.dataset.id===d.id);if(c)c.focus()}};
+  if(d.ghost){d.ghost.remove();osel=null;if(e.type==='pointerup'&&d.t)moveOrder(d.id,d.t);orderChanged()}
+  else d.el.focus()};   // no drag: the click that follows picks the leader up
+// tap (or Enter) on a leader picks it up; Earlier / Later step it like the arrow keys; Done or Escape puts it down
+const focusChip=id=>{const c=[...$('orderList').querySelectorAll('.ochip')].find(x=>x.dataset.id===id);if(c)c.focus({preventScroll:true})};
+$('orderList').addEventListener('click',e=>{const c=e.target.closest('.ochip');if(!c)return;const id=c.dataset.id;osel=osel===id?null:id;renderOrder();focusChip(id)});
+const stepSel=dir=>{if(!osel)return;const id=osel;stepOrder(id,dir);orderChanged();const c=[...$('orderList').querySelectorAll('.ochip')].find(x=>x.dataset.id===id);if(c)c.scrollIntoView({block:'nearest'})};
+$('oUp').addEventListener('click',()=>stepSel(-1));$('oDown').addEventListener('click',()=>stepSel(1));
+const dropSel=()=>{const id=osel;osel=null;renderOrder();if(id)focusChip(id)};
+$('oDone').addEventListener('click',dropSel);
+$('orderList').closest('.grp').addEventListener('keydown',e=>{if(e.key==='Escape'&&osel){e.stopPropagation();dropSel()}});
 $('orderList').addEventListener('pointerup',endDrag);$('orderList').addEventListener('pointercancel',endDrag);
 $('orderList').addEventListener('keydown',e=>{const c=e.target.closest('.ochip');if(!c||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
   const id=c.dataset.id;stepOrder(id,e.key==='ArrowUp'?-1:1);orderChanged();
