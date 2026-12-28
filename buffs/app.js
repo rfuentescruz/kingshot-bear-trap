@@ -800,7 +800,7 @@ async function kingPage(k) {
   const typed = () => adds.filter((x) => x.name.trim() || (withIds && x.id.trim()));
   function addForm() {
     if (asList) return h`<form class="stack" data-act="addPlayers" data-part="aslist"><p>One player per line. Copy it straight from a sheet, or separate alliance, name and Player ID with commas.</p>
-      <label class="f">Your list<textarea name="text" rows="8" required placeholder="ABC, Nines, 12345678&#10;ABC, Raistlin">${listText}</textarea></label>
+      <label class="f">Your list<textarea name="text" rows="8" required placeholder="ABC, Bob&#10;ABC, Alice&#10;ABC, Carol, 12345678">${listText}</textarea></label>
       <label class="f">Only names in your list? Their alliance<input name="alliance" value="${listAlliance}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC" style="max-width:140px"></label>
       <button class="primary wide">Add players</button><button type="button" class="wide" data-act="asRows">Type them in instead</button></form>`;
     const plain = { html: 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"' }, n = typed().length;
