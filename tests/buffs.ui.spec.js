@@ -82,7 +82,7 @@ test('the King moves, pins, clears and marks slots appointed', async ({ browser 
   const row = (t) => king.locator('.lane li').filter({ has: king.locator('.t', { hasText: t }) });
   await expect(row('00:00')).toContainText('Never answered');
   await row('12:30').getByText('Fill').click();
-  await king.selectOption('.edit select', { label: '[ABC] Nines (moves from 00:00)' });
+  await king.selectOption('.edit [data-act=assign]', { label: '[ABC] Nines (moves from 00:00)' });
   await expect(row('12:30')).toContainText('Nines');
   await expect(row('12:30')).toContainText('Pinned');
   await expect(row('00:00')).toContainText('Free');
@@ -90,8 +90,66 @@ test('the King moves, pins, clears and marks slots appointed', async ({ browser 
   await expect(king.locator('text=1 of 3 appointed in the game')).toBeVisible();
   await king.click('[data-act=generate]');
   await expect(row('12:30')).toContainText('Nines');
-  await row('12:30').getByText('Change').click(); await king.click('text=Leave it free');
+  await row('12:30').getByText('Change').click(); await king.click('[data-act=cancelSlot]'); await king.click('[data-act=cancelSlot]');
   await expect(row('12:30')).toContainText('Free');
+  await expect(king.locator('#toast')).toHaveText('Cancelled. Change it in the game too.');
+  await king.click('[data-act=restore]'); await expect(row('12:30')).toContainText('Nines');
+});
+
+test('preview, publish, then reorder, cancel and type someone in on a phone', async ({ browser }) => {
+  const { king, player } = await kingdom(browser);
+  const a = await player('Nines', 'ABC', { viewport: phone });
+  await a.click('[data-slot="20"]'); await a.click('[data-act=save]');
+  await king.setViewportSize(phone);
+  await king.click('[data-tab=schedule]'); await king.reload(); await king.click('[data-act=generate]');
+  const row = (t) => king.locator('.lane li').filter({ has: king.locator('.t', { hasText: t }) });
+  const flat = async (p) => expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  await king.click('[data-act=preview]');
+  await expect(king.locator('h2').first()).toHaveText('Preview: Monday');
+  await expect(king.locator('.lane li')).toHaveCount(3);
+  await expect(king.locator('main')).not.toContainText('Never answered');
+  await a.reload(); await expect(a.locator('body')).toContainText('closed while your King makes the schedule');      // a preview publishes nothing
+  await king.click('[data-act=publish]');
+  await expect(king.locator('h2').first()).toHaveText('Monday: published');
+  await a.reload(); await expect(a.locator('.slot-mine')).toContainText('10:00 UTC');
+
+  await row('10:00').getByText('Change').click(); await flat(king);
+  await king.click('[data-act=nudge][data-by="1"]');
+  await expect(row('10:30')).toContainText('Nines');
+  await king.click('[data-act=nudge][data-by="1"]');                              // the open row follows the player
+  await expect(row('11:00')).toContainText('Nines');
+  await king.selectOption('[data-act=moveTo]', '0');
+  await expect(king.locator('#toast')).toContainText('Nines is now at 00:00, ');
+  await a.reload(); await expect(a.locator('.slot-mine')).toContainText('00:00 UTC');
+  await expect(a.locator('.slot-mine')).toContainText('Your King changed this. It was 10:00 UTC');
+
+  await king.click('[data-act=cancelSlot]'); await king.click('[data-act=cancelSlot]');
+  await expect(row('00:00')).toContainText('Free');
+  await a.reload(); await expect(a.locator('body')).toContainText('Your King cancelled your 00:00 UTC slot on Monday.');
+
+  await row('06:00').getByText('Fill').click();
+  await king.selectOption('[data-act=assign]', 'new');
+  await king.fill('[data-act=addNew] [name=alliance]', 'NEW'); await king.fill('[data-act=addNew] [name=name]', 'Zed'); await king.click('[data-act=addNew] button');
+  await expect(row('06:00')).toContainText('Zed');
+  await king.click('text=Make a link for Zed');
+  await expect(king.locator('.edit .linkbox code')).toContainText('/b/'); await flat(king);
+
+  await king.click('text=Change Monday\u2019s buff'); await king.selectOption('[data-act=changeBuff] select', 'noble'); await king.click('[data-act=changeBuff] button');
+  await expect(king.locator('.lane').first().locator('..').locator('h3')).toHaveText('Noble Advisor');
+  await expect(row('06:00')).toContainText('Zed');
+  for (const p of [king, a]) expect(p.errors).toEqual([]);
+});
+
+test('building a day by hand before anyone answers', async ({ browser }) => {
+  const { king } = await kingdom(browser);
+  await king.click('[data-tab=schedule]'); await king.click('[data-day="3"]');
+  await king.click('text=Put someone in a slot yourself');
+  await king.selectOption('[data-act=addSlot] [name=slot]', '8'); await king.selectOption('[data-act=addSlot] [name=player]', 'new');
+  await king.fill('[data-act=addSlot] [name=alliance]', 'NEW'); await king.fill('[data-act=addSlot] [name=name]', 'Zed'); await king.click('[data-act=addSlot] button');
+  await expect(king.locator('.lane li')).toHaveText(/04:00.*\[NEW\] Zed/s);
+  await king.click('[data-act=generate]'); await king.click('[data-act=preview]'); await king.click('[data-act=publish]');
+  await expect(king.locator('h2').first()).toHaveText('Wednesday: published');
 });
 
 test('a second phone needs the PIN, and the King can reset it', async ({ browser }) => {

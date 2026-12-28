@@ -173,6 +173,7 @@ async function playerPage(code) {
   const status = (d) => {
     if (d.mine) return [utc(d.mine.slot), 'ok'];
     if (dirty(d)) return ['Not saved', 'todo'];
+    if (d.cancelled) return ['Cancelled', 'todo'];
     if (d.published) return ['No slot'];
     if (!d.buff) return ['No buffs'];
     if (d.made) return ['Closed'];
@@ -185,9 +186,9 @@ async function playerPage(code) {
     const d = info(), start = S.cycle.start, name = dayName(start, day);
     if (!open(d)) {
       return h`${d.mine && h`<section class="panel slot-mine"><p>Your slot on ${name}</p><p class="big">${utc(d.mine.slot)} UTC${local(start, day, d.mine.slot) && h` <span style="font-size:.6em">${local(start, day, d.mine.slot)} your time</span>`}</p>
-          <p><strong>${buffName(d.mine.buff)}</strong>, ${BUFFS[d.mine.buff][1]}. You hold it for 30 minutes, so start your upgrades or training inside it.</p></section>`}
+          <p><strong>${buffName(d.mine.buff)}</strong>, ${BUFFS[d.mine.buff][1]}. You hold it for 30 minutes, so start your upgrades or training inside it.</p>${d.mine.was && h`<p><strong>Your King changed this.</strong> It was ${utc(d.mine.was.slot)} UTC${local(start, day, d.mine.was.slot) && ` (${local(start, day, d.mine.was.slot)} your time)`}, ${buffName(d.mine.was.buff)}.</p>`}</section>`}
         <section class="panel">${d.made && !d.published ? h`<p>Answers for ${name} are closed while your King makes the schedule. Message your King if your times changed.</p>`
-          : h`${d.published && !d.mine && h`<p>You don\u2019t have a slot on ${name}. Message your King if you need one.</p>`}${scheduleView(start, d, S.player)}`}</section>`;
+          : h`${d.cancelled ? h`<p><strong>Your King cancelled your ${utc(d.cancelled.slot)} UTC slot on ${name}.</strong> Message them if you didn\u2019t expect that.</p>` : d.published && !d.mine && h`<p>You don\u2019t have a slot on ${name}. Message your King if you need one.</p>`}${scheduleView(start, d, S.player)}`}</section>`;
     }
     const f = draft(), n = count(f.slots, d.firstOpen);
     return h`<section class="panel">
@@ -326,7 +327,7 @@ async function homePage() {
 
 async function kingPage(k) {
   const base = `kingdom/${k}`;
-  let S = null, tab = 'schedule', day = 1, editing = null, more = null, issued = null, find = '', only = 'all', adding = false, skipped = [];
+  let S = null, tab = 'schedule', day = 1, editing = null, more = null, issued = null, find = '', only = 'all', adding = false, skipped = [], preview = false;
   const load = async (promise) => { S = await promise; who(S.me); };
   const act = async (method, path, body, done) => { await load(api(method, `${base}/${path}`, body)); render(); if (done) toast(done); };
   const byId = (id) => S.players.find((p) => p.id === id);
@@ -369,24 +370,39 @@ async function kingPage(k) {
     const others = Object.keys(BUFFS).filter((b) => b !== d.buff).map((b) => [b, want.filter((a) => a.buff === b).length]).filter(([, n]) => n);
     const missing = S.players.length - got.length;
     return h`<section class="panel"><h2>${name}: ${over(d) ? 'over' : d.buff ? 'open for answers' : 'no buffs planned'}</h2>
-      ${!over(d) && h`<label class="f" style="max-width:340px">Default buff<select data-act="dayBuff"><option value="" ${d.buff ? '' : { html: 'selected' }}>None: players aren\u2019t asked about this day</option>${Object.keys(BUFFS).map((b) => h`<option value="${b}" ${d.buff === b ? { html: 'selected' } : ''}>${buffName(b)}</option>`)}</select></label>`}
+      ${!over(d) && h`<label class="f" style="max-width:340px">Buff for this day<select data-act="dayBuff"><option value="" ${d.buff ? '' : { html: 'selected' }}>None: players aren\u2019t asked about this day</option>${Object.keys(BUFFS).map((b) => h`<option value="${b}" ${d.buff === b ? { html: 'selected' } : ''}>${buffName(b)}</option>`)}</select></label>`}
       ${d.buff && h`<p>${plural(want.length, 'player wants', 'players want')} a buff, ${got.length - want.length} said no, ${missing} ${missing === 1 ? 'hasn\u2019t' : 'haven\u2019t'} answered.${others.length > 0 && ` Asked for something else: ${others.map(([b, n]) => `${buffName(b)} ${n}`).join(', ')}.`}</p>
       ${!over(d) && h`<p class="muted small">Making the schedule closes answers for ${name}. Everyone who answered goes first, at a time they picked. Players who never answered fill the ${buffName(d.buff)} slots that are left. It starts as a draft only you and your officers can see.</p>
       <div><button class="primary" data-act="generate">Make ${name}\u2019s schedule</button></div>`}`}
-      ${d.slots.length > 0 && h`<h3>Already held</h3>${lanes(d, false)}`}</section>`;
+      ${!d.buff && d.slots.length > 0 && !over(d) && h`<div><button class="primary" data-act="generate">Make ${name}\u2019s schedule</button></div>`}
+      ${!over(d) && slotForm(d, 'Put someone in a slot yourself')}</section>
+      ${d.slots.length > 0 && h`<section class="panel"><h2>Held by you</h2><p class="muted small">These stay where they are when you make the schedule.</p>${lanes(d, false)}</section>`}`;
+  }
+
+  // The same list players and shared links get, built from the draft: names and times, nothing else.
+  function previewView(d) {
+    const name = dayName(S.cycle.start, day), slots = d.slots.map((s) => ({ buff: s.buff, slot: s.slot, alliance: byId(s.playerId).alliance, name: byId(s.playerId).name }));
+    return h`<section class="panel"><h2>${d.publishedAt ? `What players see for ${name}` : `Preview: ${name}`}</h2>
+        <p>${d.publishedAt ? 'This is live now.' : 'Players will see exactly this once you publish. Your notes, conflicts and flags stay private.'} Each player also sees their own slot at the top.</p>
+        <div class="row">${!d.publishedAt && h`<button class="primary" data-act="publish">Publish ${name}</button>`}<button data-act="preview">Back to editing</button></div></section>
+      <section class="panel">${scheduleView(S.cycle.start, { ...d, published: true, slots })}</section>`;
   }
 
   function made(d) {
+    if (preview) return previewView(d);
     const name = dayName(S.cycle.start, day), done = d.slots.filter((s) => s.appointed).length, open = d.conflicts.filter((x) => !x.decided);
     return h`<section class="panel"><h2>${name}: ${d.publishedAt ? 'published' : 'draft'}</h2>
-        <p>${d.publishedAt ? 'Players can see this schedule. Moving someone changes it for everyone right away.' : 'Only you and your officers can see this until you publish it.'}</p>
+        <p>${d.publishedAt ? 'Players can see this schedule, and your changes show right away. Nobody gets a message, so tell anyone you move or cancel.' : 'Only you and your officers can see this. Change anything you like below, then publish it.'}</p>
         ${!d.publishedAt && open.length > 0 && h`<p class="tagline"><span class="flag">${plural(open.length, 'conflict')} below still ${open.length === 1 ? 'needs' : 'need'} your call.</span> If you publish now, whoever answered first keeps the slot.</p>`}
         <div class="row">${d.publishedAt ? h`<button data-act="publish" data-off="1">Take back to draft</button>` : h`<button class="primary" data-act="publish">Publish ${name}</button>`}
-        ${!over(d) && h`<button data-act="generate">Redo</button><button class="quiet danger" data-act="reopen" data-sure="Tap again: this clears the schedule">Reopen answers</button>`}</div>
-        <p class="muted small">Redo keeps pinned and appointed slots where they are, and turns a published day back into a draft.</p></section>
+        <button data-act="preview">${d.publishedAt ? 'See what players see' : 'Preview'}</button>${!over(d) && h`<button data-act="generate">Redo</button><button class="quiet danger" data-act="reopen" data-sure="Tap again: this clears the schedule">Reopen answers</button>`}</div>
+        <p class="muted small">Redo keeps pinned and appointed slots where they are, leaves cancelled players out, and turns a published day back into a draft.</p>
+        ${!over(d) && h`<details><summary>Change ${name}\u2019s buff</summary><form class="row end" data-act="changeBuff" style="margin-top:10px"><label class="f">Buff for ${name}<select name="buff">${Object.keys(BUFFS).map((b) => h`<option value="${b}" ${d.buff === b ? { html: 'selected' } : ''}>${buffName(b)}</option>`)}</select></label><button>Change buff</button></form>
+          <p class="muted small" style="margin-top:8px">${d.buff ? `Everyone on ${buffName(d.buff)} keeps their time and gets the new buff. Slots already appointed or past don\u2019t change.` : 'New slots will be for this buff.'}</p></details>`}</section>
       ${d.conflicts.map((c, i) => conflict(d, c, i))}
       <section class="panel"><div class="row"><h2>Slots</h2><span class="muted push">${done} of ${d.slots.length} appointed in the game</span></div>${lanes(d, true)}
-        ${d.leftOut.length > 0 && h`<p class="muted">No room left for ${plural(d.leftOut.length, 'player')} who never answered: ${d.leftOut.map((id) => byId(id).name).join(', ')}.</p>`}</section>`;
+        ${d.leftOut.length > 0 && h`<p class="muted">No slot for ${plural(d.leftOut.length, 'player')} who never answered: ${d.leftOut.map((id) => byId(id).name).join(', ')}.</p>`}</section>
+      ${d.cancelled.length > 0 && h`<section class="panel"><h2>Cancelled</h2><ul class="people">${d.cancelled.map((x) => h`<li><span class="who">${label(byId(x.playerId))}<span class="tagline">Was ${utc(x.slot)}, ${buffName(x.buff)}</span></span>${!over(d) && h`<button data-act="restore" data-id="${x.playerId}">Put back</button>`}</li>`)}</ul></section>`}`;
   }
 
   function conflict(d, c) {
@@ -395,7 +411,7 @@ async function kingPage(k) {
     const left = rows.filter((p) => !slotOf(p.id)).length;
     const list = (p) => rangesOf(p.answers[day].slots, d.firstOpen);
     return h`<section class="panel ${c.decided ? '' : 'alert'}"><h2>${c.decided ? 'Settled' : c.fits ? 'There\u2019s room now' : `${rows.length} players, ${plural(c.slots.length, 'slot')}`}: ${buffName(c.buff)}</h2>
-      ${c.fits ? h`<p>A time these players picked has opened up. Tap Redo to place everyone.</p>`
+      ${c.fits ? h`<p>A time these players picked is free. Fill it below${d.publishedAt ? '' : ', or tap Redo to place everyone'}.</p>`
         : c.slots.length === 0 ? h`<p>Every time ${rows.length === 1 ? 'this player' : 'these players'} picked is pinned, appointed or already past.</p>`
         : c.decided ? h`<p>${plural(left, 'player goes', 'players go')} without. Undo a choice to change it.</p>`
         : h`<p>These players can only make ${c.slots.length === 1 ? 'the same time' : 'the same times'} (${c.slots.map(utc).join(', ')}), so ${left} of them can\u2019t get a slot. Choose who should.</p>`}
@@ -422,13 +438,28 @@ async function kingPage(k) {
         ${editing === key && editor(d, b, s, x)}</li>`;
     };
     return h`${used.map((b) => h`<div class="stack"><h3>${buffName(b)}</h3><ol class="lane">${(full && b === d.buff ? range(0, 47) : d.slots.filter((s) => s.buff === b).map((s) => s.slot)).map((s) => row(b, s))}</ol></div>`)}
-      ${full && addElsewhere(d, used)}`;
+      ${full && slotForm(d, 'Give someone a different buff')}`;
   }
-  const option = (d) => (p) => { const s = d.slots.find((x) => x.playerId === p.id); return h`<option value="${p.id}">[${p.alliance}] ${p.name}${s ? ` (moves from ${utc(s.slot)})` : ''}</option>`; };
-  const pickList = (d, holder) => { const free = S.players.filter((p) => !d.slots.some((s) => s.playerId === p.id)), has = S.players.filter((p) => d.slots.some((s) => s.playerId === p.id && s.playerId !== holder)); return h`<option value="">Choose a player</option><optgroup label="No slot yet">${free.map(option(d))}</optgroup><optgroup label="Has a slot">${has.map(option(d))}</optgroup>`; };
-  const editor = (d, b, s, x) => h`<div class="edit row"><label class="f" style="flex:1 1 220px">Give ${utc(s)} to<select data-act="assign" data-key="${b}:${s}">${pickList(d, x && x.playerId)}</select></label>
-    ${x && h`<button data-act="pin" data-key="${b}:${s}" data-on-value="${x.pinned ? '' : '1'}">${x.pinned ? 'Unpin' : 'Pin'}</button><button class="danger" data-act="empty" data-key="${b}:${s}">Leave it free</button>`}</div>`;
-  const addElsewhere = (d) => h`<details><summary>Give someone a different buff</summary><form class="row end" data-act="addSlot" style="margin-top:10px"><label class="f">Buff<select name="buff">${Object.keys(BUFFS).filter((b) => b !== d.buff).map((b) => h`<option value="${b}">${buffName(b)}</option>`)}</select></label><label class="f">Time<select name="slot">${range(0, 47).map((s) => h`<option value="${s}">${utc(s)}</option>`)}</select></label><label class="f" style="flex:1 1 220px">Player<select name="player" required>${pickList(d)}</select></label><button>Add</button></form></details>`;
+  // Everyone who could take a slot: those who asked for this time first, then anyone without one, then swaps.
+  const pickList = (d, s, x) => {
+    const slotOf = (p) => d.slots.find((y) => y.playerId === p.id), option = (p) => { const y = slotOf(p); return h`<option value="${p.id}">[${p.alliance}] ${p.name}${y ? ` (${x ? 'swaps' : 'moves'} from ${utc(y.slot)})` : ''}</option>`; };
+    const wanted = (p) => s !== undefined && p.answers[day] && p.answers[day].buff && p.answers[day].slots[s] === '1';
+    const free = S.players.filter((p) => !slotOf(p)), group = (name, list) => list.length > 0 && h`<optgroup label="${name}">${list.map(option)}</optgroup>`;
+    return h`<option value="">Choose a player</option><option value="new">Someone not on the roster\u2026</option>${group('Picked this time, no slot', free.filter(wanted))}${group('No slot', free.filter((p) => !wanted(p)))}${group('Has a slot', S.players.filter((p) => slotOf(p) && (!x || p.id !== x.playerId)))}`;
+  };
+  const newPlayer = h`<label class="f" style="flex:0 1 110px">Alliance<input name="alliance" maxlength="12" autocomplete="off" autocapitalize="off" placeholder="ABC"></label><label class="f" style="flex:1 1 160px">Name in the game<input name="name" maxlength="40" autocomplete="off" autocapitalize="off"></label>`;
+  function editor(d, b, s, x) {
+    const key = `${b}:${s}`, p = x && byId(x.playerId), first = Math.max(0, d.firstOpen - 1);
+    const holder = (t) => { const y = d.slots.find((z) => z.buff === b && z.slot === t); return y ? `swaps with ${byId(y.playerId).name}` : 'free'; };
+    return h`<div class="edit stack">
+      ${p && h`<div class="row end"><button data-act="nudge" data-by="-1" data-key="${key}" ${s - 1 < first ? { html: 'disabled' } : ''}>Earlier</button><button data-act="nudge" data-by="1" data-key="${key}" ${s === 47 ? { html: 'disabled' } : ''}>Later</button>
+        <label class="f" style="flex:1 1 220px">Move ${p.name} to<select data-act="moveTo" data-key="${key}"><option value="">Choose a time</option>${range(first, 47).filter((t) => t !== s).map((t) => h`<option value="${t}">${utc(t)}, ${holder(t)}</option>`)}</select></label></div>`}
+      ${s >= first && h`<label class="f">${p ? `Give ${utc(s)} to someone else` : `Give ${utc(s)} to`}<select data-act="assign" data-key="${key}">${pickList(d, s, x)}</select></label>
+      <form class="row end" data-act="addNew" data-key="${key}" hidden>${newPlayer}<button class="primary">Add to ${utc(s)}</button><p class="muted small" style="width:100%">This adds them to your roster too.</p></form>`}
+      ${p && h`${p.code ? h`<div class="stack"><p class="small muted">${p.name}\u2019s link</p>${linkBox('b', p.code)}</div>` : ''}
+      <div class="row">${!p.code && h`<button data-act="oneLink" data-id="${p.id}">Make a link for ${p.name}</button>`}<button data-act="pin" data-key="${key}" data-on-value="${x.pinned ? '' : '1'}">${x.pinned ? 'Unpin' : 'Pin'}</button><button class="danger" data-act="cancelSlot" data-key="${key}" data-sure="Tap again to cancel it">Cancel appointment</button></div>`}</div>`;
+  }
+  const slotForm = (d, title) => h`<details><summary>${title}</summary><form class="row end" data-act="addSlot" style="margin-top:10px"><label class="f">Buff<select name="buff">${Object.keys(BUFFS).filter((b) => !d.generatedAt || b !== d.buff).sort((a, b) => (b === d.buff) - (a === d.buff)).map((b) => h`<option value="${b}">${buffName(b)}</option>`)}</select></label><label class="f">Time<select name="slot">${range(Math.max(0, d.firstOpen - 1), 47).map((s) => h`<option value="${s}">${utc(s)}</option>`)}</select></label><label class="f" style="flex:1 1 220px">Player<select name="player" data-act="pickNew" required>${pickList(d)}</select></label><div class="row end new" hidden style="flex:1 1 280px">${newPlayer}</div><button>Add</button></form></details>`;
 
   /* players */
 
@@ -493,22 +524,46 @@ async function kingPage(k) {
   /* what the buttons do */
 
   const at = (el) => { const [buff, slot] = el.dataset.key.split(':'); return { buff, slot: +slot }; };
-  const days = (path, method, body, done) => act(method, `days/${day}/${path}`, body, done);
+  const days = (path, method, body, done) => act(method, `days/${day}${path && `/${path}`}`, body, done);
+  const inGame = (...slots) => (slots.some((x) => x && x.appointed) ? ' Change it in the game too.' : '');
+  const slotAt = (buff, slot) => S.days[day - 1].slots.find((x) => x.buff === buff && x.slot === slot);
+  async function moveTo(el, toSlot, again) {
+    const { buff, slot } = at(el), a = slotAt(buff, slot), b = slotAt(buff, toSlot);
+    editing = `${buff}:${toSlot}`;                                              // the open row follows the player
+    try { await days('move', 'PUT', { buff, slot, toSlot }); } catch (e) { editing = `${buff}:${slot}`; throw e; }
+    const next = again && $app.querySelector(`.edit [data-act=nudge][data-by="${again}"]`);
+    if (next) next.focus();
+    toast(`${byId(a.playerId).name} is now at ${utc(toSlot)}${b ? `, ${byId(b.playerId).name} at ${utc(slot)}` : ''}.${inGame(a, b)}`);
+  }
+  const showNew = (form, on) => { form.hidden = !on; form.querySelectorAll('input').forEach((i) => { i.required = on; }); if (on) form.querySelector('input').focus(); };
   actions = {
     signedOut: () => homePage(),
-    tab: (el) => { tab = el.dataset.tab; issued = null; editing = null; render(); history.replaceState(null, '', `#${tab}`); },
-    day: (el) => { day = +el.dataset.day; editing = null; render(); },
+    tab: (el) => { tab = el.dataset.tab; issued = null; editing = null; preview = false; render(); history.replaceState(null, '', `#${tab}`); },
+    day: (el) => { day = +el.dataset.day; editing = null; preview = false; render(); },
+    preview: () => { preview = !preview; editing = null; render(); scrollTo(0, 0); },
     start: async (f) => { await act('POST', 'cycles', { start: field(f, 'start') }); tab = S.players.length ? 'schedule' : 'players'; day = todayOf(S.cycle.start, S.days, S.now); render(); },
-    dayBuff: (el) => act('PATCH', `days/${day}`, { buff: el.value || null }, 'Default buff saved'),
+    dayBuff: (el) => act('PATCH', `days/${day}`, { buff: el.value || null }, 'Buff saved'),
+    changeBuff: async (f) => { const d = S.days[day - 1], was = d.buff, to = field(f, 'buff'); if (to === was) return; await days('', 'PATCH', { buff: to }); const stay = S.days[day - 1].slots.filter((s) => s.buff === was && !s.appointed && s.slot >= d.firstOpen).length; toast(stay ? `Changed to ${buffName(to)}. ${plural(stay, 'player')} stayed on ${buffName(was)} because their time was taken.` : `Changed to ${buffName(to)}`); },
     generate: async () => { editing = null; await days('generate', 'POST'); const n = S.days[day - 1].conflicts.filter((c) => !c.decided).length; toast(n ? `Draft made, with ${plural(n, 'conflict')} for you to settle` : 'Draft made'); },
-    publish: (el) => days('publish', 'POST', { on: !el.dataset.off }, el.dataset.off ? 'Back to draft' : 'Published'),
+    publish: async (el) => { await days('publish', 'POST', { on: !el.dataset.off }, el.dataset.off ? 'Back to draft' : 'Published'); if (preview) { preview = false; render(); } },
     reopen: () => days('reopen', 'POST', {}, 'Answers are open again'),
     choose: (el) => days('choose', 'POST', { playerId: +el.dataset.id, on: !el.dataset.off }),
     edit: (el) => { editing = editing === el.dataset.key ? null : el.dataset.key; render(); const s = $app.querySelector('.edit select'); if (s) s.focus(); },
-    assign: async (el) => { if (!el.value) return; editing = null; await days('assign', 'PUT', { ...at(el), playerId: +el.value }, 'Saved and pinned'); },
-    empty: async (el) => { editing = null; await days('assign', 'PUT', { ...at(el), playerId: null }, 'Slot is free'); },
+    nudge: (el) => moveTo(el, at(el).slot + +el.dataset.by, el.dataset.by),
+    moveTo: (el) => (el.value ? moveTo(el, +el.value) : undefined),
+    assign: async (el) => {
+      showNew(el.closest('.edit').querySelector('[data-act=addNew]'), el.value === 'new');
+      if (!el.value || el.value === 'new') return;
+      const { buff, slot } = at(el), was = slotAt(buff, slot); editing = null;
+      await days('assign', 'PUT', { buff, slot, playerId: +el.value }, `Saved and pinned.${inGame(was)}`);
+    },
+    addNew: async (f) => { const { buff, slot } = at(f), was = slotAt(buff, slot), name = field(f, 'name'); await days('assign', 'PUT', { buff, slot, player: { alliance: field(f, 'alliance'), name } }, `${name} has ${utc(slot)}.${inGame(was)}`); },
+    oneLink: (el) => act('POST', 'links', { ids: [+el.dataset.id] }, 'Link made. Send it to them in the game.'),
+    cancelSlot: async (el) => { const { buff, slot } = at(el), was = slotAt(buff, slot); editing = null; await days('cancel', 'PUT', { buff, slot }, `Cancelled.${inGame(was)}`); },
+    restore: async (el) => { const id = +el.dataset.id, { slot } = S.days[day - 1].cancelled.find((x) => x.playerId === id); await days('restore', 'POST', { playerId: id }); toast(S.days[day - 1].slots.some((x) => x.playerId === id) ? `Back at ${utc(slot)}` : `Not cancelled any more, but ${utc(slot)} is taken or past. Give them another time.`); },
+    pickNew: (el) => showNew(el.form.querySelector('.new'), el.value === 'new'),
     pin: async (el) => { editing = null; await days('pin', 'PUT', { ...at(el), on: !!el.dataset.onValue }, el.dataset.onValue ? 'Pinned' : 'Unpinned'); },
-    addSlot: (f) => days('assign', 'PUT', { buff: field(f, 'buff'), slot: +field(f, 'slot'), playerId: +field(f, 'player') }, 'Saved and pinned'),
+    addSlot: (f) => days('assign', 'PUT', { buff: field(f, 'buff'), slot: +field(f, 'slot'), ...(field(f, 'player') === 'new' ? { player: { alliance: field(f, 'alliance'), name: field(f, 'name') } } : { playerId: +field(f, 'player') }) }, 'Saved and pinned'),
     appointed: (el) => days('appointed', 'PUT', { ...at(el), on: el.checked }),
     adding: () => { adding = !adding; skipped = []; render(); },
     addPlayers: async (f) => { await load(api('POST', `${base}/players`, { text: field(f, 'text') })); ({ skipped } = S.result); adding = false; render(); toast(`${plural(S.result.added, 'player')} added${S.result.updated ? `, ${S.result.updated} updated` : ''}`); },

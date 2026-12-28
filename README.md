@@ -33,11 +33,20 @@ Players say when they can take a kingdom buff during the five days of KvK prep (
 1. *Open.* Players tick every half hour they could make, and can switch from the day's default buff. The defaults are Chief Minister on days 1, 2 and 5, Noble Advisor on day 4 and nothing on day 3; the King can change them. Answers can be edited until the schedule is made.
 2. *Draft.* **Make the schedule** closes answers. Everyone who answered is placed first, at a time they ticked; the matching always fits in as many players as possible. Players who never answered then fill the free slots of the default buff, and are flagged so someone checks with them. Players who said they don't need a buff aren't placed.
 3. *Conflicts.* When more players want a set of times than there are slots, no reshuffling can help, so the King sees exactly those players with their private notes and chooses who gets one. Until then, whoever answered first holds the slot.
-4. *Published.* Players see it. The King ticks slots off as they're appointed in the game, and can move people by hand. **Redo** never moves pinned, appointed or past slots, and turns the day back into a draft.
+4. *Preview and publish.* A draft is private to the King and officers. **Preview** shows the day exactly as players will see it; nothing reaches them until **Publish**. The King then ticks slots off as they're appointed in the game.
+
+**Changing a schedule by hand** works before it's made, on a draft and after publishing, where changes show right away:
+
+- *Reorder:* move someone earlier, later or to any time. If the time is taken, the two swap, so nobody loses their slot.
+- *Cancel:* the player leaves the day and stays out of a redo until the King puts them back.
+- *Type someone in:* an alliance and name go straight into a slot, and onto the roster if they're new. Their link can be made from the same place.
+- *Change the day's buff:* everyone on the old default keeps their time and gets the new one, answers included. Slots already appointed or past stay, as does anyone whose time is taken on the new buff.
+
+Players moved or cancelled after publishing see what changed on their own page, but nobody gets a message, so the King should tell them. Moving a slot that was ticked as appointed unticks it, because it has to be redone in the game. **Redo** never moves pinned, appointed or past slots (anything placed by hand is pinned), and turns the day back into a draft.
 
 **Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. Passwords, PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
 
-Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql` and `0003_password_logins.sql`.
+Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql` to `0004_schedule_changes.sql`.
 
 # Bear Trap March Planner
 
@@ -149,6 +158,7 @@ KvK Buffs Planner:
 
 - matching: 500 random days against brute force (most players possible, only at ticked times), conflicts reported exactly, the King's choices winning, pinned and past slots staying put
 - roles: seeding, handover, expired, cancelled and reused links, officers' limits, kingdoms kept apart
+- changes by hand: swaps, cancelling and putting back, changing a day's buff, typing someone in, and what players are told
 - passwords: setting, signing in, changing, guessing limits, recovery, and ending with the role
 - player links: alliance and name check, PIN, lockout (including many tries at once), resets, guessing limits, expiry, and never naming the player
 - every request with 300 players staying within the free plan's 50 database queries

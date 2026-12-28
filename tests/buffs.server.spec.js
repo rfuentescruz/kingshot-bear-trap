@@ -463,7 +463,7 @@ test.describe('answers and schedules', () => {
     expect(mine).toMatchObject({ made: true, published: false, mine: null, slots: [] });
     await king.post('kingdom/2546/days/1/publish');
     mine = (await nines.get(`link/${nines.code}`)).days[0];
-    expect(mine.mine).toEqual({ buff: 'chief', slot: 0 });
+    expect(mine.mine).toEqual({ buff: 'chief', slot: 0, was: null });
     expect(mine.slots.map((s) => s.name)).toEqual(['Nines', 'Raistlin', 'Winza']);
 
     // redo takes it back to a draft; reopening lets players answer again
@@ -509,8 +509,142 @@ test.describe('answers and schedules', () => {
     expect(d.slots.find((s) => s.playerId === a.id)).toMatchObject({ buff: 'noble', slot: 20 });
     expect(d.slots.find((s) => s.playerId === b.id)).toMatchObject({ slot: bs.slot, appointed: true });
     expect(new Set(d.slots.map((s) => s.playerId)).size).toBe(d.slots.length);
-    await king.put('kingdom/2546/days/1/assign', { buff: 'noble', slot: 20, playerId: null });
+    await king.put('kingdom/2546/days/1/cancel', { buff: 'noble', slot: 20 });
     expect((await day(1)).slots.some((s) => s.playerId === a.id)).toBe(false);
+  });
+
+  // Nines at 00:00, Raistlin at 00:30, both published; Jorgen and Winza never answered and follow them
+  async function published() {
+    const s = await ready();
+    const a = await s.join('Nines'), b = await s.join('Raistlin');
+    await a.answer(1, 'chief', 0); await b.answer(1, 'chief', 1);
+    const put = (what, body) => s.king.put(`kingdom/2546/days/1/${what}`, body);
+    await s.king.post('kingdom/2546/days/1/generate');
+    await s.king.post('kingdom/2546/days/1/publish');
+    const sees = async (p) => { const d = (await p.get(`link/${p.code}`)).days[0]; return { mine: d.mine, cancelled: d.cancelled }; };
+    const order = async () => Object.fromEntries((await s.day(1)).slots.map((x) => [s.state.players.find((p) => p.id === x.playerId)?.name || x.playerId, `${x.buff} ${x.slot}`]));
+    return { ...s, a, b, put, sees, order };
+  }
+
+  test('moving into a taken slot swaps the two, stays published, and tells both players', async () => {
+    const { a, b, put, sees, order, day, king } = await published();
+    await put('appointed', { buff: 'chief', slot: 0, on: true });
+    expect((await put('move', { buff: 'chief', slot: 0, toSlot: 1 })).status).toBe(200);
+    expect(await order()).toMatchObject({ Nines: 'chief 1', Raistlin: 'chief 0' });
+    const d = await day(1);
+    expect(d.publishedAt).toBeTruthy();
+    expect(d.slots.slice(0, 2).map((s) => [s.pinned, s.appointed])).toEqual([[true, false], [true, false]]);     // both have to be appointed again
+    expect(await sees(a)).toEqual({ mine: { buff: 'chief', slot: 1, was: { buff: 'chief', slot: 0 } }, cancelled: null });
+    expect((await sees(b)).mine).toEqual({ buff: 'chief', slot: 0, was: { buff: 'chief', slot: 1 } });
+    await put('move', { buff: 'chief', slot: 1, toSlot: 30 });
+    expect((await sees(a)).mine.was).toEqual({ buff: 'chief', slot: 0 });                                          // still the time they first saw
+    await put('move', { buff: 'chief', slot: 30, toSlot: 1 }); await put('move', { buff: 'chief', slot: 1, toSlot: 0 });
+    expect((await sees(a)).mine).toEqual({ buff: 'chief', slot: 0, was: null });                                   // back where they started
+    expect((await put('move', { buff: 'chief', slot: 40, toSlot: 2 })).error).toBe('empty');
+    await king.post('kingdom/2546/days/1/generate');
+    expect(await order()).toMatchObject({ Nines: 'chief 0', Raistlin: 'chief 1' });
+  });
+
+  test('moves on a draft are not announced as changes', async () => {
+    const { join, king, day } = await ready();
+    const a = await join('Nines'); await a.answer(1, 'chief', 0);
+    await king.post('kingdom/2546/days/1/generate');
+    await king.put('kingdom/2546/days/1/move', { buff: 'chief', slot: 0, toSlot: 20 });
+    await king.post('kingdom/2546/days/1/publish');
+    expect((await a.get(`link/${a.code}`)).days[0].mine).toEqual({ buff: 'chief', slot: 20, was: null });
+    expect((await day(1)).slots.find((s) => s.playerId === a.id).pinned).toBe(true);
+  });
+
+  test('nobody can be moved into a time that has gone by', async () => {
+    const { put, order } = await published();
+    at(T0 + 40 * 60e3);                                             // 00:40: slot 0 is over, slot 1 is running
+    expect((await put('move', { buff: 'chief', slot: 1, toSlot: 0 })).error).toBe('past');
+    expect((await put('move', { buff: 'chief', slot: 0, toSlot: 1 })).error).toBe('past');         // the swap would send Raistlin back
+    expect((await put('move', { buff: 'chief', slot: 0, toSlot: 25 })).status).toBe(200);          // a no-show gets a later time
+    expect(await order()).toMatchObject({ Nines: 'chief 25', Raistlin: 'chief 1' });
+  });
+
+  test('a cancelled player is told, stays out of a redo, and can be put back', async () => {
+    const { a, put, sees, order, day, king } = await published();
+    await put('cancel', { buff: 'chief', slot: 0 });
+    expect(await sees(a)).toEqual({ mine: null, cancelled: { buff: 'chief', slot: 0 } });
+    expect((await day(1)).cancelled).toEqual([{ playerId: a.id, buff: 'chief', slot: 0 }]);
+    expect((await day(1)).conflicts).toEqual([]);
+    await king.post('kingdom/2546/days/1/generate');
+    expect(await order()).not.toHaveProperty('Nines');
+    await put('cancel', { buff: 'chief', slot: 1 });
+    await king.post('kingdom/2546/days/1/restore', { playerId: a.id });
+    const d = await day(1), taken = d.slots.find((s) => s.slot === 0);
+    if (taken.playerId !== a.id) expect(d.slots.some((s) => s.playerId === a.id)).toBe(false);     // someone else had it by then
+    expect(d.cancelled.map((x) => x.playerId)).not.toContain(a.id);
+    // reopening answers is a clean start
+    await king.post('kingdom/2546/days/1/reopen');
+    expect((await day(1)).cancelled).toEqual([]);
+  });
+
+  test('putting someone back right away returns their old time', async () => {
+    const { a, put, sees, king } = await published();
+    await put('cancel', { buff: 'chief', slot: 0 });
+    await king.post('kingdom/2546/days/1/restore', { playerId: a.id });
+    expect((await sees(a)).mine).toMatchObject({ buff: 'chief', slot: 0 });
+    expect((await king.post('kingdom/2546/days/1/restore', { playerId: a.id })).error).toBe('not_cancelled');
+  });
+
+  test('changing a published day\'s buff keeps every time, except slots appointed or already taken on the new buff', async () => {
+    const { a, b, put, sees, order, king, day } = await published();
+    const w = (await day(1)).slots.find((s) => s.slot === 3).playerId;
+    await put('assign', { buff: 'noble', slot: 1, playerId: w });
+    await put('appointed', { buff: 'chief', slot: 2, on: true });
+    const r = await king.patch('kingdom/2546/days/1', { buff: 'noble' });
+    expect(r.days[0]).toMatchObject({ buff: 'noble', publishedAt: expect.any(Number) });
+    expect(r.days[0].slots.map((s) => `${s.buff} ${s.slot}`).sort()).toEqual(['chief 1', 'chief 2', 'noble 0', 'noble 1']);
+    expect((await sees(a)).mine).toEqual({ buff: 'noble', slot: 0, was: { buff: 'chief', slot: 0 } });
+    expect((await sees(b)).mine).toEqual({ buff: 'chief', slot: 1, was: null });
+    expect(r.players.find((p) => p.id === a.id).answers[1].buff).toBe('noble');                    // so a redo agrees
+    await king.patch('kingdom/2546/days/1', { buff: 'chief' });
+    expect((await sees(a)).mine).toEqual({ buff: 'chief', slot: 0, was: null });
+    expect((await king.patch('kingdom/2546/days/1', { buff: null })).error).toBe('generated');
+    expect(Object.keys(await order())).toHaveLength(4);
+  });
+
+  test('changing the buff while answers are open takes everyone who had the default along', async () => {
+    const { join, king } = await ready();
+    const a = await join('Nines'), b = await join('Raistlin');
+    await a.answer(1, 'chief', 5); await b.answer(1, 'field', 5);
+    await king.patch('kingdom/2546/days/1', { buff: 'noble' });
+    expect((await a.get(`link/${a.code}`)).days[0].answer.buff).toBe('noble');
+    expect((await b.get(`link/${b.code}`)).days[0].answer.buff).toBe('field');
+  });
+
+  test('typing someone in gives them the slot, a place on the roster and, if asked, a link', async () => {
+    const { king, visitor, put, order } = await published();
+    let r = await put('assign', { buff: 'chief', slot: 30, player: { alliance: '[NEW]', name: ' Zed ' } });
+    const zed = r.players.find((p) => p.name === 'Zed');
+    expect(zed).toMatchObject({ alliance: 'NEW', code: null });
+    expect(r.days[0].slots.find((s) => s.slot === 30)).toMatchObject({ playerId: zed.id, pinned: true });
+    r = await king.post('kingdom/2546/links', { ids: [zed.id] });
+    const v = visitor('3.3.3.3');
+    const seen = await v.post(`link/${r.players.find((p) => p.name === 'Zed').code}/claim`, { alliance: 'new', name: 'zed', pin: '1234' });
+    expect(seen.days[0].mine).toEqual({ buff: 'chief', slot: 30, was: null });
+    // typing a name that's already on the roster uses that player, and moves them
+    r = await put('assign', { buff: 'chief', slot: 35, player: { alliance: 'abc', name: 'nines' } });
+    expect(r.players).toHaveLength(5);
+    expect(await order()).toMatchObject({ Nines: 'chief 35' });
+    expect((await put('assign', { buff: 'chief', slot: 36, player: { alliance: '', name: 'X' } })).error).toBe('bad_player');
+  });
+
+  test('the King can build a day by hand before anyone answers, even one with no default buff', async () => {
+    const { king, by, day } = await ready();
+    await king.put('kingdom/2546/days/3/assign', { buff: 'noble', slot: 5, playerId: by('Nines').id });
+    await king.put('kingdom/2546/days/3/assign', { buff: 'noble', slot: 6, player: { alliance: 'NEW', name: 'Zed' } });
+    await king.put('kingdom/2546/days/3/move', { buff: 'noble', slot: 5, toSlot: 6 });
+    expect((await king.post('kingdom/2546/days/3/publish')).error).toBe('not_generated');
+    await king.post('kingdom/2546/days/3/generate');
+    const d = await day(3);
+    expect(d.slots.map((s) => [s.buff, s.slot, s.playerId === by('Nines').id])).toEqual([['noble', 5, false], ['noble', 6, true]]);
+    expect(d.leftOut).toEqual([]);
+    expect((await king.post('kingdom/2546/days/3/publish')).status).toBe(200);
+    expect((await king.post('kingdom/2546/days/2/generate')).days[1].slots).toHaveLength(5);        // Zed is on the roster now
   });
 
   test('redoing a day that has begun leaves the past alone and only fills times still to come', async () => {
