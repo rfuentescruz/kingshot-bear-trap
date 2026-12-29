@@ -229,3 +229,30 @@ test('on a touch screen a leader moves without dragging: tap it, then Earlier / 
   expect(await rows(page)).toContain('28:30: Jorgen');
   await ctx.close();
 });
+
+test('info bubbles: tap the i for help and where to find it in the game; a sheet on phones, closes with Escape or a tap outside', async ({ page }) => {
+  for (const [vp, sheet] of [[{ width: 390, height: 844 }, true], [{ width: 1280, height: 900 }, false]]) {
+    const p = await page.context().newPage();
+    await open(p, guild(), { advanced: true, viewport: vp });
+    const tip = p.locator('.tip[data-tip=measure]');
+    await tip.scrollIntoViewIfNeeded();
+    await tip.click();
+    const pop = p.locator('#tipPop');
+    await expect(pop).toBeVisible();
+    await expect(p.locator('#tipTitle')).toHaveText('Where to find your damage');
+    await expect(pop.locator('img')).toHaveCount(3);
+    await expect(tip).toHaveAttribute('aria-expanded', 'true');
+    await expect(pop).toHaveClass(sheet ? /sheet/ : /^tippop$/);
+    const b = await pop.boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(vp.width + 1);
+    await p.keyboard.press('Escape');
+    await expect(pop).toBeHidden();
+    await expect(tip).toBeFocused();
+    await p.locator('.tip[data-tip=formations]').click();
+    await expect(p.locator('#tipTitle')).toHaveText('Formations to use');
+    await p.locator('#h-troops').click();
+    await expect(pop).toBeHidden();
+    await p.close();
+  }
+});

@@ -233,7 +233,7 @@ test('hits in two far-apart groups are all averaged and flagged, never NaN', asy
   await fill('me', ['13,000,000', '12,000,000']);
   await fill(ids.Dipa, ['1,089,796', '1,076,745', '493,019', '436,975']);
   const row = page.locator(`#mGrid tr[data-row="${ids.Dipa}"]`);
-  await expect(row.locator('[data-avg]')).toHaveText('774k');
+  await expect(row.locator('[data-avg]')).toHaveText('774kvs Joiner ×3');   // the preset it was compared with shows under the average
   await expect(row.locator('[data-k]')).toContainText('⚠');
   await expect(row).not.toContainText('NaN');
   await expect(row).not.toContainText('No matching preset');

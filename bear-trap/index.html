@@ -321,11 +321,42 @@ button.danger{border-color:var(--warn);color:var(--warn)}
 @media (max-width:760px){.gwrap{align-items:stretch}.gbox{width:100vw;height:100%;border-radius:0}.gnav{display:none}.gbody{padding:18px 16px}.ghead,.gfoot{padding-left:16px;padding-right:16px}
   .ghits{grid-template-columns:repeat(3,minmax(0,1fr))}.ghits .gname{grid-column:1/-1;font-weight:600;margin-top:6px}.gfoot .primary{flex:1}}
 .newbie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--accent-soft)}
+/* info bubbles: tap the i next to a heading or field; a popover on wide screens, a sheet from the bottom on phones */
+.tip{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;min-height:0;min-width:0;padding:0;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font:italic 700 .85rem/1 Georgia,serif;vertical-align:middle;margin-left:4px;position:relative;text-transform:none;letter-spacing:0;flex:0 0 auto}
+.tip::after{content:"";position:absolute;inset:-10px}
+.tip[aria-expanded=true]{background:var(--accent);color:var(--surface)}
+.lh{display:inline-flex;align-items:center;gap:2px}
+.tippop{position:fixed;z-index:70;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(16,21,28,.28);padding:12px 14px 14px;max-height:min(70vh,560px);overflow:auto;font-size:.92rem}
+.tippop .tiphead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.tippop h4{margin:0;font-family:var(--display);font-size:1.15rem}
+.tippop .tipx{min-width:40px;min-height:40px;border:0;background:transparent;font-size:1.1rem;color:var(--muted)}
+.tippop p{margin:0 0 8px;max-width:none}
+.tshots{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:4px}
+.tshots figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.tshots img{width:100%;height:auto;max-height:340px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.tshots figcaption{font-size:.8rem;color:var(--muted)}
+.tippop.sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto!important;border-radius:14px 14px 0 0;max-height:78vh;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.mgrid .vs{display:block;font-size:.78rem;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 
+<div id="tipPop" class="tippop" role="dialog" aria-modal="false" aria-labelledby="tipTitle" hidden>
+  <div class="tiphead"><h4 id="tipTitle"></h4><button type="button" class="tipx" aria-label="Close">✕</button></div>
+  <div class="tipbody" id="tipBody"></div>
+</div>
+<template id="tip-troops" data-title="Where to find your troops"><p>Open <b>Troops Preview</b> and stay on <b>All</b>, so troops out on marches count too. The numeral on each badge is the tier: IX is T9.</p><div class="tshots"><figure><img src="img/guide-troops.webp" alt="Troops Preview, All tab, listing each troop type with its tier and count" loading="lazy" width="420"><figcaption>Troops Preview, All tab</figcaption></figure></div></template>
+<template id="tip-formations" data-title="Formations to use"><p>How many presets you'll save for bear, counting your rally's. The game allows up to 8.</p><p>A preset's heroes can only be out in one march at a time, so pinned and shared marches each get a preset of their own and can carry a joiner hero. Rotating marches share one preset and go without heroes. Fewer formations means fewer pins.</p></template>
+<template id="tip-rally" data-title="Your rally"><p><b>Strength</b> is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop.</p><p><b>Opens at</b> (Simple view) is the event timer when your first rally opens; in Advanced it comes from your place in the launch order. <b>March max</b> is the troop limit at the top of the troop picker when you start a rally. Your rally doesn't use a march queue.</p></template>
+<template id="tip-stats" data-title="Where to find your Rally Bonus"><p>In a rally you lead, tap the <b>flag</b> at the top right, then pick <b>Squad Bonus (via Captain)</b>. Leave out buffs: set those under Your buffs. These are used for your own rally, where you're the captain.</p><div class="tshots"><figure><img src="img/guide-rally-flag.webp" alt="Rally screen with an arrow to the flag button at the top right" loading="lazy" width="420"><figcaption><b>1</b> Tap the flag in your rally</figcaption></figure><figure><img src="img/guide-rally-bonus.webp" alt="Rally Bonus, Squad Bonus via Captain, listing attack and lethality" loading="lazy" width="420"><figcaption><b>2</b> Squad Bonus (via Captain)</figcaption></figure></div></template>
+<template id="tip-buffs" data-title="Your buffs"><p>The attack and lethality items you'll run. They apply to your rally and every march you send. Leaders' own buffs are already part of their measured strength.</p></template>
+<template id="tip-leaders" data-title="Leaders you join"><p><b>Joining</b>: tap to switch off a leader who isn't playing this event; they come off the launch order.</p><p><b>Full early</b>: tick it if their rally fills before your rotating marches can get in.</p><p><b>Min</b> and <b>Cap</b> (Advanced) override the joiner march size for that leader. Rotating marches skip any rally whose minimum is above their size.</p><p><b>Strength</b>: how much damage the same troops do in their rally compared with yours. Update it with <b>Measure leader strengths</b> after each bear.</p></template>
+<template id="tip-typical" data-title="Typical leader stats"><p>Used to choose the troop mix for marches you send into other leaders' rallies, where the captain's stats apply. Only the balance between troop types matters: how hard each leader hits is their strength.</p><p>Prefilled with the average Rally Bonus of real guild leaders. Replace it with your guild's own if you like.</p></template>
+<template id="tip-measure" data-title="Where to find your damage"><p>Tap the <b>Hunting Trap</b>, then <b>Rewards</b>, then the notepad next to your own rank. Each row shows your damage and whose rally it was. Hits in your own rally go in the You row.</p><p>Paste the presets you used as Copy presets gives them. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p><div class="tshots"><figure><img src="img/guide-trap-rewards.webp" alt="Hunting Trap with an arrow to Rewards" loading="lazy" width="420"><figcaption><b>1</b> Tap the trap, then Rewards</figcaption></figure><figure><img src="img/guide-damage-ranking.webp" alt="Damage Ranking with an arrow to the notepad by your rank" loading="lazy" width="420"><figcaption><b>2</b> Tap the notepad by your rank</figcaption></figure><figure><img src="img/guide-damage-history.webp" alt="My Damage History listing damage and rally initiator" loading="lazy" width="420"><figcaption><b>3</b> My Damage History</figcaption></figure></div></template>
+<template id="tip-launch" data-title="Launch pattern"><p><b>Staggered</b>: rallies open a few seconds apart, so a free march can join whichever rally leaves next.</p><p><b>All at once</b>: every rally opens and launches together, so each march joins one leader every round.</p></template>
+<template id="tip-order" data-title="Launch order"><p>Each row is a time slot, one stagger after the row above. Drag a leader by ⠿ onto a row to open with the leaders there, or between rows for a slot of its own. Or tap a leader, then <b>Earlier</b> / <b>Later</b>; arrow keys do the same.</p><p>Leaders under <b>Not on the timer</b> rally whenever: they're treated as opening at 30:00 and never share a march.</p></template>
+<template id="tip-timing" data-title="Rally timing"><p><b>Time left when you join</b>: how much time is usually left on a rally when a rotating march gets in. The less, the sooner it's back and the more hits it gets.</p><p>The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order and assumes leaders resend as soon as their march is back. <b>Join by</b> is how long before a rally launches you still want to be in it. <b>Relaunch slack</b> is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with Full early ticked never share a march.</p><p>The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march adds at least 2%, or the plan with the most damage adds 3% on top of that.</p></template>
 <div id="guide" class="gwrap" hidden>
   <div class="gbox" role="dialog" aria-modal="true" aria-label="Guided setup">
     <nav class="gnav" id="gNav" aria-label="Steps"></nav>
@@ -376,7 +407,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
   <div class="layout">
     <div class="col">
       <section class="card" aria-labelledby="h-troops">
-        <div class="card-head"><h2 id="h-troops">1 · Troops</h2><span class="hint">From Troops Preview, all troops</span></div>
+        <div class="card-head"><h2 id="h-troops">1 · Troops <button type="button" class="tip" data-tip="troops" aria-label="Where to find your troops" aria-expanded="false" aria-controls="tipPop">i</button></h2></div>
         <div class="troops" id="troopGrid"></div>
         <div class="sum-line"><button type="button" class="quiet" id="troopAll" aria-controls="troopGrid" hidden></button><span>Total <span class="mono" id="troopTotal">0</span></span></div>
       </section>
@@ -385,7 +416,7 @@ button.danger{border-color:var(--warn);color:var(--warn)}
         <div class="card-head"><h2 id="h-you">2 · Your marches</h2></div>
         <div class="row fields">
           <label class="f" for="marches">March queues<input id="marches" type="number" inputmode="numeric" min="1" max="8" step="1" class="w-s"></label>
-          <label class="f" for="formations">Formations to use<input id="formations" type="number" inputmode="numeric" min="1" max="8" step="1" class="w-s"></label>
+          <div class="f"><span class="lh"><label for="formations">Formations to use</label><button type="button" class="tip" data-tip="formations" aria-label="About Formations to use" aria-expanded="false" aria-controls="tipPop">i</button></span><input id="formations" type="number" inputmode="numeric" min="1" max="8" step="1" class="w-s"></div>
           <div class="f"><span>Leading a rally?</span>
             <div class="seg" role="group" aria-label="Leading a rally">
               <button type="button" id="leadYes" aria-pressed="true">Yes</button>
@@ -393,10 +424,8 @@ button.danger{border-color:var(--warn);color:var(--warn)}
             </div>
           </div>
         </div>
-        <p class="hint">Formations to use: how many presets you'll save for bear (1 to 8), counting your rally's.</p>
-        <details class="more"><summary>More about formations</summary><p class="hint">A preset's heroes can only be out in one march at a time, so pinned and shared marches each get a preset of their own and can carry a joiner hero; rotating marches share one preset and go without heroes. Fewer formations means fewer pins.</p></details>
         <div class="grp lead-only">
-          <h3 class="sub">Your rally</h3>
+          <h3 class="sub">Your rally <button type="button" class="tip" data-tip="rally" aria-label="About your rally" aria-expanded="false" aria-controls="tipPop">i</button></h3>
           <div class="row fields">
             <label class="f" for="ownK">Strength<input id="ownK" type="number" inputmode="decimal" min="0" step="0.01" class="w-s"></label>
             <label class="f simple-only" for="ownAt">Opens at<input id="ownAt" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
@@ -405,38 +434,36 @@ button.danger{border-color:var(--warn);color:var(--warn)}
           </div>
           <details class="adv-only">
             <summary>Your stats</summary>
-            <p class="hint" style="margin-top:8px">From your own Rally Bonus screen (Squad Bonus via Captain), leaving out buff lines: set those under Your buffs. Used for your rally, where you're the captain.</p>
+            <p class="hint" style="margin-top:8px">From your Rally Bonus screen, without buffs. <button type="button" class="tip" data-tip="stats" aria-label="Where to find your Rally Bonus" aria-expanded="false" aria-controls="tipPop">i</button></p>
             <div class="stats" id="statsGrid"></div>
             <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Bear attack bonus %<input id="pitfall" type="number" inputmode="numeric" min="0" max="25" step="5" class="w-s"></label></div>
           </details>
-          <p class="hint">Your rallies that hit before 0:00: <b id="ownHitsNote">5</b><span class="adv-only"> (from your place in the launch order)</span>. <span class="simple-only">Opens at is the event timer when your first rally opens. </span>Your rally doesn't use a march queue.</p>
-          <details class="more"><summary>What strength means</summary><p class="hint">Strength is relative: your rally is 1.00 unless you set a different scale, and a leader at 1.30 does 30% more damage per troop.</p></details>
+          <p class="hint">Your rallies that hit before 0:00: <b id="ownHitsNote">5</b><span class="adv-only"> (from your place in the launch order)</span>.</p>
         </div>
         <div class="grp">
-          <h3 class="sub">Your buffs</h3>
+          <h3 class="sub">Your buffs <button type="button" class="tip" data-tip="buffs" aria-label="About your buffs" aria-expanded="false" aria-controls="tipPop">i</button></h3>
           <div class="row fields">
             <label class="f" for="buffA">Attack<select id="buffA" class="w-s"><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
             <label class="f" for="buffL">Lethality<select id="buffL" class="w-s"><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
           </div>
-          <p class="hint">Apply to your rally and every march you send. Leaders' own buffs are already part of their measured strength.</p>
         </div>
       </section>
 
       <section class="card" aria-labelledby="h-leaders">
-        <div class="card-head"><h2 id="h-leaders">3 · Leaders you join</h2><button id="addLeader" type="button">Add leader</button></div>
+        <div class="card-head"><h2 id="h-leaders">3 · Leaders you join <button type="button" class="tip" data-tip="leaders" aria-label="About leaders" aria-expanded="false" aria-controls="tipPop">i</button></h2><button id="addLeader" type="button">Add leader</button></div>
         <div class="leaders" id="leaders"></div>
-        <p class="hint">Tap <b>Joining</b> to switch off a leader who isn't playing this event. Tick <b>Full early</b> if their rally fills before your rotating marches can get in.<span class="adv-only"> <b>Min</b> and <b>Cap</b> override the joiner march size for that leader; rotating marches skip any rally whose minimum is above their size. Update strengths with <b>Measure leader strengths</b> after each bear.</span></p>
+        <p class="hint">Tap <b>Joining</b> to switch off a leader who isn't playing this event.</p>
         <details class="adv-only">
           <summary>Typical leader stats</summary>
-          <p class="hint" style="margin-top:8px">Used to choose the troop mix for marches you send into other leaders' rallies, where the captain's stats apply. Only the balance between troop types matters: how hard each leader hits is their strength. Prefilled with an average of real leaders' Rally Bonus screens; replace it with your guild's own if you like.</p>
+          <p class="hint" style="margin-top:8px">For marches into other leaders' rallies. <button type="button" class="tip" data-tip="typical" aria-label="About typical leader stats" aria-expanded="false" aria-controls="tipPop">i</button></p>
           <div class="stats" id="tStatsGrid"></div>
           <div class="row" style="margin-top:8px"><button type="button" id="tStatsReset">Reset to average</button></div>
         </details>
       </section>
 
       <section class="card adv-only mcard" aria-labelledby="h-measure">
-        <div class="card-head"><h2 id="h-measure">Measure leader strengths</h2></div>
-        <p class="hint">After a bear: paste the presets you used (as Copy presets gives them), then type up to 5 of your hits per leader from the damage list. Hits in your own rally go in the You row. Each hit is compared with what its preset should do, so different preset sizes and mixes are accounted for.</p>
+        <div class="card-head"><h2 id="h-measure">Measure leader strengths <button type="button" class="tip" data-tip="measure" aria-label="Where to find your damage" aria-expanded="false" aria-controls="tipPop">i</button></h2></div>
+        <p class="hint">After a bear: the presets you used, then up to 5 of your hits per leader.</p>
         <label class="f" for="mPresets">Presets you used<textarea id="mPresets" rows="6" spellcheck="false" placeholder="Lead (95,000)&#10;  T9 Infantry: 38,000&#10;  ...&#10;Leader 1 (60,000)&#10;  ...&#10;Joiner ×4 (40,000)&#10;  ..."></textarea></label>
         <div class="row fields">
           <label class="f" for="mBuffA">Attack buff during these hits<select id="mBuffA" class="w-m"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
@@ -450,14 +477,14 @@ button.danger{border-color:var(--warn);color:var(--warn)}
       <section class="card" aria-labelledby="h-event">
         <div class="card-head"><h2 id="h-event">4 · How rallies launch</h2></div>
         <div class="row">
-          <div class="f"><span>Launch pattern</span>
+          <div class="f"><span class="lh">Launch pattern <button type="button" class="tip" data-tip="launch" aria-label="About launch patterns" aria-expanded="false" aria-controls="tipPop">i</button></span>
             <div class="seg" role="group" aria-label="Launch pattern">
               <button type="button" id="modeRot" aria-pressed="true">Staggered</button>
               <button type="button" id="modeSync" aria-pressed="false">All at once</button>
             </div>
           </div>
         </div>
-        <p class="hint" id="launchHint"><b>Staggered:</b> rallies open a few seconds apart, so a free march can join whichever rally leaves next. <b>All at once:</b> every rally opens and launches together, so each march joins one leader every round. <span id="hitsNote"></span></p>
+        <p class="hint" id="launchHint"><span id="hitsNote"></span></p>
         <div class="grp">
           <h3 class="sub">Joiner march size</h3>
           <div class="row fields">
@@ -467,18 +494,17 @@ button.danger{border-color:var(--warn);color:var(--warn)}
           <p class="hint">Applies to every leader unless their Min or Cap says otherwise.</p>
         </div>
         <div class="grp rot-only adv-only">
-          <h3 class="sub">Launch order</h3>
+          <h3 class="sub">Launch order <button type="button" class="tip" data-tip="order" aria-label="About the launch order" aria-expanded="false" aria-controls="tipPop">i</button></h3>
           <div class="row fields">
             <label class="f" for="oFirst">First rally at<input id="oFirst" type="text" inputmode="numeric" class="w-s" placeholder="30:00"></label>
             <label class="f" for="oStagger">Stagger<input id="oStagger" type="text" inputmode="numeric" class="w-s" placeholder="0:45"></label>
           </div>
-          <p class="hint">Each row is a time slot, one stagger after the row above. Drag a leader by <span aria-hidden="true">⠿</span> onto a row to open with the leaders there, or between rows for a slot of its own. Or tap a leader, then <b>Earlier</b> / <b>Later</b> (arrow keys do the same).</p>
+          <p class="hint">Drag a leader by <span aria-hidden="true">⠿</span>, or tap one, then <b>Earlier</b> / <b>Later</b>.</p>
           <div id="orderList" class="olist" aria-label="Launch order"></div>
           <div class="omove" id="oMove" role="group" aria-label="Move leader" hidden><span id="oMoveName" aria-live="polite"></span><button type="button" id="oUp">▲ Earlier</button><button type="button" id="oDown">▼ Later</button><button type="button" id="oDone" class="primary">Done</button></div>
-          <p class="hint">Leaders under <b>Not on the timer</b> rally whenever: they're treated as opening at 30:00 and never share a march.</p>
         </div>
         <div class="grp rot-only adv-only">
-          <h3 class="sub">Rally timing</h3>
+          <h3 class="sub">Rally timing <button type="button" class="tip" data-tip="timing" aria-label="About the rally timing settings" aria-expanded="false" aria-controls="tipPop">i</button></h3>
           <div class="row fields">
             <label class="f" for="tWait">Rally wait<input id="tWait" type="text" inputmode="numeric" class="w-s" placeholder="5:00"></label>
             <label class="f" for="tTravel">Hit and return<input id="tTravel" type="text" inputmode="numeric" class="w-s" placeholder="0:20"></label>
@@ -487,8 +513,6 @@ button.danger{border-color:var(--warn);color:var(--warn)}
             <label class="f" for="tSlack">Relaunch slack<input id="tSlack" type="text" inputmode="numeric" class="w-s" placeholder="0:10"></label>
             <label class="f" for="shareOn">Shared marches<select id="shareOn" class="w-s"><option value="1">Yes</option><option value="0">No</option></select></label>
           </div>
-          <p class="hint"><b>Time left when you join</b>: how much time is usually left on a rally when a rotating march gets in. The less, the sooner it's back and the more hits it gets.</p>
-          <details class="more"><summary>The other timing settings</summary><p class="hint">The other settings find two leaders one march can alternate between: it joins one rally, comes back, joins the other, and so on. It uses the launch order above and assumes leaders resend as soon as their march is back. Join by is how long before a rally launches you still want to be in it. Relaunch slack is how much later one leader may resend than another each round; a pair is only shared if it still works after that adds up over every round. Leaders with <b>Full early</b> ticked never share a march. The planner recommends a simple plan (up to two pinned leaders, no shared marches) unless adding one shared march to it adds at least 2%, or the plan with the most damage adds 3% on top of that.</p></details>
         </div>
       </section>
     </div>
@@ -1327,11 +1351,11 @@ function renderMeasure(){
   const ref=meRow?meRow.perF:Math.max(0,...rows.filter(r=>r.perF>0&&!r.oneOff).map(r=>r.perF));
   rows.forEach(r=>{r.k=ref&&r.perF?r.perF/ref:0;
     const a=cell(r.id,'avg'),k=cell(r.id,'k');
-    if(a)a.textContent=fmtM(r.avg)+(r.used<r.n?` (${r.used} of ${r.n})`:'');
+    if(a){a.textContent=fmtM(r.avg)+(r.used<r.n?` (${r.used} of ${r.n})`:'');if(r.preset){const v=document.createElement('span');v.className='vs';v.textContent=`vs ${r.preset}`;a.append(v)}}
     if(k){k.title=r.preset?`Compared with preset: ${r.preset}`:'';
       if(!r.perF){k.textContent='No matching preset';k.classList.add('miss')}else if(r.oneOff){k.textContent='One hit, skipped';k.classList.add('miss')}
       else{k.textContent=(r.isMe?'1.00':r.k.toFixed(2))+(r.mixed?' ⚠':'');if(r.mixed){k.classList.add('miss');k.title=`These hits fall into far-apart groups, so all of them are averaged. Check they all used the same preset. ${k.title}`}}}});
-  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits in the You row, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped. Hover a strength to see which preset it was compared with.'+(rows.some(r=>r.mixed)?' ⚠ marks a leader whose hits fall into far-apart groups (often two different presets): all of them are averaged.':'');
+  $('mNote').textContent=(meRow?`Strengths are relative to your own rally. `:`No hits in the You row, so strengths are relative to the strongest leader. `)+'Hits more than 35% away from a leader\'s typical hit are left out, and leaders with a single hit are skipped.'+(rows.some(r=>r.mixed)?' ⚠ marks a leader whose hits fall into far-apart groups (often two different presets): all of them are averaged.':'');
   measured={rows,meRow,leadF:leadP?presetDmg(leadP.troops,M.lead):0};
   $('mApply').hidden=!rows.some(r=>!r.isMe&&!r.oneOff&&r.k>0);
 }
@@ -1413,6 +1437,29 @@ $('mApply').addEventListener('click',()=>{readInputs();renderMeasure();if(!measu
   $('mNote').textContent=`Updated ${updated} leader${updated===1?'':'s'}.${cal?' Projected damage is recalibrated from your rally\'s hits.':''} Make sure the buffs during these hits are set to what was running then.`});
 $('copyBtn').addEventListener('click',()=>{const done=()=>{$('toast').textContent='Copied';setTimeout(()=>$('toast').textContent='',2000)};
   try{navigator.clipboard.writeText(lastText).then(done,()=>{$('toast').textContent='Copy blocked here; select the table instead'})}catch(e){$('toast').textContent='Copy blocked here; select the table instead'}});
+
+/* ---------- info bubbles ---------- */
+(()=>{const pop=$('tipPop');let btn=null;
+  const sheet=()=>matchMedia('(max-width:640px)').matches;
+  function place(){if(!btn)return;
+    if(sheet()){pop.classList.add('sheet');return}
+    pop.classList.remove('sheet');const r=btn.getBoundingClientRect(),w=Math.min(400,innerWidth-24);pop.style.width=w+'px';
+    pop.style.left=Math.min(Math.max(12,r.left+r.width/2-w/2),innerWidth-w-12)+'px';
+    let y=r.bottom+8;const h=pop.offsetHeight;if(y+h>innerHeight-12&&r.top-8-h>12)y=r.top-8-h;pop.style.top=Math.max(12,y)+'px'}
+  function close(back){if(pop.hidden)return;pop.hidden=true;if(btn){btn.setAttribute('aria-expanded','false');if(back)btn.focus({preventScroll:true})}btn=null}
+  function open(b){if(btn===b){close(true);return}close(false);btn=b;
+    const t=document.getElementById('tip-'+b.dataset.tip);if(!t)return;
+    $('tipTitle').textContent=t.dataset.title||'';$('tipBody').replaceChildren(t.content.cloneNode(true));
+    pop.hidden=false;b.setAttribute('aria-expanded','true');place();
+    pop.querySelectorAll('img').forEach(i=>i.addEventListener('load',place,{once:true}));
+    pop.querySelector('.tipx').focus({preventScroll:true})}
+  document.addEventListener('click',e=>{const b=e.target.closest('.tip');if(b){e.preventDefault();e.stopPropagation();open(b);return}
+    if(!pop.hidden&&!pop.contains(e.target))close(false)});
+  pop.addEventListener('click',e=>{if(e.target.closest('.tipx'))close(true)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden){e.stopPropagation();close(true)}},true);
+  addEventListener('resize',place);
+  addEventListener('scroll',()=>{if(!pop.hidden&&!sheet())place()},{passive:true});
+})();
 
 /* ---------- guided setup ----------
    Three paths, one question per screen: Set up my planner (once), Before a bear (troops, who's joining, order, caps,
