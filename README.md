@@ -110,6 +110,15 @@ Everything runs in the browser. There's no server, no build step and no tracking
   - You can type a hit as 10415137, 10,415,137 or 10.4m.
   - A ⚠ means a leader's hits are far apart, often from two different presets. The planner averages all of them.
   - **Clear all** empties the hits and presets for the next event. Click it twice to confirm.
+- **Read a screenshot (experimental).** Instead of typing numbers in, you can pick screenshots from the game:
+  - **Troops:** your Troops Preview screen, on the All tab. The planner works out each troop's tier from its name, such as Supreme for T9.
+  - **Your Rally Bonus** (Setup): the Squad Bonus (via Captain) list.
+  - **Typical leader stats** (Setup): one Rally Bonus screenshot from each leader. The planner averages them and rounds to 10s.
+  - **My Damage History** (After): one or more screenshots of your hits. The planner matches each hit to a leader by name.
+
+  Everything read goes into a dialog to check before it changes anything. A reading the planner isn't sure about shows the part of the screenshot it came from. Damage numbers are read in two ways, and if the readings disagree, you tap the one that matches the picture. Screenshots that overlap, from scrolling, give each row once. Crops and any screen size work, as long as each label stays next to its number. If nothing can be read, the dialog asks whether the screenshot is cropped.
+
+  The reading happens on your device with [Tesseract.js](https://github.com/naptha/tesseract.js), so screenshots are never uploaded. The first use downloads about 6 MB, and the browser keeps it after that.
 - **Projected damage.** Once your own rally's hits calibrate it, the headline shows the expected damage per event with a ±5% range. The range is there because the leaders' own buffs, the joiner hero skills that get into each rally, and normal variation between hits all move the result.
 
 ## How to use it
@@ -144,7 +153,7 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-The Bear Trap planner is one static file, `bear-trap/index.html`, with no build step. It works on any static host.
+The Bear Trap planner is one static file, `bear-trap/index.html`, with no build step. It works on any static host. Screenshot reading also needs the files in `bear-trap/ocr/`: Tesseract.js 5.1.1 and its English data, both under the Apache 2.0 licence. The test screenshots are in `tests/fixtures/`. The damage history ones use made-up names.
 
 Signed out, everything stays in the browser's local storage. Signing in with Discord saves settings across devices. Sign-in needs the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`) and a D1 database. Without them, for example on GitHub Pages or when you open the file directly, the sign-in button doesn't appear.
 
@@ -225,6 +234,7 @@ Bear Trap planner, both the optimizer and the page:
 - the rallies list: dragging onto a row, between rows and to No set time (mouse at desktop and phone width, touch), a drag that changes nothing, Escape, scrolling at the screen's edge; the launch order with Give a time, Same time as above, Own time, Earlier, Later and No set time (desktop, phone and touch), editing a row without it closing, Add leader, Remove with Undo, saving, and staying in step with the switch (a leader switched off comes off the timer and later slots move up; bringing them back adds a slot at the end)
 - the tabs (kept in the address, arrow keys, one at a time on a phone), formation cards (tap to copy, Saved in the game kept until the presets change, After filling in those presets) and the phone bar that opens Presets
 - measuring strengths from the hit grid, including old pasted hit lists and shorthand like 10.4m
+- reading screenshots, with the real OCR: troops at small, large and cropped sizes, Rally Bonus with a misread % fixed, typical stats averaged with a repeated screenshot counted once, overlapping damage screenshots giving each hit once, every misread damage number flagged with its piece of the screenshot, and the cropped-screenshot message
 - no sideways scrolling on a phone, 16px inputs and big enough controls on every tab at 360px
 - the guide: each path from start to finish, troops required on a new account, what Skip does on each step (no leaders drops the leader steps, skipped presets start everyone equal), guessing against a baseline when not leading, presets prefilled from the plan, buffs during the measured bear kept apart from planned buffs, Close and Escape, and the phone layout
 - sign-in: Discord login and its state check, signed session cookies that can't be forged, settings saved with versions so a stale device can't overwrite a newer save, each player seeing only their own settings, and the page uploading, saving and asking when both copies changed

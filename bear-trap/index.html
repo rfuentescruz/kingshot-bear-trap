@@ -364,6 +364,32 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .bsteps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .bsteps li{display:grid;grid-template-columns:50px minmax(0,1fr);gap:10px;font-size:.95rem}
 .bsteps li .mono{color:var(--muted);font-size:.9rem}
+/* read a screenshot (experimental) */
+.ocrline{display:flex;flex-wrap:wrap;gap:8px}
+.ocrbtn{display:inline-flex;align-items:center;gap:8px}
+.exp{font:700 .66rem/1 var(--body,inherit);letter-spacing:.06em;text-transform:uppercase;background:#f3d98b;color:#5a4300;border-radius:999px;padding:3px 7px}
+.ocrdlg{border:0;border-radius:14px;padding:16px;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.ocrdlg::backdrop{background:rgba(10,20,40,.45)}
+.ocrdlg h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+#ocrBody{display:flex;flex-direction:column;gap:10px}
+.ocrrow.two{grid-template-columns:minmax(0,1fr) 120px}
+.ocrcheck{grid-column:1/-1;margin:4px 0 0;display:flex;flex-direction:column;gap:4px}
+.ocrcheck img{max-width:100%;height:auto;align-self:flex-start;border:2px solid var(--warn);border-radius:6px}
+.ocrcheck figcaption{font-size:.82rem;color:var(--warn);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pick{min-height:var(--tap);padding:4px 12px;font-family:var(--mono,monospace)}
+.pick[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ocrrow.unsure input{border-color:var(--warn)}
+.ocrbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.ocrbar span{display:block;height:100%;background:var(--accent);transition:width .2s}
+.ocrlist{display:flex;flex-direction:column;gap:6px}
+.ocrrow{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(0,1.2fr);gap:6px;align-items:center}
+.ocrrow.hist{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ocrrow.hist .hint{grid-column:1/-1;margin-top:-4px;font-size:.8rem}
+.ocrrow.odd input{border-color:var(--warn)}
+.ocrstats{grid-template-columns:80px repeat(2,minmax(0,1fr))}
+.ocrpriv{margin:10px 0 0;font-size:.8rem}
+.ocrfoot{margin-top:12px;justify-content:flex-end}
+@media (max-width:640px){.ocrdlg{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:14px 14px 0 0;max-height:88vh}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -383,6 +409,13 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 <template id="tip-measure" data-title="Where to find your damage"><p>Tap the <b>Hunting Trap</b>, then <b>Rewards</b>, then the notepad next to your rank. Each row is one hit: your damage and whose rally it was. Put hits from your own rally in the You row.</p><p>Fill in the presets you used too. If you ticked them as saved in the game, <b>Fill in this bear's presets</b> does it for you. The planner compares each hit with what its preset should do, so presets of different sizes still compare fairly.</p><div class="tshots"><figure><img src="img/guide-trap-rewards.webp" alt="Hunting Trap with an arrow to Rewards" loading="lazy" width="420"><figcaption><b>1</b> Tap the trap, then Rewards</figcaption></figure><figure><img src="img/guide-damage-ranking.webp" alt="Damage Ranking with an arrow to the notepad by your rank" loading="lazy" width="420"><figcaption><b>2</b> Tap the notepad by your rank</figcaption></figure><figure><img src="img/guide-damage-history.webp" alt="My Damage History listing damage and rally initiator" loading="lazy" width="420"><figcaption><b>3</b> My Damage History</figcaption></figure></div></template>
 <template id="tip-launch" data-title="Launch pattern"><p>With <b>Staggered</b>, rallies open a few seconds apart. A free march can then join whichever rally leaves next.</p><p>With <b>All at once</b>, every rally opens and launches together. Each march joins one leader every round.</p></template>
 <template id="tip-timing" data-title="Rally timing"><p><b>Time left when you join</b> is how much time a rally usually has left when a rotating march gets in. A later join brings the march back sooner, so it gets more hits.</p><p>The other settings decide when one march can take turns between two leaders. The march joins one rally, comes back, joins the other, and so on. The planner works this out from the launch order. It assumes each leader resends as soon as their march is back.</p><p><b>Join by</b> is the latest you want to get into a rally before it launches. <b>Relaunch slack</b> lets one leader resend a little later than another each round. The planner only shares a march if the timing still works once that delay builds up over every round. Leaders that fill early never get a shared march.</p><p>The planner recommends a simple plan: up to two pinned leaders and no shared marches. It recommends a plan with one shared march only if that adds at least 2% damage. It recommends the plan with the most damage only if that adds another 3%.</p></template>
+<dialog id="ocrDlg" class="ocrdlg" aria-labelledby="ocrTitle">
+  <div class="ocrhead"><h2 id="ocrTitle">Read a screenshot</h2></div>
+  <div id="ocrBody"></div>
+  <p class="hint ocrpriv">Screenshots are read on this device and never uploaded.</p>
+  <div class="row ocrfoot"><button type="button" class="primary" id="ocrUse" hidden>Use these</button><button type="button" id="ocrCancel">Cancel</button></div>
+</dialog>
+<input type="file" id="ocrFile" accept="image/*" hidden>
 <div id="guide" class="gwrap" hidden>
   <div class="gbox" role="dialog" aria-modal="true" aria-label="Guided setup">
     <nav class="gnav" id="gNav" aria-label="Steps"></nav>
@@ -424,6 +457,7 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
       <p class="panelede">Update these before each bear. The plan changes as you type.</p>
       <section class="card" aria-labelledby="h-troops">
         <div class="card-head"><h2 id="h-troops">1 · Troops <button type="button" class="tip" data-tip="troops" aria-label="Where to find your troops" aria-expanded="false" aria-controls="tipPop">i</button></h2></div>
+        <div class="ocrline"><button type="button" class="ocrbtn" data-ocr="troops">Read a screenshot <span class="exp">Experimental</span></button></div>
         <div class="troops" id="troopGrid"></div>
         <div class="sum-line"><button type="button" class="quiet" id="troopAll" aria-controls="troopGrid" hidden></button><span>Total <span class="mono" id="troopTotal">0</span></span></div>
       </section>
@@ -456,6 +490,7 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
           <label class="f" for="mBuffA">Attack buff during these hits<select id="mBuffA" class="w-m"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
           <label class="f" for="mBuffL">Lethality buff<select id="mBuffL" class="w-m"><option value="">As above</option><option value="0">None</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
         </div>
+        <div class="ocrline"><button type="button" class="ocrbtn" data-ocr="history">Read My Damage History <span class="exp">Experimental</span></button></div>
         <div class="tablewrap mwrap"><table id="mGrid" class="mgrid"></table></div>
         <p class="hint" id="mNote"></p>
         <div class="row"><button id="mApply" type="button" class="primary" hidden>Use these strengths</button><button id="mClear" type="button">Clear all</button><button type="button" data-guide="measure">Step by step</button></div>
@@ -489,6 +524,7 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
         </div>
         <p class="hint">Your rally hits the bear <b id="ownHitsNote">5</b> times before 0:00. Your place in the launch order decides this.</p>
         <h3 class="sub">Rally Bonus <button type="button" class="tip" data-tip="stats" aria-label="Where to find your Rally Bonus" aria-expanded="false" aria-controls="tipPop">i</button></h3>
+        <div class="ocrline"><button type="button" class="ocrbtn" data-ocr="bonus">Read a screenshot <span class="exp">Experimental</span></button></div>
         <p class="hint">Copy these from your Rally Bonus screen, without buffs. The planner uses them for your own rally, where you're the captain.</p>
         <div class="stats" id="statsGrid"></div>
         <div class="row" style="margin-top:8px"><label class="f" for="pitfall">Bear attack bonus %<input id="pitfall" type="number" inputmode="numeric" min="0" max="25" step="5" class="w-s"></label></div>
@@ -535,6 +571,7 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
       <section class="card" aria-labelledby="h-typical">
         <div class="card-head"><h2 id="h-typical">Typical leader stats <button type="button" class="tip" data-tip="typical" aria-label="About typical leader stats" aria-expanded="false" aria-controls="tipPop">i</button></h2></div>
         <p class="hint">The planner uses these for marches into other leaders' rallies, because the captain's stats apply there.</p>
+        <div class="ocrline"><button type="button" class="ocrbtn" data-ocr="typical">Average leaders' screenshots <span class="exp">Experimental</span></button></div>
         <div class="stats" id="tStatsGrid"></div>
         <div class="row" style="margin-top:8px"><button type="button" id="tStatsReset">Reset to average</button></div>
       </section>
@@ -1402,7 +1439,7 @@ function classify(name,rows){
 /* ---------- measuring strengths from your hits ---------- */
 let measured=null,mGridKey='';
 // one row for your own rally (when you lead) and one per leader joining this event
-const mRows=()=>(ensureIds(),[...(S.leading?[{id:'me',name:'You'}]:[]),...S.leaders.filter(l=>l.on!==false).map(l=>({id:l.id,name:l.name||'Leader'}))]);
+const mRows=()=>(ensureIds(),[...(S.leading?[{id:'me',name:'You'}]:[]),...S.leaders.filter(l=>l.on!==false||(S.mGrid?.[l.id]||[]).some(Boolean)).map(l=>({id:l.id,name:l.name||'Leader'}))]);
 const hitNum=v=>{const t=String(v||'').trim(),m=t.match(/^([\d.,]+)\s*([mk])$/i);const n=m?Math.round(parseFloat(m[1].replace(/,/g,''))*(m[2].toLowerCase()==='m'?1e6:1e3)):parseInt(t.replace(/[^\d]/g,''),10);return n>0?n:0};
 function parseHits(txt){   // old pasted hit lists: "Name 5,866,987" per line
   const out=[];
@@ -1486,6 +1523,236 @@ function renderFill(){
     :'These come from the plan showing now. If you changed anything since the bear, check them against the game.';
 }
 $('mFill').addEventListener('click',()=>{$('mPresets').value=S.runPresets||lastText;changed({target:$('mPresets')});renderFill();$('mPresets').focus()});
+/* ---------- read a screenshot (experimental) ----------
+   Tesseract.js runs in the browser from ocr/, so screenshots never leave the device. Each screen has its own reader;
+   everything read goes through a review dialog before it changes anything. */
+const OCR=(()=>{
+  const base=new URL('ocr/',location.href).href;
+  let worker=null,loading=null,onlog=null;
+  const script=()=>new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('The screenshot reader didn\'t load. Check your connection and try again.'));document.head.append(s)});
+  async function get(){
+    if(worker)return worker;
+    if(!loading)loading=(async()=>{await script();worker=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,workerBlobURL:false,logger:m=>onlog&&onlog(m)});return worker})();
+    try{return await loading}catch(e){loading=null;throw e}
+  }
+  // Two copies of the screenshot: grey with the contrast stretched, for dark text on light panels, and a mask of
+  // near-white pixels, for white numbers with dark outlines (My Damage History).
+  async function prep(bmp,scale){
+    const W=Math.round(bmp.width*scale),H=Math.round(bmp.height*scale);
+    const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+    const src=mk(),x=src.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,W,H);
+    const d=x.getImageData(0,0,W,H).data,grey=mk(),mask=mk(),gi=new ImageData(W,H),mi=new ImageData(W,H);
+    const lum=new Uint8Array(W*H);for(let i=0,j=0;j<lum.length;i+=4,j++)lum[j]=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000;
+    const hist=new Uint32Array(256);lum.forEach(v=>hist[v]++);let lo=0,hi=255,acc=0;
+    for(let v=0;v<256;v++){acc+=hist[v];if(acc>lum.length*.02){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>lum.length*.02){hi=v;break}}
+    const k=255/Math.max(1,hi-lo);
+    for(let i=0,j=0;j<lum.length;i+=4,j++){const g=Math.max(0,Math.min(255,(lum[j]-lo)*k));gi.data[i]=gi.data[i+1]=gi.data[i+2]=g;gi.data[i+3]=255;
+      const m=Math.min(d[i],d[i+1],d[i+2])>=232?0:255;mi.data[i]=mi.data[i+1]=mi.data[i+2]=m;mi.data[i+3]=255}
+    grey.getContext('2d').putImageData(gi,0,0);mask.getContext('2d').putImageData(mi,0,0);
+    return {grey,mask,W};
+  }
+  // Screens and crops come in every size. The first pass measures the text; if it's far from about 40px tall,
+  // the screenshot is resized and read again.
+  const textH=d=>{const h=(d.words||[]).filter(w=>w.confidence>60&&/[A-Za-z]{3}/.test(w.text)).map(w=>w.bbox.y1-w.bbox.y0).sort((a,b)=>a-b);return h.length?h[h.length>>1]:0};
+  async function read(file,needMask){
+    const w=await get(),bmp=await createImageBitmap(file);
+    let scale=Math.max(.4,Math.min(3,2600/Math.max(bmp.width,bmp.height)));
+    let p=await prep(bmp,scale),a=(await w.recognize(p.grey)).data;const h=textH(a);
+    if(h&&(h<26||h>64)){scale=Math.max(.3,Math.min(4,scale*40/h));p=await prep(bmp,scale);a=(await w.recognize(p.grey)).data}
+    const b=needMask?(await w.recognize(p.mask)).data:null;
+    return {a,b,W:p.W,bmp,scale};
+  }
+  // A tie-break for one white number: that part of the screenshot alone, enlarged, read with only digits allowed.
+  async function digits(r,box,kind){
+    const w=await get(),s=r.scale,h=(box.y1-box.y0)/s,pad=h*.35,x0=Math.max(0,box.x0/s-pad),y0=Math.max(0,box.y0/s-pad),x1=Math.min(r.bmp.width,box.x1/s+pad),y1=Math.min(r.bmp.height,box.y1/s+pad);
+    const k=60/Math.max(1,y1-y0),c=document.createElement('canvas');c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);
+    const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(r.bmp,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
+    const im=x.getImageData(0,0,c.width,c.height),d=im.data;
+    if(kind==='mask')for(let i=0;i<d.length;i+=4){const m=Math.min(d[i],d[i+1],d[i+2])>=232?0:255;d[i]=d[i+1]=d[i+2]=m}
+    else{let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const v=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000;d[i]=v;if(v<lo)lo=v;if(v>hi)hi=v}
+      const kk=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){const v=255-(d[i]-lo)*kk;d[i]=d[i+1]=d[i+2]=v}}
+    x.putImageData(im,0,0);
+    await w.setParameters({tessedit_char_whitelist:'0123456789,.',tessedit_pageseg_mode:'7'});
+    try{return ocrNum((await w.recognize(c)).data.text)}finally{await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}
+  }
+  return {read,digits,setLog:f=>onlog=f};
+})();
+const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const ocrNear=(t,list)=>{t=String(t).toLowerCase().replace(/[^a-z]/g,'');if(t.length<3)return null;let best=null,bd=9;
+  for(const w of list){const d=lev(t,w);if(d<bd){bd=d;best=w}}return bd<=(best&&best.length>5?2:1)?best:null};
+// A count as the game writes it: 12,577,824. OCR may read the commas as dots or spaces, or add a stray digit in
+// front; fixed says a digit had to be dropped.
+function ocrNum(t){const parts=String(t).replace(/[^\d,. ]/g,' ').trim().split(/[,. ]+/).filter(Boolean);if(!parts.length)return null;
+  if(parts.length===1)return parts[0].length<=9?{n:+parts[0],fixed:false}:null;
+  if(parts.slice(1).some(p=>p.length!==3))return null;return {n:+(parts[0].slice(-3)+parts.slice(1).join('')),fixed:parts[0].length>3}}
+const ocrWords=d=>(d.words||[]).filter(w=>w.text&&w.text.trim());
+const ocrLines=d=>(d.lines||[]).map(l=>({text:l.text.trim(),bbox:l.bbox,conf:l.confidence,words:(l.words||[])}));
+const boxOf=(...ws)=>({x0:Math.min(...ws.map(w=>w.bbox.x0)),y0:Math.min(...ws.map(w=>w.bbox.y0)),x1:Math.max(...ws.map(w=>w.bbox.x1)),y1:Math.max(...ws.map(w=>w.bbox.y1))});
+const TIER_NAMES=['rookie','trained','senior','veteran','hardy','heroic','brave','elite','supreme','apex','truegold'];
+const TYPE_WORDS={infantry:'inf',cavalry:'cav',archer:'arc',archers:'arc'};
+// Troops Preview: a troop name ("Supreme Archer") with its count just below it
+function parseTroops(d){
+  const ws=ocrWords(d),out=[];
+  // a word's box can include the icon beside it, so the text height comes from the smaller words on the screen
+  const hs=ws.filter(w=>/^[A-Za-z]{3,}$/.test(w.text)).map(w=>w.bbox.y1-w.bbox.y0).sort((a,b)=>a-b),hT=hs.length?hs[Math.floor(hs.length*.3)]:30;
+  ws.forEach(w=>{const tier=ocrNear(w.text,TIER_NAMES);if(!tier)return;
+    const h=Math.min(w.bbox.y1-w.bbox.y0,hT*1.3),cy=(w.bbox.y0+w.bbox.y1)/2;
+    const tw=ws.find(v=>v!==w&&v.bbox.x0>w.bbox.x0&&v.bbox.x0<w.bbox.x1+h*3&&Math.abs((v.bbox.y0+v.bbox.y1)/2-cy)<h*.6&&ocrNear(v.text,Object.keys(TYPE_WORDS)));if(!tw)return;
+    const num=ws.filter(v=>/\d/.test(v.text)&&v.bbox.y0>cy&&v.bbox.y0<w.bbox.y1+h*2.5&&Math.abs(v.bbox.x0-w.bbox.x0)<h*1.6).sort((a,b)=>a.bbox.y0-b.bbox.y0)[0];
+    const r=num&&ocrNum(num.text);if(!r)return;
+    out.push({t:TYPE_WORDS[ocrNear(tw.text,Object.keys(TYPE_WORDS))],tier:TIER_NAMES.indexOf(tier)+1,n:r.n,conf:num.confidence,fixed:r.fixed,box:boxOf(w,tw,num)})});
+  return out;
+}
+// Rally Bonus: lines like "Infantry Attack +276.15%". Values have two decimals, so a third digit is a misread %.
+function parseBonus(d){
+  const out={},keys={squads:'sq',squad:'sq',infantry:'inf',cavalry:'cav',archer:'arc',archers:'arc'};
+  for(const l of ocrLines(d)){const words=l.text.split(/\s+/);const ty=ocrNear(words[0],Object.keys(keys)),st=words[1]&&ocrNear(words[1],['attack','lethality']);if(!ty||!st)continue;
+    const rest=l.text.slice(words[0].length+words[1].length+1).replace(/,/g,'.'),m=rest.match(/(\d+)\.(\d{2})(\d?)/);if(!m)continue;
+    (out[keys[ty]]=out[keys[ty]]||{})[st==='attack'?'a':'l']={v:+(m[1]+'.'+m[2]),conf:l.conf,fixed:!!m[3]||m[1].length>3,box:l.bbox}}
+  return out;
+}
+// My Damage History: each row is a damage number, then whose rally it was
+function parseHistory(a,b){
+  const rows=[],seen=new Set(),words=[];
+  const over=(p,q)=>{const ix=Math.max(0,Math.min(p.x1,q.x1)-Math.max(p.x0,q.x0)),iy=Math.max(0,Math.min(p.y1,q.y1)-Math.max(p.y0,q.y0));return ix*iy>.4*Math.min((p.x1-p.x0)*(p.y1-p.y0),(q.x1-q.x0)*(q.y1-q.y0))};
+  for(const w of [...ocrWords(a),...ocrWords(b)]){const i=words.findIndex(v=>over(v.bbox,w.bbox));if(i<0)words.push(w);else if(w.confidence>words[i].confidence)words[i]=w}
+  const head=[...ocrLines(a),...ocrLines(b)].filter(l=>/initiator|damage\s*points|point\s*details/i.test(l.text)).map(l=>l.bbox.y1);
+  const top=head.length?Math.min(...head):0;
+  for(const l of ocrLines(b)){
+    if(l.bbox.y0<top||/total/i.test(l.text))continue;
+    const m=l.text.match(/^[^\d]{0,3}(\d[\d,. ]{6,})/);if(!m)continue;const r=ocrNum(m[1]);if(!r||r.n<100000||seen.has(r.n))continue;seen.add(r.n);
+    const h=l.bbox.y1-l.bbox.y0,cy=(l.bbox.y0+l.bbox.y1)/2,numEnd=l.bbox.x0+(l.bbox.x1-l.bbox.x0)*(m[0].length/Math.max(1,l.text.length));
+    const nw=words.filter(w=>Math.abs((w.bbox.y0+w.bbox.y1)/2-cy)<h*1.2&&w.bbox.x0>numEnd+h*.5&&w.confidence>=50&&/[A-Za-z0-9]{2}/.test(w.text)&&!/^\d[\d,.]*$/.test(w.text)&&w.bbox.y1-w.bbox.y0<h*1.8).sort((x,y)=>x.bbox.x0-y.bbox.x0);
+    const name=nw.map(w=>w.text).join(' ').replace(/[|©®“”"'`~_—–-]+/g,' ').replace(/\s+/g,' ').trim();
+    const numConf=Math.min(...l.words.filter(w=>/\d/.test(w.text)).map(w=>w.confidence),100);
+    // the plain pass may read the same number too; if the two passes disagree, show both
+    const other=ocrWords(a).filter(w=>/\d/.test(w.text)&&Math.abs((w.bbox.y0+w.bbox.y1)/2-cy)<h*.8&&w.bbox.x0<numEnd&&w.bbox.x1>l.bbox.x0).sort((x,y)=>x.bbox.x0-y.bbox.x0).map(w=>w.text).join(' ');
+    const o=other&&ocrNum(other),alt=o&&o.n>=100000&&o.n!==r.n?o.n:null;
+    const dw=l.words.filter(w=>/\d/.test(w.text));
+    const nb=dw.length?boxOf(...dw):l.bbox;
+    rows.push({n:r.n,alt,name,conf:numConf,fixed:r.fixed,box:{x0:nb.x0,y0:nb.y0,y1:nb.y1,x1:Math.max(nb.x1,...nw.map(w=>w.bbox.x1))},numBox:nb})}
+  return rows;
+}
+// best leader for a name read from a screenshot: guild tags and spacing don't count; close spellings do
+function matchLeader(name){
+  const norm=s=>String(s||'').replace(/\[[^\]]*\]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const t=norm(name);if(t.length<2)return null;
+  const own=[S.meName,(Object.keys(store.profiles).find(k=>store.profiles[k]===S)||'').replace(/\(.*\)/,'')].map(norm).filter(x=>x.length>1);
+  const cands=[...(S.leading?own.map(n=>({id:'me',n})):[]),...S.leaders.map(l=>({id:l.id,n:norm(l.name)}))].filter(c=>c.n);
+  let best=null,bs=0;
+  for(const c of cands){const s=t.includes(c.n)||c.n.includes(t)?Math.min(t.length,c.n.length)/Math.max(t.length,c.n.length)*.3+.7:1-lev(t,c.n)/Math.max(t.length,c.n.length);if(s>bs){bs=s;best=c.id}}
+  return bs>=.6?best:null;
+}
+// the part of the screenshot a reading came from, to check it against
+function ocrCrop(r,box){
+  const s=r.scale,h=(box.y1-box.y0)/s,pad=Math.max(6,h*.5);
+  const x0=Math.max(0,box.x0/s-pad),y0=Math.max(0,box.y0/s-pad),x1=Math.min(r.bmp.width,box.x1/s+pad),y1=Math.min(r.bmp.height,box.y1/s+pad);
+  const w=x1-x0,hh=y1-y0,k=Math.min(2,480/w,140/hh),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(hh*k);
+  c.getContext('2d').drawImage(r.bmp,x0,y0,w,hh,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85);
+}
+const OCR_SURE=85;
+
+const OcrUI=(()=>{
+  const dlg=$('ocrDlg'),file=$('ocrFile'),body=$('ocrBody'),go=$('ocrUse');let mode=null,res=null;
+  const KIND={troops:{t:'Troops from a screenshot',many:true,hint:'Pick your <b>Troops Preview</b> screenshot, on the <b>All</b> tab. If your troops need scrolling, pick a screenshot of each part.'},
+    bonus:{t:'Your Rally Bonus from a screenshot',many:false,hint:'Pick a screenshot of <b>Squad Bonus (via Captain)</b> on your Rally Bonus screen.'},
+    typical:{t:'Typical leader stats from screenshots',many:true,hint:'Pick one Rally Bonus screenshot from each leader. The planner averages them and rounds to 10s.'},
+    history:{t:'Hits from My Damage History',many:true,hint:'Pick your <b>My Damage History</b> screenshots. Scroll between them so every hit is in one of them.'}};
+  const exp='<span class="exp">Experimental</span>';
+  function open(m){mode=m;res=null;file.multiple=KIND[m].many;file.value='';file.click()}
+  function show(html,ready){body.innerHTML=html;go.hidden=!ready;if(!dlg.open)dlg.showModal()}
+  const unsure=x=>x.conf<OCR_SURE||x.fixed||x.odd||x.alt!=null;
+  const why=x=>x.alt!=null?`Two readings disagree. Tap the one in the picture: <button type="button" class="pick" data-pick="${x.n}">${fmt(x.n)}</button> <button type="button" class="pick" data-pick="${x.alt}">${fmt(x.alt)}</button>`:x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
+  const check=(x,img)=>unsure(x)?`<figure class="ocrcheck"><img src="${img}" alt="The part of the screenshot this was read from"><figcaption>${why(x)}${x.alt!=null?'':' Check it against the picture.'}</figcaption></figure>`:'';
+  const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox">${n} reading${n===1?' needs':'s need'} a check. ${n===1?'It shows':'Each shows'} the part of the screenshot it came from.</p>`:''};
+  file.addEventListener('change',async()=>{const fs=[...file.files];if(!fs.length)return;const K=KIND[mode];
+    $('ocrTitle').innerHTML=esc(K.t)+' '+exp;
+    const status=t=>show(`<p class="hint">${K.hint}</p><div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
+    let i=0;OCR.setLog(m=>{if(/loading (language|tesseract)/.test(m.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(m.progress*100)});
+      else if(m.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+m.progress)/fs.length)*100)})});
+    status({msg:'Loading the screenshot reader…'});
+    try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],mode==='history'));
+      status({msg:'Checking the numbers…',p:100});const out=mode==='troops'?troopsResult(reads):mode==='history'?await historyResult(reads):bonusResult(reads);show(out.html,out.ok);if(out.after)out.after()}
+    catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`,false)}
+  });
+  const CROP='<p class="warnbox">Is the screenshot cropped? ';
+  function troopsResult(reads){
+    const m=new Map();reads.forEach(r=>parseTroops(r.a).forEach(x=>{const k=x.t+x.tier,o=m.get(k),alt=o&&o.n!==x.n?(o.conf<x.conf?o.n:x.n):o&&o.alt;if(!o||o.conf<x.conf)m.set(k,{...x,alt,img:ocrCrop(r,x.box)});else if(alt!=null)o.alt=alt}));
+    const rows=[...m.values()].sort((a,b)=>b.tier-a.tier||TYPES.indexOf(a.t)-TYPES.indexOf(b.t));
+    if(!rows.length)return {ok:false,html:CROP+'Keep each troop name together with its count, or use the full screen. Also check it\'s the Troops Preview screen, on the All tab.</p>'};
+    return {ok:true,html:`${intro(rows)}<p class="hint">Check each count against the game. Troops that aren't listed here are set to 0.</p>
+      <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow${unsure(x)?' unsure':''}">${check(x,x.img)}<select data-k="tier" data-i="${i}" aria-label="Tier">${Array.from({length:TIERS},(_,k)=>TIERS-k).map(n=>`<option value="${n}"${n===x.tier?' selected':''}>T${n}</option>`).join('')}</select><select data-k="t" data-i="${i}" aria-label="Type">${TYPES.map(t=>`<option value="${t}"${t===x.t?' selected':''}>${TNAME[t]}</option>`).join('')}</select><input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="T${x.tier} ${TNAME[x.t]} count" value="${fmt(x.n)}"></div>`).join('')}</div>`};
+  }
+  const BK=[['sq','Squads'],['inf','Infantry'],['cav','Cavalry'],['arc','Archers']],FIELDS=BK.flatMap(([k,n])=>[[k,'a',n+' attack'],[k,'l',n+' lethality']]);
+  function bonusResult(reads){
+    const got=reads.map(r=>({r,g:parseBonus(r.a)}));
+    if(!got.some(x=>Object.keys(x.g).length))return {ok:false,html:CROP+'Keep each label on the same line as its number, or use the full screen. Also check it\'s the Squad Bonus (via Captain) list.</p>'};
+    const notes=[];
+    if(mode==='bonus'){const g=got[0].g,r=got[0].r,rows=FIELDS.map(([k,s,n])=>{const x=g[k]&&g[k][s];return x?{...x,k,s,n,img:ocrCrop(r,x.box)}:{k,s,n,v:'',conf:0,missing:true}});
+      const miss=rows.filter(x=>x.missing).length;if(miss)notes.push(`${miss} value${miss===1?' wasn\'t':'s weren\'t'} found. Is the screenshot cropped? Fill in what\'s missing from the game, or use the full screen.`);
+      return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}${intro(rows.filter(x=>!x.missing))}<p class="hint">Check each value against the game.</p>
+        <div class="ocrlist">${rows.map(x=>`<div class="ocrrow two${!x.missing&&unsure(x)?' unsure':''}">${x.missing?'':check(x,x.img)}<label for="ob-${x.k}-${x.s}">${x.n} %</label><input type="text" inputmode="decimal" id="ob-${x.k}-${x.s}" data-f="${x.k}.${x.s}" value="${x.v}"></div>`).join('')}</div>`}}
+    // typical: each leader's values, with the doubtful ones shown to check, then the average rounded to 10s
+    const sig=g=>FIELDS.map(([k,s])=>g[k]&&g[k][s]?g[k][s].v:'').join(','),sigs=got.map(x=>sig(x.g)),dup=sigs.filter((x,i)=>sigs.indexOf(x)!==i).length;
+    const vals=[];got.forEach(({r,g},fi)=>{if(sigs.indexOf(sigs[fi])!==fi)return;FIELDS.forEach(([k,s,n])=>{const x=g[k]&&g[k][s];if(x)vals.push({...x,k,s,n,fi,r})})});
+    if(dup)notes.push(`${dup} screenshot${dup===1?' is a copy':'s are copies'} of another one, so ${dup===1?'it\'s':'they\'re'} counted once.`);
+    FIELDS.forEach(([k,s])=>{const vs=vals.filter(x=>x.k===k&&x.s===s),srt=vs.map(x=>x.v).sort((a,b)=>a-b),med=srt[srt.length>>1];vs.forEach(x=>x.odd=med>0&&Math.abs(x.v-med)>med*.4)});
+    const doubt=vals.filter(unsure);doubt.forEach(x=>x.img=ocrCrop(x.r,x.box));res={vals};
+    const short=got.filter(({g})=>FIELDS.some(([k,s])=>!(g[k]&&g[k][s]))).length;if(short)notes.push(`${short} of ${reads.length} screenshots ${short===1?'is':'are'} missing a value. The average uses the values that were found.`);
+    return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}${intro(doubt)}
+      ${doubt.length?`<div class="ocrlist">${doubt.map(x=>`<div class="ocrrow two unsure">${check(x,x.img)}<label for="ov-${vals.indexOf(x)}">Screenshot ${x.fi+1}: ${x.n} %</label><input type="text" inputmode="decimal" id="ov-${vals.indexOf(x)}" data-v="${vals.indexOf(x)}" value="${x.v}"></div>`).join('')}</div>`:''}
+      <p class="hint">The average of ${reads.length-dup} screenshot${reads.length-dup===1?'':'s'}, rounded to 10s. Check it before you use it.</p>
+      <div class="stats ocrstats" id="ocrAvg"></div>`,after:avgTypical};
+  }
+  function avgTypical(){
+    const vals=res.vals;body.querySelectorAll('[data-v]').forEach(e=>{const x=parseFloat(String(e.value).replace(',','.'));vals[+e.dataset.v].v=isFinite(x)?x:NaN});
+    $('ocrAvg').innerHTML='<span></span><span class="th">Attack %</span><span class="th">Lethality %</span>'+BK.map(([k,n])=>`<span>${n}</span>`+['a','l'].map(s=>{const v=vals.filter(x=>x.k===k&&x.s===s&&isFinite(x.v)).map(x=>x.v);
+      return `<input type="text" inputmode="decimal" data-f="${k}.${s}" aria-label="${n} ${s==='a'?'attack':'lethality'} %" value="${v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length/10)*10:''}">`}).join('')).join('');
+  }
+  async function historyResult(reads){
+    // Screenshots overlap when you scroll, so the same row can show up twice, and a misread can change a digit.
+    // Rows from different screenshots with the same leader and at most one digit different are one row.
+    const rows=[],oneOff=(p,q)=>{const a=String(p),b=String(q);return a.length===b.length&&lev(a,b)<=1};
+    reads.forEach((r,fi)=>parseHistory(r.a,r.b).forEach(x=>{x.id=matchLeader(x.name);
+      const o=rows.find(y=>y.fi!==fi&&(y.n===x.n||oneOff(y.n,x.n)&&(y.id===x.id||!y.id||!x.id)));
+      if(!o){rows.push({...x,r,fi});return}
+      if(o.n!==x.n){const keep=x.conf>o.conf?x:o,drop=keep===x?o:x;Object.assign(o,{...keep,r:keep===x?r:o.r,fi:keep===x?fi:o.fi,alt:drop.n,id:o.id||x.id})}}));
+    if(!rows.length)return {ok:false,html:CROP+'Keep each damage number together with the leader\'s name, or use the full screen. Also check it\'s the My Damage History screen.</p>'};
+    // A doubtful number gets two more readings of just that number, cleaned up two different ways. It's settled
+    // only when at least 3 of the 4 readings agree; otherwise it stays flagged with the two likeliest values.
+    for(const x of rows){if(x.alt==null&&x.conf>=OCR_SURE&&!x.fixed)continue;
+      const votes=[x.n,x.alt];for(const k of ['mask','grey']){const t=await OCR.digits(x.r,x.numBox,k).catch(()=>null);votes.push(t&&t.n>=100000?t.n:null)}
+      const tally=new Map();votes.forEach(v=>{if(v!=null)tally.set(v,(tally.get(v)||0)+1)});const top=[...tally].sort((a,b)=>b[1]-a[1]);
+      if(top.length&&top[0][1]>=3){x.n=top[0][0];x.alt=null;x.conf=Math.max(x.conf,OCR_SURE);x.fixed=false}
+      else if(top.length){x.n=top[0][0];x.alt=top[1]&&top[1][0]!==x.n?top[1][0]:(x.alt!=null&&x.alt!==x.n?x.alt:null);if(x.alt==null)x.conf=Math.min(x.conf,OCR_SURE-1)}}
+    const srt=rows.map(x=>x.n).sort((a,b)=>a-b),med=srt[srt.length>>1];
+    rows.forEach(x=>{x.odd=x.n<med/2||x.n>med*2;if(unsure(x)||!x.id)x.img=ocrCrop(x.r,x.box)});
+    const opts=id=>`<option value="">Leave out</option>${S.leading?`<option value="me"${id==='me'?' selected':''}>You</option>`:''}${S.leaders.map(l=>`<option value="${esc(l.id)}"${l.id===id?' selected':''}>${esc(l.name)}</option>`).join('')}`;
+    const unk=rows.filter(x=>!x.id).length;
+    return {ok:true,html:`${intro(rows)}${unk?`<p class="warnbox">${unk} hit${unk===1?'':'s'} didn't match a leader. Pick the leader for each, or leave it out.</p>`:''}
+      <p class="hint">Check each hit and whose rally it was. This replaces the hits in the grid, which keeps up to 5 per leader.</p>
+      <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow hist${unsure(x)||!x.id?' unsure':''}">${unsure(x)?check(x,x.img):!x.id?`<figure class="ocrcheck"><img src="${x.img}" alt="The part of the screenshot this was read from"><figcaption>Whose rally was this?</figcaption></figure>`:''}<input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="Damage" value="${fmt(x.n)}"><select data-k="id" data-i="${i}" aria-label="Whose rally">${opts(x.id)}</select>${!x.id&&x.name?`<span class="hint">Name read as “${esc(x.name)}”</span>`:''}</div>`).join('')}</div>`};
+  }
+  body.addEventListener('input',e=>{if(e.target.dataset.v!=null&&$('ocrAvg'))avgTypical()});
+  body.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const row=b.closest('.ocrrow'),inp=row.querySelector('input');
+    inp.value=fmt(+b.dataset.pick);row.querySelectorAll('[data-pick]').forEach(x=>x.setAttribute('aria-pressed',x===b));inp.dispatchEvent(new Event('input',{bubbles:true}))});
+  go.addEventListener('click',()=>{
+    const v=sel=>[...body.querySelectorAll(sel)];readInputs();
+    if(mode==='troops'){const tr={};for(const t of TYPES)tr[t]=Array(TIERS).fill(0);
+      v('[data-k=n]').forEach(e=>{const i=e.dataset.i,t=body.querySelector(`[data-k=t][data-i="${i}"]`).value,tier=+body.querySelector(`[data-k=tier][data-i="${i}"]`).value,n=hitNum(e.value)||0;tr[t][tier-1]+=n});
+      S.troops=tr}
+    else if(mode==='bonus'||mode==='typical'){const st=mode==='bonus'?S.stats:S.leaderStats;
+      v('[data-f]').forEach(e=>{const [k,s]=e.dataset.f.split('.'),x=parseFloat(String(e.value).replace(',','.'));if(isFinite(x))st[k][s]=x})}
+    else{const g={};v('[data-k=id]').forEach(e=>{if(!e.value)return;const n=hitNum(body.querySelector(`[data-k=n][data-i="${e.dataset.i}"]`).value);if(!n)return;(g[e.value]=g[e.value]||[]).push(fmt(n))});
+      const extra=Object.entries(g).filter(([,a])=>a.length>5);
+      S.mGrid={};for(const [id,a] of Object.entries(g)){S.mGrid[id]=a.slice(0,5);while(S.mGrid[id].length<5)S.mGrid[id].push('')}
+      if(extra.length)setTimeout(()=>{$('mNote').textContent=`The grid holds 5 hits per leader, so ${extra.map(([id,a])=>`${a.length-5} of ${rName(id)}'s`).join(', ')} were left out. `+$('mNote').textContent},0)}
+    dlg.close();renderInputs();renderStats();renderMGrid(true);persist();compute();renderMeasure();
+  });
+  $('ocrCancel').addEventListener('click',()=>dlg.close());
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-ocr]');if(b)open(b.dataset.ocr)});
+  return {open};
+})();
 /* ---------- wiring ---------- */
 let timer=null;
 // Recalculate once typing pauses. On a slow device the pause grows with how long the last recalculation took,

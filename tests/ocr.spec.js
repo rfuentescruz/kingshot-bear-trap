@@ -1,0 +1,112 @@
+// Read a screenshot (experimental): real OCR in the browser on screenshots in tests/fixtures. The troops and Rally
+// Bonus ones are the guide's screenshots at several sizes and crops; My Damage History is a stand-in with made-up
+// names, because the real screen shows players' names.
+const { test, expect } = require('@playwright/test');
+const { open, guild, tab, saved } = require('./helpers');
+const path = require('path');
+test.setTimeout(90000);
+const NAMES = ['Aldric', 'Brannoc', 'Corvina', 'Dagny', 'Eldric', 'Fenna', 'Gorm', 'Hilde'];
+const state = () => { const g = guild(); g.leaders = g.leaders.map((l, i) => ({ ...l, name: NAMES[i] })); g.meName = 'Nines'; return g; };
+
+async function readShots(page, mode, files) {
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(`[data-ocr=${mode}]`)]);
+  await fc.setFiles(files.map(f => path.join(__dirname, 'fixtures', f)));
+  await expect(page.locator('#ocrDlg')).toBeVisible();
+  await page.waitForFunction(() => !document.querySelector('#ocrBody .ocrbar'), null, { timeout: 80000 });
+}
+// each row of the review: its values, and whether it asks for a check
+const reviewRows = page => page.$$eval('#ocrBody .ocrrow', rs => rs.map(r => ({
+  vals: [...r.querySelectorAll('select,input')].map(e => e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.value),
+  label: (r.querySelector('label') || {}).textContent || '', unsure: r.classList.contains('unsure'),
+  img: !!r.querySelector('.ocrcheck img'), picks: [...r.querySelectorAll('[data-pick]')].map(b => +b.dataset.pick) })));
+
+test('troops from a screenshot: every count read, checked in a dialog, then put into Troops', async ({ page }) => {
+  await open(page, state());
+  await expect(page.locator('[data-ocr=troops] .exp')).toHaveText('Experimental');
+  await readShots(page, 'troops', ['troops-small.webp']);
+  await expect(page.locator('#ocrTitle .exp')).toHaveText('Experimental');
+  await expect(page.locator('.ocrpriv')).toHaveText('Screenshots are read on this device and never uploaded.');
+  const rows = (await reviewRows(page)).map(r => r.vals.join(' '));
+  expect(rows).toEqual(['T10 Cavalry 125', 'T9 Infantry 162,014', 'T9 Cavalry 133,340', 'T9 Archers 287,196', 'T5 Archers 125']);
+  await page.click('#ocrUse');
+  await expect(page.locator('#ocrDlg')).toBeHidden();
+  const t = (await saved(page)).profiles.T.troops;
+  expect([t.inf[8], t.cav[8], t.arc[8], t.cav[9], t.arc[4], t.inf[9]]).toEqual([162014, 133340, 287196, 125, 125, 0]);
+});
+
+for (const [file, want] of [['troops-large.webp', 5], ['troops-crop.webp', 2]]) {
+  test(`troops from a ${file.includes('crop') ? 'cropped' : 'large'} screenshot read the same counts`, async ({ page }) => {
+    await open(page, state());
+    await readShots(page, 'troops', [file]);
+    const rows = await reviewRows(page);
+    expect(rows.length).toBe(want);
+    const truth = { 'T10 Cavalry': '125', 'T9 Infantry': '162,014', 'T9 Cavalry': '133,340', 'T9 Archers': '287,196', 'T5 Archers': '125' };
+    for (const r of rows) expect(r.vals[2]).toBe(truth[r.vals[0] + ' ' + r.vals[1]]);
+  });
+}
+
+test('Rally Bonus from a screenshot: all eight values, a misread % fixed and shown to check', async ({ page }) => {
+  await open(page, state());
+  await tab(page, 'setup');
+  await readShots(page, 'bonus', ['bonus.webp']);
+  const rows = await reviewRows(page);
+  expect(rows.map(r => r.vals[0])).toEqual(['62.95', '46.5', '276.15', '208.2', '275.54', '184.52', '393.06', '305.46']);
+  for (const r of rows.filter(r => r.unsure)) expect(r.img).toBe(true);     // every doubtful reading shows its piece of the screenshot
+  await page.click('#ocrUse');
+  const st = (await saved(page)).profiles.T.stats;
+  expect([st.sq.a, st.inf.l, st.arc.l]).toEqual([62.95, 208.2, 305.46]);
+  await expect(page.locator('#sa-arc')).toHaveValue('393.06');
+});
+
+test('a cropped or wrong screenshot says what to do', async ({ page }) => {
+  await open(page, state());
+  await tab(page, 'setup');
+  await readShots(page, 'bonus', ['bonus-crop.webp']);
+  await expect(page.locator('#ocrBody .warnbox').first()).toContainText('4 values weren\'t found. Is the screenshot cropped?');
+  await page.click('#ocrCancel');
+  await tab(page, 'bear');
+  await readShots(page, 'troops', ['wrong-screen.webp']);
+  await expect(page.locator('#ocrBody .warnbox')).toContainText('Is the screenshot cropped? Keep each troop name together with its count');
+  await expect(page.locator('#ocrUse')).toBeHidden();
+});
+
+test('typical leader stats: several leaders averaged and rounded to 10s, a repeated screenshot counted once', async ({ page }) => {
+  await open(page, state());
+  await tab(page, 'setup');
+  await readShots(page, 'typical', ['bonus.webp', 'bonus-crop.webp', 'bonus.webp']);
+  await expect(page.locator('#ocrBody')).toContainText('1 screenshot is a copy of another one, so it\'s counted once.');
+  await expect(page.locator('#ocrBody')).toContainText('The average of 2 screenshots, rounded to 10s.');
+  const avg = await page.$$eval('#ocrAvg input', es => es.map(e => e.value));
+  expect(avg).toEqual(['60', '50', '280', '210', '280', '180', '390', '310']);
+  await page.click('#ocrUse');
+  await expect(page.locator('#ta-arc')).toHaveValue('390');
+});
+
+test('My Damage History: overlapping screenshots give each hit once, matched to its leader, and no misread slips through unflagged', async ({ page }) => {
+  await open(page, state());
+  await tab(page, 'after');
+  await readShots(page, 'history', ['history-top.webp', 'history-bottom.webp']);
+  const truth = [[12577824, 'Aldric'], [12158787, 'You'], [12143554, 'Brannoc'], [11953952, 'Aldric'], [11765127, 'Corvina'], [10415137, 'You'], [9874210, 'Brannoc']];
+  const rows = await reviewRows(page);
+  expect(rows.length).toBe(7);
+  rows.forEach((r, i) => {
+    expect(r.vals[1]).toBe(truth[i][1]);
+    const n = +r.vals[0].replace(/,/g, '');
+    if (n !== truth[i][0]) { expect(r.unsure).toBe(true); expect(r.img).toBe(true); }
+  });
+  // tapping a reading puts it in the box; when neither reading is right, type it
+  for (const [i, r] of rows.entries()) {
+    const row = page.locator('#ocrBody .ocrrow').nth(i);
+    if (r.picks.includes(truth[i][0])) { await row.locator(`[data-pick="${truth[i][0]}"]`).click(); await expect(row.locator(`[data-pick="${truth[i][0]}"]`)).toHaveAttribute('aria-pressed', 'true'); }
+    else if (+r.vals[0].replace(/,/g, '') !== truth[i][0]) await row.locator('input').fill(String(truth[i][0]));
+  }
+  const fixed = await reviewRows(page);
+  expect(fixed.map(r => +r.vals[0].replace(/,/g, ''))).toEqual(truth.map(t => t[0]));
+  await page.click('#ocrUse');
+  const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
+  const grid = (await saved(page)).profiles.T.mGrid;
+  expect(grid[ids.Aldric].slice(0, 2)).toEqual(['12,577,824', '11,953,952']);
+  expect(grid.me.slice(0, 2)).toEqual(['12,158,787', '10,415,137']);
+  expect(grid[ids.Corvina][0]).toBe('11,765,127');
+  await expect(page.locator(`#mGrid input[data-mid="${ids.Brannoc}"][data-n="1"]`)).toHaveValue('9,874,210');
+});
