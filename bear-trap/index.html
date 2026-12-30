@@ -387,6 +387,9 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrpop img{max-width:100%;height:auto;border:2px solid var(--warn);border-radius:6px;align-self:flex-start}
 .opwhy{margin:0;font-size:.88rem;color:var(--warn)}
 .ocrleft{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.ocrsteps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
+.ocrskip{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-size:.9rem;cursor:pointer}
+.ocrdlg .tshots img{max-height:260px}
 .ocrbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .ocrbar span{display:block;height:100%;background:var(--accent);transition:width .2s}
 .ocrlist{display:flex;flex-direction:column;gap:6px}
@@ -1678,13 +1681,41 @@ const OCR_SURE=85;
 
 const OcrUI=(()=>{
   const dlg=$('ocrDlg'),file=$('ocrFile'),body=$('ocrBody'),go=$('ocrUse');let mode=null,res=null;
-  const KIND={troops:{t:'Troops from a screenshot',many:true,hint:'Pick your <b>Troops Preview</b> screenshot, on the <b>All</b> tab. If your troops need scrolling, pick a screenshot of each part.'},
-    bonus:{t:'Your Rally Bonus from a screenshot',many:false,hint:'Pick a screenshot of <b>Squad Bonus (via Captain)</b> on your Rally Bonus screen.'},
-    typical:{t:'Typical leader stats from screenshots',many:true,hint:'Pick one Rally Bonus screenshot from each leader. The planner averages them and rounds to 10s.'},
-    history:{t:'Hits from My Damage History',many:true,hint:'Pick your <b>My Damage History</b> screenshots. Scroll between them so every hit is in one of them.'}};
+  const KIND={troops:{t:'Troops from a screenshot',many:true},
+    bonus:{t:'Your Rally Bonus from a screenshot',many:false},
+    typical:{t:'Typical leader stats from screenshots',many:true},
+    history:{t:'Hits from My Damage History',many:true}};
   const exp='<span class="exp">Experimental</span>';
-  function open(m){mode=m;res=null;file.multiple=KIND[m].many;file.value='';file.click()}
+  // Which screenshots to take, with the game's own screens as examples. It opens before the photo picker, until
+  // the player ticks "Go straight to picking next time" for that screen.
+  const fig=(src,alt,cap)=>`<figure><img src="img/guide-${src}.webp" alt="${alt}" loading="lazy" width="420"><figcaption>${cap}</figcaption></figure>`;
+  const GUIDE={
+    troops:{steps:['Open <b>Troops Preview</b> and stay on the <b>All</b> tab, so troops out on marches count too.','Take a screenshot of the list.','If your troops don\'t all fit, scroll down and take another. Pick them all together.'],
+      figs:[fig('troops','Troops Preview on the All tab, listing each troop with its count','Troops Preview, All tab')]},
+    bonus:{steps:['Start a rally and tap the <b>flag</b> at the top right.','Pick <b>Squad Bonus (via Captain)</b> in the list at the top.','Take a screenshot that shows all eight lines: attack and lethality for Squads, Infantry, Cavalry and Archers.'],
+      figs:[fig('rally-flag','A rally screen with the flag at the top right','Tap the flag'),fig('rally-bonus','The Squad Bonus (via Captain) list with eight attack and lethality lines','Squad Bonus (via Captain)')]},
+    typical:{steps:['Ask each rally leader for a screenshot of their <b>Squad Bonus (via Captain)</b>, with all eight lines showing.','Pick one screenshot per leader, all together. The planner averages them and rounds to 10s.'],
+      figs:[fig('rally-bonus','The Squad Bonus (via Captain) list with eight attack and lethality lines','One per leader')]},
+    history:{steps:['Tap the <b>Hunting Trap</b>, then <b>Rewards</b>, then the notepad next to your rank. My Damage History opens.','Take a screenshot, scroll down, and take another, until you reach the end of the list.','Pick them all together. Screenshots can overlap: each hit counts once.'],
+      figs:[fig('trap-rewards','The Hunting Trap with the Rewards button','Rewards'),fig('damage-ranking','The damage ranking with a notepad next to your rank','The notepad by your rank'),fig('damage-history','My Damage History listing each hit and whose rally it was','My Damage History')]}};
+  const SKIP='kingshot-ocr-skip-guide',skipped=m=>{try{return (JSON.parse(localStorage.getItem(SKIP)||'[]')).includes(m)}catch(e){return false}};
+  function setSkip(m,on){try{const a=JSON.parse(localStorage.getItem(SKIP)||'[]').filter(x=>x!==m);if(on)a.push(m);localStorage.setItem(SKIP,JSON.stringify(a))}catch(e){}}
+  function pick(){file.multiple=KIND[mode].many;file.value='';file.click()}
+  function guide(m){mode=m;res=null;const g=GUIDE[m];
+    $('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
+    show(`<h3 class="sub">Which screenshots</h3><ol class="ocrsteps">${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol>
+      <div class="tshots">${g.figs.join('')}</div>
+      <p class="hint">Full screen or cropped both work, as long as each label stays next to its number.</p>
+      <div class="row"><button type="button" class="primary" id="ocrPick">Pick screenshot${KIND[m].many?'s':''}</button></div>
+      <label class="lf cb ocrskip"><input type="checkbox" id="ocrSkip"${skipped(m)?' checked':''}> Go straight to picking next time</label>`,false);
+    $('ocrPick').focus();
+  }
+  function open(m){mode=m;res=null;if(skipped(m))pick();else guide(m)}
   function show(html,ready){body.innerHTML=html;go.hidden=!ready;if(!dlg.open)dlg.showModal()}
+  // nothing read: a way back to the guide, or another try
+  const retry='<div class="row"><button type="button" id="ocrRetry" class="primary">Pick other screenshots</button><button type="button" id="ocrHow">Which screenshots?</button></div>';
+  body.addEventListener('click',e=>{if(e.target.closest('#ocrPick,#ocrRetry'))pick();else if(e.target.closest('#ocrHow'))guide(mode)});
+  body.addEventListener('change',e=>{if(e.target.id==='ocrSkip')setSkip(mode,e.target.checked)});
   const unsure=x=>x.conf<OCR_SURE||x.fixed||x.odd||x.alt!=null;
   const why=x=>x.alt!=null?'Two readings disagree. Tap the one in the picture.':x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
   // A doubtful reading gets a Check button. Its picture, the readings to tap and the number open in a small popup.
@@ -1694,14 +1725,14 @@ const OcrUI=(()=>{
   const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox ocrleft"><span id="ocrLeft">${n} reading${n===1?' needs':'s need'} a check.</span> <button type="button" class="quiet" data-popnext>Check them one by one</button></p>`:''};
   file.addEventListener('change',async()=>{const fs=[...file.files];if(!fs.length)return;const K=KIND[mode];
     $('ocrTitle').innerHTML=esc(K.t)+' '+exp;
-    const status=t=>show(`<p class="hint">${K.hint}</p><div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
+    const status=t=>show(`<div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
     let i=0;OCR.setLog(m=>{if(/loading (language|tesseract)/.test(m.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(m.progress*100)});
       else if(m.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+m.progress)/fs.length)*100)})});
     status({msg:'Loading the screenshot reader…'});
     pops=[];closePop(false);
     try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],mode==='history'));
-      status({msg:'Checking the numbers…',p:100});const out=mode==='troops'?troopsResult(reads):mode==='history'?await historyResult(reads):bonusResult(reads);show(out.html,out.ok);if(out.after)out.after()}
-    catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`,false)}
+      status({msg:'Checking the numbers…',p:100});const out=mode==='troops'?troopsResult(reads):mode==='history'?await historyResult(reads):bonusResult(reads);show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after()}
+    catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`+retry,false)}
   });
   const CROP='<p class="warnbox">Is the screenshot cropped? ';
   function troopsResult(reads){

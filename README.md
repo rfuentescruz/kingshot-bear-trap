@@ -116,6 +116,8 @@ Everything runs in the browser. There's no server, no build step and no tracking
   - **Typical leader stats** (Setup): one Rally Bonus screenshot from each leader. The planner averages them and rounds to 10s.
   - **My Damage History** (After): one or more screenshots of your hits. The planner matches each hit to a leader by name.
 
+  Before you pick, a short guide shows which screenshots to take, with the game's own screens as examples. Tick **Go straight to picking next time** to skip it. When nothing can be read, **Which screenshots?** brings it back.
+
   Everything read goes into a dialog to check before it changes anything. A reading the planner isn't sure about gets a **Check** button. It opens a small popup with the part of the screenshot the reading came from, and **Check them one by one** steps through them all. Damage numbers are read in more than one way, and if the readings disagree, you tap the one that matches the picture. Screenshots that overlap, from scrolling, give each row once. Crops and any screen size work, as long as each label stays next to its number. If nothing can be read, the dialog asks whether the screenshot is cropped.
 
   The reading happens on your device with [Tesseract.js](https://github.com/naptha/tesseract.js), so screenshots are never uploaded. The first use downloads about 6 MB, and the browser keeps it after that.

@@ -10,7 +10,8 @@ const NAMES = ['Aldric', 'Brannoc', 'Corvina', 'Dagny', 'Eldric', 'Fenna', 'Gorm
 const state = () => { const g = guild(); g.leaders = g.leaders.map((l, i) => ({ ...l, name: NAMES[i] })); g.meName = 'Nines'; return g; };
 
 async function readShots(page, mode, files) {
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(`[data-ocr=${mode}]`)]);
+  await page.click(`[data-ocr=${mode}]`);                 // the guide to which screenshots opens first
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ocrPick')]);
   await fc.setFiles(files.map(f => path.join(__dirname, 'fixtures', f)));
   await expect(page.locator('#ocrDlg')).toBeVisible();
   await page.waitForFunction(() => !document.querySelector('#ocrBody .ocrbar'), null, { timeout: 80000 });
@@ -140,4 +141,32 @@ test('real My Damage History screenshots: every name matched (ø included), and 
   expect(rows.map(r => r.vals[1])).toEqual(truth.map(t => t[1]));
   rows.forEach((r, i) => { if (+r.vals[0].replace(/,/g, '') !== truth[i][0]) expect(r.unsure, `row ${i}`).toBe(true); });
   await expect(page.locator('#ocrBody .warnbox', { hasText: 'didn\'t match a leader' })).toHaveCount(0);
+});
+
+test('the guide says which screenshots to take before picking them, can be skipped next time, and comes back when nothing reads', async ({ page }) => {
+  await open(page, state());
+  await tab(page, 'after');
+  await page.click('[data-ocr=history]');
+  await expect(page.locator('#ocrDlg')).toBeVisible();
+  await expect(page.locator('#ocrBody .ocrsteps li')).toHaveCount(3);
+  await expect(page.locator('#ocrBody .ocrsteps li').first()).toContainText('Tap the Hunting Trap, then Rewards');
+  await expect(page.locator('#ocrBody .tshots img')).toHaveCount(3);
+  await expect(page.locator('#ocrPick')).toBeFocused();
+  await expect(page.locator('#ocrUse')).toBeHidden();
+  await page.check('#ocrSkip');
+  await page.click('#ocrCancel');
+  // skipped: the photo picker opens straight away
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-ocr=history]')]);
+  await fc.setFiles(path.join(__dirname, 'fixtures', 'wrong-screen.webp'));
+  await page.waitForFunction(() => !document.querySelector('#ocrBody .ocrbar'), null, { timeout: 80000 });
+  await expect(page.locator('#ocrBody .warnbox')).toContainText('Is the screenshot cropped?');
+  await page.click('#ocrHow');
+  await expect(page.locator('#ocrBody .ocrsteps')).toBeVisible();
+  await expect(page.locator('#ocrSkip')).toBeChecked();
+  // other screens keep their own guide
+  await page.click('#ocrCancel');
+  await tab(page, 'bear');
+  await page.click('[data-ocr=troops]');
+  await expect(page.locator('#ocrBody .ocrsteps li').first()).toContainText('Open Troops Preview and stay on the All tab');
+  await expect(page.locator('#ocrBody .tshots img')).toHaveCount(1);
 });
