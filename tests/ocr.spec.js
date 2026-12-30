@@ -18,7 +18,7 @@ async function readShots(page, mode, files) {
 const reviewRows = page => page.$$eval('#ocrBody .ocrrow', rs => rs.map(r => ({
   vals: [...r.querySelectorAll('select,input')].map(e => e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.value),
   label: (r.querySelector('label') || {}).textContent || '', unsure: r.classList.contains('unsure'),
-  img: !!r.querySelector('.ocrcheck img'), picks: [...r.querySelectorAll('[data-pick]')].map(b => +b.dataset.pick) })));
+  chk: !!r.querySelector('.chk') })));
 
 test('troops from a screenshot: every count read, checked in a dialog, then put into Troops', async ({ page }) => {
   await open(page, state());
@@ -51,7 +51,7 @@ test('Rally Bonus from a screenshot: all eight values, a misread % fixed and sho
   await readShots(page, 'bonus', ['bonus.webp']);
   const rows = await reviewRows(page);
   expect(rows.map(r => r.vals[0])).toEqual(['62.95', '46.5', '276.15', '208.2', '275.54', '184.52', '393.06', '305.46']);
-  for (const r of rows.filter(r => r.unsure)) expect(r.img).toBe(true);     // every doubtful reading shows its piece of the screenshot
+  for (const r of rows.filter(r => r.unsure)) expect(r.chk).toBe(true);     // every doubtful reading has a Check button
   await page.click('#ocrUse');
   const st = (await saved(page)).profiles.T.stats;
   expect([st.sq.a, st.inf.l, st.arc.l]).toEqual([62.95, 208.2, 305.46]);
@@ -92,14 +92,30 @@ test('My Damage History: overlapping screenshots give each hit once, matched to 
   rows.forEach((r, i) => {
     expect(r.vals[1]).toBe(truth[i][1]);
     const n = +r.vals[0].replace(/,/g, '');
-    if (n !== truth[i][0]) { expect(r.unsure).toBe(true); expect(r.img).toBe(true); }
+    if (n !== truth[i][0]) { expect(r.unsure).toBe(true); expect(r.chk).toBe(true); }
   });
-  // tapping a reading puts it in the box; when neither reading is right, type it
-  for (const [i, r] of rows.entries()) {
-    const row = page.locator('#ocrBody .ocrrow').nth(i);
-    if (r.picks.includes(truth[i][0])) { await row.locator(`[data-pick="${truth[i][0]}"]`).click(); await expect(row.locator(`[data-pick="${truth[i][0]}"]`)).toHaveAttribute('aria-pressed', 'true'); }
-    else if (+r.vals[0].replace(/,/g, '') !== truth[i][0]) await row.locator('input').fill(String(truth[i][0]));
+  // Check them one by one: a small popup per doubtful row with its piece of the screenshot. Tapping the right
+  // reading moves on; when neither is right, type it and tap Looks right. Escape closes only the popup.
+  const unsure = rows.filter(r => r.unsure).length;
+  await page.click('[data-popnext]');
+  const pop = page.locator('#ocrPop');
+  await expect(pop).toBeVisible();
+  await expect(pop.locator('img')).toHaveCount(1);
+  await expect(pop.locator('.ophead b')).toHaveText(new RegExp(`^Check \\d+ of ${rows.filter(r => r.chk).length}$`));
+  await page.keyboard.press('Escape');
+  await expect(pop).toBeHidden();
+  await expect(page.locator('#ocrDlg')).toBeVisible();
+  await page.click('[data-popnext]');
+  for (let k = 0; k < unsure; k++) {
+    await expect(pop).toBeVisible();
+    const i = await page.$$eval('#ocrBody .ocrrow', rs => rs.findIndex(r => r.classList.contains('popped')));
+    const pick = pop.locator(`[data-pick="${truth[i][0]}"]`);
+    if (await pick.count()) await pick.click();
+    else { await pop.locator('#opIn').fill(String(truth[i][0])); await pop.locator('#opOk').click(); }
   }
+  await expect(pop).toBeHidden();
+  await expect(page.locator('#ocrLeft')).toHaveText('All checked.');
+  await expect(page.locator('#ocrUse')).toBeFocused();
   const fixed = await reviewRows(page);
   expect(fixed.map(r => +r.vals[0].replace(/,/g, ''))).toEqual(truth.map(t => t[0]));
   await page.click('#ocrUse');

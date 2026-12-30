@@ -372,18 +372,26 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrdlg::backdrop{background:rgba(10,20,40,.45)}
 .ocrdlg h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 #ocrBody{display:flex;flex-direction:column;gap:10px}
-.ocrrow.two{grid-template-columns:minmax(0,1fr) 120px}
-.ocrcheck{grid-column:1/-1;margin:4px 0 0;display:flex;flex-direction:column;gap:4px}
-.ocrcheck img{max-width:100%;height:auto;align-self:flex-start;border:2px solid var(--warn);border-radius:6px}
-.ocrcheck figcaption{font-size:.82rem;color:var(--warn);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ocrrow.two{grid-template-columns:minmax(0,1fr) 120px 64px}
 .pick{min-height:var(--tap);padding:4px 12px;font-family:var(--mono,monospace)}
 .pick[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
-.ocrrow.unsure input{border-color:var(--warn)}
+.ocrrow.unsure input,.ocrrow.unsure select[data-k=id]{border-color:var(--warn)}
+.chk{order:9;grid-column:-2;padding:4px 6px;min-width:0;font-size:.85rem;border-color:var(--warn);color:var(--warn);font-weight:700}
+.ocrrow.checked .chk{border-color:var(--good);color:var(--good)}
+.ocrrow.popped{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+#ocrDlg{position:fixed}
+.ocrpop{position:absolute;z-index:5;background:var(--surface);border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ocrpop[hidden]{display:none}
+.ophead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opx{min-width:var(--tap);padding:0;border:0;background:none;font-size:1rem}
+.ocrpop img{max-width:100%;height:auto;border:2px solid var(--warn);border-radius:6px;align-self:flex-start}
+.opwhy{margin:0;font-size:.88rem;color:var(--warn)}
+.ocrleft{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .ocrbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .ocrbar span{display:block;height:100%;background:var(--accent);transition:width .2s}
 .ocrlist{display:flex;flex-direction:column;gap:6px}
-.ocrrow{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(0,1.2fr);gap:6px;align-items:center}
-.ocrrow.hist{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ocrrow{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(0,1.2fr) 64px;gap:6px;align-items:center}
+.ocrrow.hist{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px}
 .ocrrow.hist .hint{grid-column:1/-1;margin-top:-4px;font-size:.8rem}
 .ocrrow.odd input{border-color:var(--warn)}
 .ocrstats{grid-template-columns:80px repeat(2,minmax(0,1fr))}
@@ -412,6 +420,7 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 <dialog id="ocrDlg" class="ocrdlg" aria-labelledby="ocrTitle">
   <div class="ocrhead"><h2 id="ocrTitle">Read a screenshot</h2></div>
   <div id="ocrBody"></div>
+  <div id="ocrPop" class="ocrpop" role="dialog" aria-label="Check a reading" hidden></div>
   <p class="hint ocrpriv">Screenshots are read on this device and never uploaded.</p>
   <div class="row ocrfoot"><button type="button" class="primary" id="ocrUse" hidden>Use these</button><button type="button" id="ocrCancel">Cancel</button></div>
 </dialog>
@@ -1662,15 +1671,19 @@ const OcrUI=(()=>{
   function open(m){mode=m;res=null;file.multiple=KIND[m].many;file.value='';file.click()}
   function show(html,ready){body.innerHTML=html;go.hidden=!ready;if(!dlg.open)dlg.showModal()}
   const unsure=x=>x.conf<OCR_SURE||x.fixed||x.odd||x.alt!=null;
-  const why=x=>x.alt!=null?`Two readings disagree. Tap the one in the picture: <button type="button" class="pick" data-pick="${x.n}">${fmt(x.n)}</button> <button type="button" class="pick" data-pick="${x.alt}">${fmt(x.alt)}</button>`:x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
-  const check=(x,img)=>unsure(x)?`<figure class="ocrcheck"><img src="${img}" alt="The part of the screenshot this was read from"><figcaption>${why(x)}${x.alt!=null?'':' Check it against the picture.'}</figcaption></figure>`:'';
-  const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox">${n} reading${n===1?' needs':'s need'} a check. ${n===1?'It shows':'Each shows'} the part of the screenshot it came from.</p>`:''};
+  const why=x=>x.alt!=null?'Two readings disagree. Tap the one in the picture.':x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
+  // A doubtful reading gets a Check button. Its picture, the readings to tap and the number open in a small popup.
+  let pops=[];
+  const check=(x,img,q)=>{const i=pops.push({img,why:q||why(x),picks:x.alt!=null?[x.n,x.alt]:[]})-1;
+    return `<button type="button" class="chk" data-pop="${i}" aria-haspopup="dialog">Check</button>`};
+  const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox ocrleft"><span id="ocrLeft">${n} reading${n===1?' needs':'s need'} a check.</span> <button type="button" class="quiet" data-popnext>Check them one by one</button></p>`:''};
   file.addEventListener('change',async()=>{const fs=[...file.files];if(!fs.length)return;const K=KIND[mode];
     $('ocrTitle').innerHTML=esc(K.t)+' '+exp;
     const status=t=>show(`<p class="hint">${K.hint}</p><div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
     let i=0;OCR.setLog(m=>{if(/loading (language|tesseract)/.test(m.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(m.progress*100)});
       else if(m.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+m.progress)/fs.length)*100)})});
     status({msg:'Loading the screenshot reader…'});
+    pops=[];closePop(false);
     try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],mode==='history'));
       status({msg:'Checking the numbers…',p:100});const out=mode==='troops'?troopsResult(reads):mode==='history'?await historyResult(reads):bonusResult(reads);show(out.html,out.ok);if(out.after)out.after()}
     catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`,false)}
@@ -1731,11 +1744,48 @@ const OcrUI=(()=>{
     const unk=rows.filter(x=>!x.id).length;
     return {ok:true,html:`${intro(rows)}${unk?`<p class="warnbox">${unk} hit${unk===1?'':'s'} didn't match a leader. Pick the leader for each, or leave it out.</p>`:''}
       <p class="hint">Check each hit and whose rally it was. This replaces the hits in the grid, which keeps up to 5 per leader.</p>
-      <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow hist${unsure(x)||!x.id?' unsure':''}">${unsure(x)?check(x,x.img):!x.id?`<figure class="ocrcheck"><img src="${x.img}" alt="The part of the screenshot this was read from"><figcaption>Whose rally was this?</figcaption></figure>`:''}<input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="Damage" value="${fmt(x.n)}"><select data-k="id" data-i="${i}" aria-label="Whose rally">${opts(x.id)}</select>${!x.id&&x.name?`<span class="hint">Name read as “${esc(x.name)}”</span>`:''}</div>`).join('')}</div>`};
+      <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow hist${unsure(x)||!x.id?' unsure':''}">${unsure(x)||!x.id?check(x,x.img,!unsure(x)?'Whose rally was this?':''):''}<input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="Damage" value="${fmt(x.n)}"><select data-k="id" data-i="${i}" aria-label="Whose rally">${opts(x.id)}</select>${!x.id&&x.name?`<span class="hint">Name read as “${esc(x.name)}”</span>`:''}</div>`).join('')}</div>`};
   }
   body.addEventListener('input',e=>{if(e.target.dataset.v!=null&&$('ocrAvg'))avgTypical()});
-  body.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const row=b.closest('.ocrrow'),inp=row.querySelector('input');
-    inp.value=fmt(+b.dataset.pick);row.querySelectorAll('[data-pick]').forEach(x=>x.setAttribute('aria-pressed',x===b));inp.dispatchEvent(new Event('input',{bubbles:true}))});
+  const pop=$('ocrPop');let popAt=-1;
+  const left=()=>[...body.querySelectorAll('.ocrrow.unsure')];
+  function openPop(row){
+    const i=+row.querySelector('[data-pop]').dataset.pop,d=pops[i],inp=row.querySelector('input'),s0=row.querySelector('select[data-k=id]'),sel=s0&&!s0.value?s0:null,all=[...body.querySelectorAll('.ocrrow [data-pop]')].map(b=>b.closest('.ocrrow'));
+    popAt=i;row.classList.add('popped');
+    pop.innerHTML=`<div class="ophead"><b>Check ${all.indexOf(row)+1} of ${all.length}</b><button type="button" class="opx" aria-label="Close">✕</button></div>
+      <img src="${d.img}" alt="The part of the screenshot this was read from"><p class="opwhy">${esc(d.why)}</p>
+      ${d.picks.length?`<div class="row oppicks">${d.picks.map(n=>`<button type="button" class="pick" data-pick="${n}">${fmt(n)}</button>`).join('')}</div>`:''}
+      ${inp?`<label class="f" for="opIn">${esc(row.querySelector('label')?row.querySelector('label').textContent:inp.getAttribute('aria-label')||'Number')}<input id="opIn" type="text" inputmode="${inp.inputMode||'numeric'}" value="${esc(inp.value)}"></label>`:''}
+      ${sel?`<label class="f" for="opSel">Whose rally<select id="opSel">${sel.innerHTML}</select></label>`:''}
+      <div class="row"><button type="button" class="primary" id="opOk">Looks right</button></div>`;
+    if(sel)$('opSel').value=sel.value;
+    pop.hidden=false;
+    const dr=dlg.getBoundingClientRect(),rr=row.getBoundingClientRect(),w=Math.min(340,dr.width-24);
+    pop.style.width=w+'px';pop.style.left=Math.max(12,rr.right-dr.left-w)+'px';
+    // below the row when it fits in the dialog, otherwise above it; then scroll the dialog so all of it shows
+    const ph=pop.offsetHeight,below=dr.bottom-rr.bottom,above=rr.top-dr.top;
+    pop.style.top=((below<ph+8&&above>ph+8)?rr.top-dr.top+dlg.scrollTop-ph-4:rr.bottom-dr.top+dlg.scrollTop+4)+'px';
+    const pr=pop.getBoundingClientRect(),bot=Math.min(dr.bottom,innerHeight);if(pr.bottom>bot)dlg.scrollTop+=pr.bottom-bot+12;else if(pr.top<dr.top)dlg.scrollTop-=dr.top-pr.top+12;
+    (pop.querySelector('.pick')||$('opIn')||$('opSel')||$('opOk')).focus({preventScroll:true});
+  }
+  function closePop(focus){if(pop.hidden)return;pop.hidden=true;const r=body.querySelector('.ocrrow.popped');if(r){r.classList.remove('popped');if(focus)r.querySelector('[data-pop]').focus()}popAt=-1}
+  function confirm(){const row=body.querySelector('.ocrrow.popped');if(!row)return;
+    row.classList.remove('unsure');row.classList.add('checked');const b=row.querySelector('[data-pop]');b.textContent='✓';b.setAttribute('aria-label','Checked. Check again');
+    const n=left().length,l=$('ocrLeft');if(l){l.textContent=n?`${n} reading${n===1?' needs':'s need'} a check.`:'All checked.';if(!n)l.nextElementSibling&&l.nextElementSibling.remove()}
+    closePop(false);const next=left()[0];if(next)openPop(next);else go.focus()}
+  body.addEventListener('click',e=>{const c=e.target.closest('[data-pop]');if(c){const r=c.closest('.ocrrow');if(r.classList.contains('popped'))closePop(true);else{closePop(false);openPop(r)}return}
+    if(e.target.closest('[data-popnext]')){const r=left()[0];if(r){closePop(false);openPop(r)}}});
+  pop.addEventListener('input',e=>{const row=body.querySelector('.ocrrow.popped');if(!row||e.target.id!=='opIn')return;const inp=row.querySelector('input');inp.value=e.target.value;inp.dispatchEvent(new Event('input',{bubbles:true}));
+    pop.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed','false'))});
+  pop.addEventListener('change',e=>{const row=body.querySelector('.ocrrow.popped');if(row&&e.target.id==='opSel')row.querySelector('select[data-k=id]').value=e.target.value});
+  pop.addEventListener('click',e=>{e.stopPropagation();
+    if(e.target.closest('.opx'))return closePop(true);
+    const b=e.target.closest('[data-pick]');if(b){const v=fmt(+b.dataset.pick);$('opIn').value=v;$('opIn').dispatchEvent(new Event('input',{bubbles:true}));b.setAttribute('aria-pressed','true');return confirm()}
+    if(e.target.closest('#opOk'))confirm()});
+  pop.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opIn'){e.preventDefault();confirm()}});
+  dlg.addEventListener('cancel',e=>{if(!pop.hidden){e.preventDefault();closePop(true)}});
+  dlg.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('#ocrPop,[data-pop],[data-popnext]'))closePop(false)});
+  dlg.addEventListener('close',()=>closePop(false));
   go.addEventListener('click',()=>{
     const v=sel=>[...body.querySelectorAll(sel)];readInputs();
     if(mode==='troops'){const tr={};for(const t of TYPES)tr[t]=Array(TIERS).fill(0);
