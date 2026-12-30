@@ -69,6 +69,8 @@ button.ghost{background:transparent;border-color:transparent;color:var(--muted);
 button.quiet{background:none;border-color:transparent;color:var(--accent);padding-inline:8px}
 .seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:var(--sunk);color:var(--muted);flex:1;white-space:nowrap}
+.rhint{font-weight:400;font-size:.85rem;opacity:.85}
+.rhint:empty{display:none}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
 /* troop grid: one row per tier, only the tiers you have unless Show all tiers */
 .troops{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center}
@@ -297,8 +299,21 @@ header h1 .h1sub{color:var(--muted);font-weight:600}
 .guidecard>div{display:flex;flex-direction:column;gap:2px}
 /* Rallies this bear: a row per rally in launch order, tap to open */
 .rlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.rrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line);background:var(--surface)}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) auto;position:relative;align-items:center;border-top:1px solid var(--line);background:var(--surface)}
 .rrow:first-child{border-top:0}
+.rlist.drag .rrow{grid-template-columns:34px minmax(0,1fr) auto}
+.rgrip{align-self:stretch;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;color:var(--muted);user-select:none;-webkit-user-select:none}
+.rgrip::before{content:"⠿";font-size:1.25rem;line-height:1}
+.rgrip:hover{color:var(--ink);background:var(--sunk)}
+.rlist.drag .rmain{padding-left:2px}
+.rrow.dragging{opacity:.4}
+body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.rrow.drop-into,.rrow.drop-off{background:color-mix(in srgb,var(--accent) 12%,var(--surface));box-shadow:inset 3px 0 0 var(--accent)}
+.rrow.drop-before{box-shadow:inset 0 3px 0 var(--accent)}
+.rrow.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
+.rrow.moved{animation:rmoved .9s ease-out}
+@keyframes rmoved{from{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}}
+.rghost{position:fixed;z-index:60;transform:translate(-10%,calc(-100% - 22px));display:flex;flex-direction:column;pointer-events:none;background:var(--navy);color:#fff;font-weight:600;padding:8px 14px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap}
 .rrow.with{border-top-style:dashed}
 .rrow.open{background:var(--sunk)}
 .rmain{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:0;border-radius:0;background:none;padding:8px 10px;min-height:58px;font-weight:400;color:var(--ink)}
@@ -416,7 +431,7 @@ header h1 .h1sub{color:var(--muted);font-weight:600}
       <section class="card" id="ralliesCard" aria-labelledby="h-rallies">
         <div class="card-head"><h2 id="h-rallies">2 · Rallies this bear <button type="button" class="tip" data-tip="leaders" aria-label="About the rallies list" aria-expanded="false" aria-controls="tipPop">i</button></h2><span class="hint" id="rCount"></span></div>
         <p class="hint" id="rLede"></p>
-        <div id="rWrap"><ul class="rlist" id="rallies"></ul>
+        <div id="rWrap"><ul class="rlist" id="rallies"></ul><p class="vh" id="rLive" aria-live="polite"></p>
         <div class="rout" id="rOut"></div></div>
         <div class="row"><button id="addLeader" type="button">Add leader</button></div>
       </section>
@@ -651,6 +666,7 @@ function renderLeaders(){
   ensureIds();const {rows,out}=rallyRows(),rot=S.mode==='rot';
   rSig=S.mode+'|'+rows.map(r=>r.id+(r.with?'+':'')+r.slot).join(',')+'|'+out.join(',')+'|'+S.leaders.length;
   if(rOpen&&!rows.some(r=>r.id===rOpen))rOpen=null;
+  host.classList.toggle('drag',rot);
   host.innerHTML=rows.map((r,ri)=>{
     const me=r.id==='me',i=S.leaders.findIndex(l=>l.id===r.id),l=me?null:S.leaders[i],open=rOpen===r.id,did=me?'rd-me':`rd-${i}`;
     const prev=rows[ri-1],inRow=rows.filter(x=>x.slot===r.slot&&r.slot>=0).length>1;
@@ -667,6 +683,7 @@ function renderLeaders(){
         <label class="lf cb rot-only"${rot?'':' hidden'}><input type="checkbox" id="le-${i}"${l.early?' checked':''}><span>Fills early <span class="hint">(full within a minute, so rotating marches skip it)</span></span></label>
       </div>`;
     return `<li class="rrow${open?' open':''}${r.with?' with':''}${me?' me':''}" data-id="${esc(r.id)}" data-slot="${r.slot}">
+      ${rot?`<span class="rgrip" title="Drag to move ${esc(rName(r.id))}" aria-hidden="true"></span>`:''}
       <button type="button" class="rmain" aria-expanded="${open}" aria-controls="${did}">
         <span class="rtime mono">${r.with?'<span class="vh">Same time, </span>':''}${rowTime(r)}</span>
         <span class="rwho"><span class="rname">${esc(rName(r.id))}</span><span class="rsub">${esc(rowSub(r.id))}</span></span>
@@ -680,7 +697,7 @@ function renderLeaders(){
     +(rDel?`<span class="rundo" role="status">Removed ${esc(rDel.l.name||'leader')} <button type="button" class="quiet" id="rUndo">Undo</button></span>`:'');
   const on=rows.filter(r=>r.id!=='me').length;
   $('rCount').textContent=S.leaders.length?`${on} of ${S.leaders.length} leaders joining`:'';
-  $('rLede').textContent=rot?'In launch order. Tap a rally to change its strength, cap or place in the order; the switch says whether that leader is in this bear.':'Every rally opens at 30:00. Tap one to change its strength or cap.';
+  $('rLede').textContent=rot?'In launch order. Drag ⠿ to move a rally: onto another to open together, between two for a time of its own. Tap a rally to edit it; the switch says whether that leader is in this bear.':'Every rally opens at 30:00. Tap one to change its strength or cap.';
 }
 // typing in the list only updates the rows' summaries; a redraw waits until the rows themselves change
 function refreshRows(){
@@ -985,6 +1002,15 @@ function moveRally(id,how){
   else if(how==='with'){const t=alone?si-1:si;if(t>=0&&slots[t])slots[t].push(id);else ins(0,[id])}
   else if(how==='own')ins(alone?si:si+1,[id]);
   setSlots(slots,off,out);
+}
+// a drop from dragging: {gap:k} a slot of its own before slot k (as listed now), {into:s} opens with slot s,
+// {off:true} no set time. Returns false when it changes nothing.
+function dropRally(id,t){
+  const o=orderSlots(),si=o.slots.findIndex(x=>x.includes(id)),alone=si>=0&&o.slots[si].length===1,adj=k=>alone&&k>si?k-1:k;
+  if(t.into!==undefined&&t.into===si||t.gap!==undefined&&alone&&(t.gap===si||t.gap===si+1)||t.off&&si<0)return false;
+  const {slots,off,out}=pluckOrder(id);
+  if(t.off)off.push(id);else if(t.into!==undefined)slots[adj(t.into)].push(id);else{const k=adj(t.gap);slots.splice(k,0,[id]);slots.empties.splice(k,0,null)}
+  setSlots(slots,off,out);return true;
 }
 function orderChanged(){applyOrder();renderLeaders();renderMGrid();persist();compute();renderMeasure()}
 
@@ -1489,6 +1515,49 @@ $('rOut').addEventListener('click',e=>{
   const c=e.target.closest('[data-in]');if(!c)return;readInputs();const l=S.leaders.find(l=>l.id===c.dataset.in);if(!l)return;
   l.on=true;if(Array.isArray(S.order))orderRejoin(l.id);orderChanged();
   const r=$('rallies').querySelector(`.rrow[data-id="${CSS.escape(l.id)}"] .jtog`);if(r)r.focus({preventScroll:true})});
+// Drag ⠿ to reorder: the middle of a row opens together with it, its top or bottom edge makes a time of its own;
+// the rows without a set time take a leader off the timer. Pointer events, so mouse, pen and touch all work.
+(function(){
+  const host=$('rallies');let d=null;
+  const clear=()=>host.querySelectorAll('.drop-into,.drop-before,.drop-after,.drop-off').forEach(e=>e.classList.remove('drop-into','drop-before','drop-after','drop-off'));
+  function target(y){
+    const rows=[...host.querySelectorAll('.rrow')],timed=rows.filter(r=>r.dataset.slot!=='-1'),offR=rows.filter(r=>r.dataset.slot==='-1');
+    const N=timed.length?+timed[timed.length-1].dataset.slot+1:0;
+    if(!rows.length)return null;
+    if(y<rows[0].getBoundingClientRect().top)return {gap:0,mark:timed[0]?[timed[0],'drop-before']:null};
+    for(const r of rows){const b=r.getBoundingClientRect();if(y<b.top||y>b.bottom)continue;
+      const rel=(y-b.top)/b.height,sl=+r.dataset.slot;
+      if(sl<0){if(r===offR[0]&&rel<.3)return {gap:N,mark:timed.length?[timed[timed.length-1],'drop-after']:[r,'drop-before']};return {off:true,mark:'off'}}
+      const first=!r.classList.contains('with'),nx=r.nextElementSibling,last=!nx||nx.dataset.slot!==r.dataset.slot;
+      if(rel<.3&&first)return {gap:sl,mark:[r,'drop-before']};
+      if(rel>.7&&last)return {gap:sl+1,mark:[r,'drop-after']};
+      return {into:sl,mark:'into'}}
+    return offR.length?{off:true,mark:'off'}:{gap:N,mark:[timed[timed.length-1],'drop-after']};
+  }
+  function show(t){clear();if(!t)return;
+    if(t.mark==='off')host.querySelectorAll('.rrow[data-slot="-1"]').forEach(r=>r.classList.add('drop-off'));
+    else if(t.mark==='into')host.querySelectorAll(`.rrow[data-slot="${t.into}"]`).forEach(r=>r.classList.add('drop-into'));
+    else if(t.mark)t.mark[0].classList.add(t.mark[1]);
+    const into=t.into!==undefined&&[...host.querySelectorAll(`.rrow[data-slot="${t.into}"] .rname`)].map(e=>e.textContent).filter(n=>n!==d.name);
+    d.hint.textContent=t.off?'no set time':into?(into.length?'with '+into.join(', '):'stays put'):'own time';}
+  function frame(){if(!d)return;const m=70,v=d.y<m?-(m-d.y)/4:d.y>innerHeight-m-d.bottom?(d.y-(innerHeight-m-d.bottom))/4:0;
+    if(v&&d.on){scrollBy(0,v);d.t=target(d.y);show(d.t)}d.raf=requestAnimationFrame(frame)}
+  function end(drop){if(!d)return;cancelAnimationFrame(d.raf);const {id,t,on,row,ghost}=d;d=null;clear();ghost.remove();row.classList.remove('dragging');document.body.classList.remove('rdragging');
+    if(!drop||!on||!t)return;readInputs();if(!dropRally(id,t))return;orderChanged();
+    const r=rallyRows().rows.find(x=>x.id===id);
+    $('rLive').textContent=`${rName(id)}: `+(!r||r.slot<0?'no set time':`opens at ${rowTime(r)}`+(rallyRows().rows.filter(x=>x.slot===r.slot).length>1?' with others':''));
+    const li=host.querySelector(`.rrow[data-id="${CSS.escape(id)}"]`);if(li){li.classList.add('moved');setTimeout(()=>li.classList.remove('moved'),900)}}
+  host.addEventListener('pointerdown',e=>{const g=e.target.closest('.rgrip');if(!g||e.button>0)return;e.preventDefault();
+    const row=g.closest('.rrow'),ghost=document.createElement('div'),name=row.querySelector('.rname').textContent,hint=document.createElement('span');ghost.className='rghost';ghost.textContent=name;hint.className='rhint';ghost.append(hint);ghost.setAttribute('aria-hidden','true');
+    const dock=$('planDock');d={id:row.dataset.id,row,ghost,name,hint,y0:e.clientY,y:e.clientY,on:false,t:null,pid:e.pointerId,bottom:dock&&!dock.hidden?dock.offsetHeight:0};
+    try{g.setPointerCapture(e.pointerId)}catch(x){}d.raf=requestAnimationFrame(frame)});
+  host.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.pid)return;d.y=e.clientY;
+    if(!d.on){if(Math.abs(e.clientY-d.y0)<5)return;d.on=true;d.row.classList.add('dragging');document.body.classList.add('rdragging');document.body.append(d.ghost)}
+    d.ghost.style.top=e.clientY+'px';d.ghost.style.left=e.clientX+'px';d.t=target(e.clientY);show(d.t)});
+  host.addEventListener('pointerup',e=>{if(d&&e.pointerId===d.pid)end(true)});
+  host.addEventListener('pointercancel',()=>end(false));
+  addEventListener('keydown',e=>{if(d&&e.key==='Escape')end(false)});
+})();
 $('rallies').addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('#rallies .rdet')))renderOrder()},0));
 $('troopAll').addEventListener('click',()=>{readInputs();troopAll=!troopAll;renderTroops();if(troopAll){const f=$('troopGrid').querySelector('.trow:not([hidden]) input');if(f)f.focus()}});
 $('tStatsReset').addEventListener('click',()=>{readInputs();S.leaderStats=typicalStats();renderStats();persist();compute()});

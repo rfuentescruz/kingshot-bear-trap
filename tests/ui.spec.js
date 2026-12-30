@@ -28,6 +28,77 @@ for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844
   });
 }
 
+// drag a leader's ⠿ to a point on another row: 'mid' opens with it, 'top' / 'bottom' a slot of its own before / after
+async function drag(page, name, onto, where = 'mid') {
+  await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'center' }));  // away from the edges that scroll the page
+  const g = await rallyRow(page, name).locator('.rgrip').boundingBox(), t = await rallyRow(page, onto).boundingBox();
+  const y = t.y + (where === 'top' ? 4 : where === 'bottom' ? t.height - 4 : t.height / 2);
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + (y - g.y - g.height / 2) * i / 8);
+  await page.mouse.up();
+}
+
+for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
+  test(`drag ⠿ to reorder at ${viewport.width}px: onto a row, between rows, and to No set time`, async ({ page }) => {
+    const errors = await open(page, guild(), { viewport });
+    await drag(page, 'Kohljupp', 'You', 'top');                 // a slot of its own before You
+    expect((await rows(page)).slice(0, 3)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: Kohljupp', '28:30: You']);
+    await expect(page.locator('#rLive')).toHaveText('Kohljupp: opens at 29:15');
+    await drag(page, 'Dipa', 'Jorgen');                        // opens together with Jorgen
+    expect(await rows(page)).toContain('27:45: Jorgen, Dipa');
+    await drag(page, 'Rahell', 'Ferox', 'bottom');               // from no set time to a slot right after Ferox
+    expect((await rows(page)).slice(-1)).toEqual(['25:30: Rahell']);
+    await rallyRow(page, 'Ferox').locator('.rmain').click();
+    await rallyRow(page, 'Ferox').locator('[data-mv=any]').click();
+    await drag(page, 'Jorgen', 'Ferox');                         // onto a row with no set time
+    expect((await rows(page)).filter(r => r.startsWith('–'))).toEqual(['–: Ferox', '–: Jorgen']);
+    const s = await saved(page);
+    expect(s.profiles.T.leaders.find(l => l.name === 'Kohljupp').at).toBe('29:15');
+    expect(s.profiles.T.leaders.find(l => l.name === 'Jorgen').at).toBe('');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a drag that ends where it started, or a plain click on ⠿, changes nothing; Escape cancels a drag', async ({ page }) => {
+  await open(page, guild());
+  await drag(page, 'Winza', 'Winza');
+  await rallyRow(page, 'Ferox').locator('.rgrip').click();
+  expect(await rows(page)).toEqual(START);
+  const g = await rallyRow(page, 'Dipa').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'Jorgen').boundingBox();
+  await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x + 5, t.y + t.height / 2, { steps: 5 });
+  await expect(page.locator('.rrow.drop-into')).toHaveCount(1);
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await expect(page.locator('.rghost')).toHaveCount(0);
+  expect(await rows(page)).toEqual(START);
+});
+
+test('holding a drag near the edge of the screen scrolls the page', async ({ page }) => {
+  await open(page, guild(), { viewport: { width: 390, height: 600 } });
+  await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'end' }));
+  const sy = await page.evaluate(() => scrollY), g = await rallyRow(page, 'Rahell').locator('.rgrip').boundingBox();
+  await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x + 5, 60, { steps: 6 });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(sy - 40);
+  await page.keyboard.press('Escape'); await page.mouse.up();
+});
+
+test('on a touch screen, dragging ⠿ moves a rally and doesn\'t scroll the page', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await open(page, guild());
+  await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'center' }));
+  const g = await rallyRow(page, 'Kohljupp').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'You').boundingBox();
+  const x = g.x + g.width / 2, y0 = g.y + g.height / 2, y1 = t.y + 4, sy = await page.evaluate(() => scrollY);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (y1 - y0) * i / 10 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(async () => (await rows(page))[1]).toBe('29:15: Kohljupp');
+  expect(Math.abs(await page.evaluate(() => scrollY) - sy)).toBeLessThan(80);
+  await ctx.close();
+});
+
 test('Earlier and Later swap a leader with the slot next to it, and focus stays on the button', async ({ page }) => {
   await open(page, guild());
   await moveRally(page, 'Dipa', 'up');
