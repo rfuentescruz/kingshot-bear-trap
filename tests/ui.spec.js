@@ -255,6 +255,7 @@ test('formation cards: tap a count to copy it, tick each once saved in the game,
   await expect(f2).toHaveClass(/done/);
   await expect(page.locator('#setCount')).toHaveText('1 of 4 saved in the game');
   await expect(page.locator('#bearSteps li').first()).toContainText('Join Raistlin\'s rally with F2');
+  await expect(page.locator('#bearSteps li').last()).toContainText('Send all 3 F4 marches to whichever rally leaves next and still has room. Each time one comes back, send it to the next one.');
   const plan = await page.evaluate(() => window.__plannerTest.S.runPresets);
   expect(plan).toContain('Raistlin (70,000)');
   // marks are kept for these presets, and cleared once the presets change

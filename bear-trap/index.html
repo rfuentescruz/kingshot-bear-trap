@@ -1327,7 +1327,7 @@ function computePlan(){
       steps.push({t:-1,at:'',txt:`Send <b>F${n}</b> to <b>${esc(A)}</b> and <b>${esc(B)}</b> in turn. Each time it comes back, join whichever rally opens next, within ${mss(g.late)} of it opening.`})}
     else if(g.role==='rot'){
       S.leaders.forEach(l=>{if(l.on===false||lastRoles[l.id]||(S.mode==='rot'&&l.early)||(g.avoid||[]).includes(l.name))return;lastRoles[l.id]=`F${n} rotates in`});
-      steps.push({t:-2,at:'',txt:`Send <b>F${n}</b>${g.m>1?` (all ${g.m} marches)`:''} into any rally with room once the rally shows ${mss(Math.max(0,Math.min(S.tWait??300,secs(S.rotJoin,150))))} left.${g.avoid&&g.avoid.length?` Skip ${esc(g.avoid.join(', '))}: their minimum is bigger than this preset.`:''}`})}
+      steps.push({t:-2,at:'',txt:(g.m>1?`Send ${g.m===2?'both':'all '+g.m} <b>F${n}</b> marches`:`Send <b>F${n}</b>`)+(S.mode==='rot'?` to whichever rally leaves next and still has room. Each time ${g.m>1?'one':'it'} comes back, send it to the next one.`:` to any rally with room, every round.`)+(g.avoid&&g.avoid.length?` Skip ${esc(g.avoid.join(', '))}: their minimum is bigger than this preset.`:'')})}
   }
   S.leaders.forEach(l=>{if(l.on!==false&&!lastRoles[l.id])lastRoles[l.id]=S.mode==='rot'&&l.early?'fills early, so no march of yours':'no march of yours'});
   steps.sort((a,b)=>b.t-a.t);
