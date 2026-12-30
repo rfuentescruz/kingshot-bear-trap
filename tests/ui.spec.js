@@ -261,7 +261,7 @@ test('formation cards: tap a count to copy it, tick each once saved in the game,
   await page.reload();
   await expect(page.locator('#marchCards .fcard[data-f="2"]')).toHaveClass(/done/);
   await tab(page, 'after');
-  await expect(page.locator('#mFillNote')).toHaveText('The presets you marked as saved in the game.');
+  await expect(page.locator('#mFillNote')).toHaveText('These are the presets you marked as saved in the game.');
   await page.click('#mFill');
   await expect(page.locator('#mPresets')).toHaveValue(plan);
   await expect(page.locator('#mFillRow')).toBeHidden();

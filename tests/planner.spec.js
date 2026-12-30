@@ -103,8 +103,8 @@ test('low tiers only ever go in your own rally', async ({ page }) => {
 
 test('hits come from the event timings', async ({ page }) => {
   await open(page, guild({ rotJoin: '3:30' }));
-  await expect(page.locator('#hitsNote')).toContainText('up to 5 rallies per leader');
-  await expect(page.locator('#hitsNote')).toContainText('up to 7 hits per rotating march');
+  await expect(page.locator('#hitsNote')).toContainText('each leader gets up to 5 rallies');
+  await expect(page.locator('#hitsNote')).toContainText('each rotating march gets up to 7 hits');
 });
 
 test('a save from the old Simple view gets every setting counted: per-leader caps and the launch order', async ({ page }) => {
@@ -279,7 +279,7 @@ test('the plan says which marches carry joiner heroes, and Formations to use sto
   const rot = cards.filter({ hasText: 'Rotating' });
   if (await rot.count()) {
     const m = await page.evaluate(() => (window.__plannerTest.last.groups.find(g => g.role === 'rot') || {}).m);
-    if (m > 1) await expect(rot).toContainText(`One preset for all ${m}, so they go without heroes`);
+    if (m > 1) await expect(rot).toContainText(`All ${m} share this preset, so they go without heroes`);
   }
   const pins = cards.filter({ hasText: 'Pinned' });
   for (let i = 0; i < await pins.count(); i++) await expect(pins.nth(i)).toContainText('Own preset: put a joiner hero first');

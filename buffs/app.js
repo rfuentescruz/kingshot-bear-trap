@@ -169,7 +169,7 @@ const local = (start, day, slot) => { const y = yours(start, day, slot); return 
 // The two clocks side by side, for the ticket
 const clocks = (start, day, slot, said) => { const y = yours(start, day, slot); return h`<div class="clocks"><span><span class="big">${utc(slot)}</span> <span>${said || 'UTC, game clock'}</span></span>${y && h`<span class="yours"><span class="big">${y.time}</span> <span>${y.weekday && `${y.weekday}, `}your time</span></span>`}</div>`; };
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop().replace(/_/g, ' ');
-const zoneNote = (start) => (local(start, 1, 0) ? `Times are UTC, the game clock. Small times are yours (${zone()}).` : 'Times are UTC, the game clock.');
+const zoneNote = (start) => (local(start, 1, 0) ? `Times are in UTC, the game clock. The small times are in your time zone (${zone()}).` : 'Times are in UTC, the game clock.');
 const span = (ms) => { const m = Math.max(1, Math.ceil(ms / 6e4)), H = Math.floor(m / 60); return m >= 2880 ? plural(Math.floor(m / 1440), 'day') : H ? `${H} h ${m % 60} min` : plural(m, 'minute'); };
 // "10:00 to 12:30, 18:00 to 18:30", from the slots a player picked
 function rangesOf(slots, from = 0, most = 4) {
@@ -596,7 +596,7 @@ async function kingPage(k) {
     const others = Object.keys(BUFFS).filter((b) => b !== d.buff).map((b) => [b, want.filter((a) => a.buff === b).length]).filter(([, n]) => n);
     const can = range(0, 47).map((s) => want.filter((a) => a.slots[s] === '1').length), top = Math.max(1, ...can), ready = d.buff || d.slots.length > 0;
     return h`<div class="board" data-part="open${day}"><div class="lead"><section class="stack"><h2>${over(d) ? `${name()} is over` : d.buff ? `${name()} is collecting answers` : `No buffs on ${name()}`}</h2>
-      ${over(d) ? h`<p>No schedule was made for this day.</p>` : d.buff ? h`<p>${got.length ? h`<strong>${got.length} of ${S.players.length} have answered.</strong> ${plural(want.length, 'player wants', 'players want')} a buff${got.length > want.length && `, ${got.length - want.length} said no`}.` : h`<strong>Nobody has answered yet.</strong> Send every player their link, then come back when enough have picked their times.`}${others.length > 0 && ` Asked for something else: ${others.map(([b, n]) => `${buffName(b)} ${n}`).join(', ')}.`}</p>
+      ${over(d) ? h`<p>No schedule was made for this day.</p>` : d.buff ? h`<p>${got.length ? h`<strong>${got.length} of ${S.players.length} have answered.</strong> ${plural(want.length, 'player wants', 'players want')} a buff${got.length > want.length && `, ${got.length - want.length} said no`}.` : h`<strong>Nobody has answered yet.</strong> Send every player their link, then come back when enough have picked their times.`}${others.length > 0 && ` Some asked for a different buff: ${others.map(([b, n]) => `${buffName(b)} ${n}`).join(', ')}.`}</p>
         ${!got.length ? !over(d) && h`<button type="button" class="primary wide" data-act="chase">Go to their links</button>` : missing > 0 && h`<div><button type="button" class="quiet flush" data-act="chase">See who hasn\u2019t answered</button></div>`}` : h`<p>Players aren\u2019t asked about this day. Pick a buff to start asking.</p>`}
       ${!over(d) && h`<label class="f">Buff for ${name()}<select data-act="dayBuff">${buffOptions(d.buff, 'None, don\u2019t ask players')}</select></label>
       ${ready && h`<button type="button" class="${got.length || d.slots.length ? 'primary' : ''} wide" data-act="generate">Make ${name()}\u2019s schedule</button><p class="muted small">This closes answers for ${name()}. Players who answered go first, at a time they picked. ${d.buff && `Players who never answered fill the ${buffName(d.buff)} slots that are left. `}You get a draft only you and your officers can see.</p>`}
@@ -652,7 +652,7 @@ async function kingPage(k) {
   const noteOf = (p) => p.note && h`<p>${p.note}</p>`;
   function clash(d, c) {
     const rows = c.players.map(byId).sort((a, b) => a.answers[day].at - b.answers[day].at), without = rows.filter((p) => !slotOf(d, p.id)), id = c.buff + Math.min(...c.players);
-    if (!c.slots.length) return h`<section class="clash calm" data-part="c${id}"><h3>${plural(rows.length, 'player')} without a slot</h3><p>Every time ${rows.length === 1 ? 'this player' : 'these players'} picked is pinned, appointed or past: ${rows.map((p) => p.name).join(', ')}. Move someone, or give them another time.</p></section>`;
+    if (!c.slots.length) return h`<section class="clash calm" data-part="c${id}"><h3>${plural(rows.length, 'player')} without a slot</h3><p>${rows.map((p) => p.name).join(', ')}: every time ${rows.length === 1 ? 'this player' : 'these players'} picked is already pinned, appointed or past. Move someone, or give them another time.</p></section>`;
     if (c.decided && reopened !== id) return h`<section class="clash calm" data-part="c${id}"><h3>${icon('check')}Settled: ${buffName(c.buff)}</h3>
       <p>${rows.filter((p) => slotOf(d, p.id)).map((p) => `${p.name} has ${utc(slotOf(d, p.id).slot)}`).join(', ')}. ${without.map((p) => p.name).join(', ')} ${without.length === 1 ? 'goes' : 'go'} without.</p><div><button type="button" data-act="reopenClash" data-id="${id}">Change this</button></div></section>`;
     const times = c.slots.length > 1, sure = d.publishedAt ? h`data-sure="Tap again: back to a draft"` : '';
@@ -669,7 +669,7 @@ async function kingPage(k) {
     return h`<section class="clash calm" data-part="r${c.buff}${c.players[0]}"><h3>There\u2019s room for ${rows.length === 1 ? rows[0][0].name : plural(rows.length, 'more player')}</h3>
       <p>${rows.length === 1 ? 'They have' : 'These players have'} no ${buffName(c.buff)} slot, and a time ${rows.length === 1 ? 'they' : 'one of them'} picked is open now.</p>
       <ul>${rows.map(([p, s]) => h`<li data-part="p${p.id}"><div><p class="who">${person(p)}</p>${noteOf(p)}<p class="muted">Can make ${rangesOf(p.answers[day].slots, first)}</p></div>${s !== undefined && h`<button type="button" data-act="give" data-key="${c.buff}:${s}" data-id="${p.id}">Give ${utc(s)}</button>`}</li>`)}</ul>
-      ${rows.some(([, s]) => s === undefined) && h`<p class="muted small" style="padding-bottom:8px">No time? \u201cRedo the schedule\u201d under More finds room by moving others.</p>`}</section>`;
+      ${rows.some(([, s]) => s === undefined) && h`<p class="muted small" style="padding-bottom:8px">No time left? Use \u201cRedo the schedule\u201d under More. It moves others to make room.</p>`}</section>`;
   }
 
   /* the list of slots */
@@ -757,7 +757,7 @@ async function kingPage(k) {
   const optionsSheet = () => {
     const d = info(), live = !!d.publishedAt;
     return { id: `options-${day}`, title: `More for ${name()}`, body: h`${over(d) && h`<p>${name()} is over, so its schedule can\u2019t be changed.</p>`}<ul class="menu" style="border:0;margin-top:-16px">
-      ${!over(d) && item('redo', 'Redo the schedule', `Pinned and appointed slots stay, cancelled players stay out.${live ? ' The day becomes a draft until you publish again.' : ''}`, h`data-act="generate" ${live ? h`data-sure="Tap again: ${name()} becomes a draft"` : ''}`)}
+      ${!over(d) && item('redo', 'Redo the schedule', `Pinned and appointed slots stay. Cancelled players stay out.${live ? ' The day becomes a draft until you publish again.' : ''}`, h`data-act="generate" ${live ? h`data-sure="Tap again: ${name()} becomes a draft"` : ''}`)}
       ${!over(d) && item('user', 'Give someone a different buff', `For a player who needs something other than ${d.buff ? buffName(d.buff) : 'the day\u2019s buff'}.`, h`data-act="put"`)}
       ${!over(d) && item('swap', `Change ${name()}\u2019s buff`, d.buff ? `It\u2019s ${buffName(d.buff)} now.` : 'It has none now.', h`data-act="changing" aria-expanded="${String(changing)}"`)}
       ${!over(d) && changing && h`<li><form class="stack" data-act="changeBuff"><label class="f">New buff<select name="buff">${buffOptions(d.buff)}</select></label><p class="muted small">${d.buff ? `Everyone on ${buffName(d.buff)} keeps their time and gets the new buff. Slots already appointed or past don\u2019t change.` : 'New slots will be for this buff.'}</p><button class="primary">Change buff</button></form></li>`}
@@ -801,7 +801,7 @@ async function kingPage(k) {
   function addForm() {
     if (asList) return h`<form class="stack" data-act="addPlayers" data-part="aslist"><p>One player per line. Copy it straight from a sheet, or separate alliance, name and Player ID with commas.</p>
       <label class="f">Your list<textarea name="text" rows="8" required placeholder="ABC, Bob&#10;ABC, Alice&#10;ABC, Carol, 12345678">${listText}</textarea></label>
-      <label class="f">Only names in your list? Their alliance<input name="alliance" value="${listAlliance}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC" style="max-width:140px"></label>
+      <label class="f">Alliance for lines with only a name<input name="alliance" value="${listAlliance}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC" style="max-width:140px"></label>
       <button class="primary wide">Add players</button><button type="button" class="wide" data-act="asRows">Type them in instead</button></form>`;
     const plain = { html: 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"' }, n = typed().length;
     return h`<form class="stack" data-act="addPlayers" data-part="asrows" novalidate><p>Type names as they are in the game. Adding someone again updates them.</p>
@@ -851,7 +851,7 @@ async function kingPage(k) {
     listText = [...typed().filter((y) => y !== x).map((y) => [y.alliance, y.name, y.id].filter(Boolean).join(', ')), text].join('\n');
     asList = true; render();
     const box = document.querySelector('[data-part=aslist] textarea'); if (box) box.focus();
-    toast('That\u2019s a whole list, so here it is in one box. Check it, then add.');
+    toast('That looks like a whole list, so it\u2019s all in one box now. Check it, then add.');
   });
   const skippedNote = () => skipped.length > 0 && h`<div class="callout" data-part="skipped">${icon('alert')}<div class="stack"><h3>${plural(skipped.length, 'line')} skipped</h3><ul>${skipped.map((s) => h`<li>${s.line}: ${s.why}</li>`)}</ul><div><button type="button" data-act="seen">Got it</button></div></div></div>`;
 
@@ -866,8 +866,8 @@ async function kingPage(k) {
       <ul class="menu">
         ${item('edit', 'Edit name, alliance or ID', '', h`data-act="rename" aria-expanded="${String(editing)}"`)}
         ${editing && h`<li><form class="stack" data-act="savePlayer" data-id="${p.id}"><div class="pairup"><label class="f">Alliance<input name="alliance" required maxlength="12" value="${p.alliance}" autocomplete="off" autocapitalize="off"></label><label class="f">Name<input name="name" required maxlength="40" value="${p.name}" autocomplete="off" autocapitalize="off"></label></div><label class="f">Player ID<input name="gameId" inputmode="numeric" pattern="[0-9]{4,12}" value="${p.gameId || ''}" autocomplete="off" placeholder="Optional"></label><button class="primary">Save changes</button></form></li>`}
-        ${(p.opened || p.locked) && item('lock', 'Reset PIN', 'For a forgotten PIN or a locked link. The link stays the same.', h`data-act="resetPin" data-id="${p.id}"`)}
-        ${p.code && item('link', 'Make a new link', 'If someone else got this one. The old link stops working.', h`data-act="newLink" data-id="${p.id}" data-sure="Tap again: the old link stops working"`)}
+        ${(p.opened || p.locked) && item('lock', 'Reset PIN', 'Use this for a forgotten PIN or a locked link. The link stays the same.', h`data-act="resetPin" data-id="${p.id}"`)}
+        ${p.code && item('link', 'Make a new link', 'Use this if someone else got their link. The old link stops working.', h`data-act="newLink" data-id="${p.id}" data-sure="Tap again: the old link stops working"`)}
         ${item('bin', 'Remove from the roster', 'Deletes their answers, note and slots too.', h`data-act="removePlayer" data-id="${p.id}" data-sure="Tap again to remove"`, true)}</ul>` };
   }
 
@@ -958,7 +958,7 @@ async function kingPage(k) {
     pin: (d) => days('pin', 'PUT', { ...from(d), on: !!d.to }, d.to ? 'Pinned' : 'Unpinned'),
     appointed: (d) => days('appointed', 'PUT', { ...from(d), on: !!d.to }),
     cancelSlot: async (d) => { const x = from(d), was = at(x.buff, x.slot); await load(api('PUT', `${base}/days/${day}/cancel`, x)); sel = null; closeSheet(); render(); toast(`Cancelled ${byId(was.playerId).name}\u2019s slot.${inGame(was)}`); },
-    restore: async (d) => { const id = +d.id, { slot } = info().cancelled.find((x) => x.playerId === id); await days('restore', 'POST', { playerId: id }); toast(slotOf(info(), id) ? `${byId(id).name} is back at ${utc(slot)}` : `Not cancelled any more, but ${utc(slot)} is taken or past. Give them another time.`); },
+    restore: async (d) => { const id = +d.id, { slot } = info().cancelled.find((x) => x.playerId === id); await days('restore', 'POST', { playerId: id }); toast(slotOf(info(), id) ? `${byId(id).name} is back at ${utc(slot)}` : `The cancel is undone, but ${utc(slot)} is taken or past. Give them another time.`); },
     adding: () => { skipped = []; startAdding(); openSheet(() => ({ id: 'adding', title: 'Add players', body: addForm() })); },
     seen: () => { skipped = []; render(); },
     addPlayers: async (d, f) => { const text = asList ? pastedText(f) : rowsText(); await load(api('POST', `${base}/players`, { text })); ({ skipped } = S.result); startAdding(); closeSheet(); render(); scrollTo(0, 0); toast(`${plural(S.result.added, 'player')} added${S.result.updated ? `, ${S.result.updated} updated` : ''}`); },
