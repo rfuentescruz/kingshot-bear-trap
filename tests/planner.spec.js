@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { open, saved, guild, troops } = require('./helpers');
+const { open, saved, guild, troops, tab } = require('./helpers');
 
 // best plan value after changing settings in place
 // damage of the plan with the most damage after changing settings in place
@@ -13,7 +13,8 @@ const lastWith = (page, patch) => page.evaluate(p => {
 test('example account loads and produces a plan', async ({ page }) => {
   const errors = await open(page, null);
   await expect(page.locator('#marchCards .march').first()).toBeVisible();
-  await expect(page.locator('#presetTable tr').nth(1)).toBeVisible();
+  await expect(page.locator('#marchCards .cp').first()).toBeVisible();
+  expect(await page.locator('#presetTable tr').count()).toBeGreaterThan(2);
   expect(errors).toEqual([]);
 });
 
@@ -106,11 +107,10 @@ test('hits come from the event timings', async ({ page }) => {
   await expect(page.locator('#hitsNote')).toContainText('up to 7 hits per rotating march');
 });
 
-test('Simple view hides advanced settings and Advanced shows them', async ({ page }) => {
+test('a save from the old Simple view gets every setting counted: per-leader caps and the launch order', async ({ page }) => {
   const errors = await open(page, guild(), { advanced: false });
-  await expect(page.locator('#orderList')).toBeHidden();
-  await page.click('#viewAdv');
-  await expect(page.locator('#orderList')).toBeVisible();
+  const last = await page.evaluate(() => window.__plannerTest.last);
+  expect(last.groups.filter(g => g.role === 'pin').every(g => g.cap === 70000)).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -170,6 +170,7 @@ test('measuring strengths: a row per joining leader plus you, five hits each', a
   st.leaders.find(l => l.name === 'Dipa').on = false;
   st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nRaistlin (70,000)\n  T9 Infantry: 2,000\n  T9 Cavalry: 15,000\n  T9 Archers: 53,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
   await open(page, st);
+  await tab(page, 'after');
   const names = await page.$$eval('#mGrid tbody td.mname', t => t.map(x => x.textContent));
   expect(names[0]).toBe('You');
   expect(names).toContain('Raistlin');
@@ -194,6 +195,7 @@ test('a hit list pasted before the grid existed moves into it, and shorthand lik
   st.meName = 'Nines';
   st.mHits = 'Nines 10,415,137\nRaistlin 6,410,122\nRaistlin 6,298,598\nWinza 2,100,000\nNobody 1,000,000';
   await open(page, st);
+  await tab(page, 'after');
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('10,415,137');
   await expect(page.locator(`#mGrid input[data-mid="${ids.Raistlin}"][data-n="1"]`)).toHaveValue('6,298,598');
@@ -228,6 +230,7 @@ test('hits in two far-apart groups are all averaged and flagged, never NaN', asy
   const st = guild();
   st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
   await open(page, st);
+  await tab(page, 'after');
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
   await fill('me', ['13,000,000', '12,000,000']);
@@ -280,6 +283,7 @@ test('the plan says which marches carry joiner heroes, and Formations to use sto
   }
   const pins = cards.filter({ hasText: 'Pinned' });
   for (let i = 0; i < await pins.count(); i++) await expect(pins.nth(i)).toContainText('Own preset: put a joiner hero first');
+  await tab(page, 'setup');
   await page.fill('#formations', '10');
   await page.locator('#formations').dispatchEvent('input');
   await expect.poll(async () => (await saved(page)).profiles.T.formations).toBe(8);

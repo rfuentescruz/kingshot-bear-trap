@@ -44,6 +44,24 @@ async function open(page, state, { advanced = true, viewport } = {}) {
   return errors;
 }
 
+// the planner's tabs: bear, presets (phones only), after, setup
+const tab = (page, t) => page.click('#t-' + t);
+// the rallies list as "time: names", leaders opening together on one line, "–" for no set time
+const rallyRows = (page, scope = '#rallies') => page.$$eval(scope + ' .rrow', rs => {
+  const out = [];
+  for (const r of rs) { const n = r.querySelector('.rname').textContent;
+    if (r.classList.contains('with') && out.length) out[out.length - 1] += ', ' + n;
+    else out.push((r.dataset.slot === '-1' ? '–' : r.querySelector('.rtime').lastChild.textContent) + ': ' + n); }
+  return out;
+});
+// a leader's row in the rallies list, and a step in the launch order from its open row
+const rallyRow = (page, name) => page.locator('#rallies .rrow', { has: page.locator('.rname', { hasText: new RegExp('^' + name + '$') }) });
+async function moveRally(page, name, how) {
+  const r = rallyRow(page, name);
+  if (!/\bopen\b/.test(await r.getAttribute('class'))) await r.locator('.rmain').click();
+  await rallyRow(page, name).locator(`[data-mv="${how}"]`).click();
+}
+
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
 
-module.exports = { KEY, troops, leader, guild, open, saved };
+module.exports = { KEY, troops, leader, guild, open, saved, tab, rallyRows, rallyRow, moveRally };

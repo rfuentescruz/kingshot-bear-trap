@@ -168,6 +168,7 @@ test.describe('page', () => {
     expect(puts[0].version).toBe(0);
     expect(Object.keys(puts[0].data.profiles).length).toBeGreaterThan(0);
 
+    await page.click('#t-setup');
     await page.fill('#marches', '6');
     await expect.poll(() => puts.length, { timeout: 5000 }).toBe(2);
     expect(puts[1].version).toBe(1);

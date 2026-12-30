@@ -1,6 +1,6 @@
 // The guided setup: its three paths, what Skip does on each step, and that answers land in the planner's settings.
 const { test, expect } = require('@playwright/test');
-const { open, guild, saved } = require('./helpers');
+const { open, guild, saved, rallyRows, rallyRow } = require('./helpers');
 
 const label = page => page.locator('#gLabel');
 const next = page => page.click('#gNext');
@@ -56,8 +56,7 @@ test('Set up my planner from the example: a new account, troops required, everyo
   await expect(page.locator('.gpill:has-text("Kitex")')).toHaveAttribute('aria-pressed', 'false');
   await next(page);
   await expect(heading(page)).toHaveText('What order do rallies open in?');
-  const rows = await page.$$eval('#gOrderHost .oslot', rs => rs.filter(r => /^\d+$/.test(r.dataset.slot))
-    .map(r => r.querySelector('.otime').textContent + ': ' + [...r.querySelectorAll('.ochip')].map(c => c.textContent).join(', ')));
+  const rows = (await rallyRows(page, '#gOrderHost')).filter(r => !r.startsWith('–'));
   expect(rows).toEqual(['30:00: You', '29:15: Jorgen', '28:30: Winza']);
   await next(page);
   await page.fill('#g-c-' + (await profile(page)).leaders[0].id, '110,000');
@@ -146,6 +145,7 @@ test('guessing without leading compares everyone with a baseline leader', async 
 test('After a bear: presets come from the plan, buffs then are kept apart, and Use these strengths updates leaders', async ({ page }) => {
   const errors = await open(page, guild({ buffA: 10, buffL: 10 }));
   const planPresets = await page.evaluate(() => window.__plannerTest.last.presets.length);
+  await page.click('#t-after');
   await page.click('#mClear'); await page.click('#mClear');
   await page.click('[data-guide=measure]');
   await expect(heading(page)).toHaveText('Which presets did you use?');
@@ -194,7 +194,7 @@ test('Before a bear: troops can be skipped, Joining and caps carry into the plan
   await skip(page);
   await page.click('.gpill:has-text("Winza")');
   await next(page);
-  const timed = await page.$$eval('#gOrderHost .oslot', rs => rs.filter(r => /^\d+$/.test(r.dataset.slot)).flatMap(r => [...r.querySelectorAll('.ochip')].map(c => c.textContent)));
+  const timed = (await rallyRows(page, '#gOrderHost')).filter(r => !r.startsWith('–')).flatMap(r => r.replace(/^[\d:]+: /, '').split(', '));
   expect(timed).not.toContain('Winza');
   expect(timed).toContain('You');
   await next(page);
@@ -242,14 +242,13 @@ test('on a phone the guide fills the screen and its step list is hidden', async 
   expect(sideways).toBe(false);
 });
 
-test('tapping Joining in a leader row switches them off and takes them off the timer', async ({ page }) => {
+test('switching a leader off in the rallies list takes them off the timer', async ({ page }) => {
   await open(page, guild());
-  const t = page.locator('#leaders .lrow', { has: page.locator('input[value="Winza"]') }).locator('.jtog');
+  const t = rallyRow(page, 'Winza').locator('.jtog');
   await expect(t).toHaveAttribute('aria-pressed', 'true');
   await t.click();
-  await expect(t).toHaveAttribute('aria-pressed', 'false');
-  await expect(t).toHaveText('No');
-  await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Winza']);
+  await expect(rallyRow(page, 'Winza')).toHaveCount(0);
+  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Winza']);
   expect((await profile(page)).leaders.find(l => l.name === 'Winza').on).toBe(false);
 });
 
@@ -258,6 +257,7 @@ test('After a bear warns when the presets are likely stale', async ({ page }) =>
   const warn = () => page.locator('#gBody .warnbox');
   // nothing saved before the bear: the plan showing now
   await open(page, guild());
+  await page.click('#t-after');
   await page.click('[data-guide=measure]');
   await expect(warn()).toContainText('No plan was saved before this bear');
   // saved three days ago: probably an earlier bear
@@ -274,9 +274,9 @@ test('After a bear warns when the presets are likely stale', async ({ page }) =>
   await expect(page.locator('#gBody')).toContainText('Filled in from the plan saved before the bear');
 });
 
-test('the Guide button sits next to the View switch', async ({ page }) => {
+test('the Guide button sits next to the account picker', async ({ page }) => {
   await open(page, guild());
-  const v = await page.locator('#viewAdv').boundingBox(), g = await page.locator('#guideBtn').boundingBox();
+  const v = await page.locator('#profileSel').boundingBox(), g = await page.locator('#guideBtn').boundingBox();
   expect(g.x).toBeGreaterThan(v.x + v.width - 1);
   expect(g.x - (v.x + v.width)).toBeLessThan(24);
   expect(Math.abs((g.y + g.height) - (v.y + v.height))).toBeLessThan(4);

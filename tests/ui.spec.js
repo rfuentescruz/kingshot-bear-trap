@@ -1,38 +1,24 @@
 const { test, expect } = require('@playwright/test');
-const { open, guild, saved } = require('./helpers');
+const { open, guild, saved, tab, rallyRows: rows, rallyRow, moveRally } = require('./helpers');
 
-// launch order rows as "time: names", e.g. "30:00: Raistlin, MAGVAI"
-const rows = page => page.$$eval('#orderList .oslot:not(.onew):not(.oout)', rs => rs.map(r =>
-  r.querySelector('.otime').textContent + ': ' + [...r.querySelectorAll('.ochip')].map(c => c.textContent).join(', ')));
-const chip = (page, name) => page.locator('#orderList .ochip', { hasText: name });
-
-async function drag(page, name, target) {
-  await page.locator('#orderList').scrollIntoViewIfNeeded();
-  const a = await chip(page, name).boundingBox(), [x, y] = await target();
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 20, a.y + 10, { steps: 3 });
-  await page.mouse.move(x, y, { steps: 8 });
-  await page.mouse.up();
-}
-const slot = (page, i) => page.locator('#orderList .oslot').nth(i).boundingBox();
+const START = ['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Jorgen', '27:45: Winza', '27:00: Ferox', '26:15: Dipa', '25:30: Kohljupp', '–: Rahell'];
 
 for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
-  test.describe(`launch order at ${viewport.width}px`, () => {
-    test('drag onto a row, between rows and off the timer', async ({ page }) => {
+  test.describe(`rallies this bear at ${viewport.width}px`, () => {
+    test('one list in launch order; Give a time, Same time as above, Own time, Earlier and No set time move a leader', async ({ page }) => {
       const errors = await open(page, guild(), { viewport });
-      expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Jorgen', '27:45: Winza', '27:00: Ferox', '26:15: Dipa', '25:30: Kohljupp', '–: Rahell']);
-
-      await drag(page, 'Rahell', async () => { const b = await slot(page, 2); return [b.x + b.width - 30, b.y + b.height / 2]; });
-      expect((await rows(page))[2]).toBe('28:30: Jorgen, Rahell');
-
-      await drag(page, 'Rahell', async () => { const b = await slot(page, 1); return [b.x + 100, b.y + 3]; });
-      expect((await rows(page)).slice(0, 4)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: Rahell', '28:30: You', '27:45: Jorgen']);
-
-      await drag(page, 'Rahell', async () => { const b = await page.locator('#orderList .ooff').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
-      expect((await rows(page)).at(-1)).toBe('–: Rahell');
-      expect((await rows(page))[1]).toBe('29:15: You');
-
+      expect(await rows(page)).toEqual(START);
+      await expect(rallyRow(page, 'Jorgen').locator('.rsub')).toHaveText(/joins at open · cap 70k/);
+      await moveRally(page, 'Rahell', 'time');
+      expect((await rows(page)).at(-1)).toBe('24:45: Rahell');
+      await moveRally(page, 'Rahell', 'with');
+      expect((await rows(page)).at(-1)).toBe('25:30: Kohljupp, Rahell');
+      await moveRally(page, 'Rahell', 'own');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Kohljupp', '24:45: Rahell']);
+      await moveRally(page, 'Rahell', 'up');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Rahell', '24:45: Kohljupp']);
+      await moveRally(page, 'Rahell', 'any');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Kohljupp', '–: Rahell']);
       // the order is saved and drives the leaders' times
       const s = await saved(page);
       expect(s.profiles.T.order.filter(o => o.sched).length).toBe(8);
@@ -42,82 +28,76 @@ for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844
   });
 }
 
-test('arrow keys step a leader through slots', async ({ page }) => {
+test('Earlier and Later swap a leader with the slot next to it, and focus stays on the button', async ({ page }) => {
   await open(page, guild());
-  await chip(page, 'Dipa').focus();
-  await page.keyboard.press('ArrowUp');   // joins Ferox's row
-  expect(await rows(page)).toContain('27:00: Ferox, Dipa');
-  await page.keyboard.press('ArrowUp');   // own slot above Ferox
+  await moveRally(page, 'Dipa', 'up');
   expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Dipa', '26:15: Ferox']);
-  await expect(chip(page, 'Dipa')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  await expect(rallyRow(page, 'Dipa').locator('[data-mv=up]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');                       // Later
   expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Ferox', '26:15: Dipa']);
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Dipa').at).toBe('26:15');
 });
 
 test('the order survives a reload', async ({ page }) => {
   await open(page, guild());
-  await chip(page, 'Kohljupp').focus();
-  await page.keyboard.press('ArrowUp');
+  await moveRally(page, 'Kohljupp', 'up');
   const before = await rows(page);
   await page.reload();
   expect(await rows(page)).toEqual(before);
 });
 
-for (const advanced of [false, true]) {
-  test(`no sideways scrolling on a phone (${advanced ? 'Advanced' : 'Simple'})`, async ({ page }) => {
-    await open(page, guild(), { advanced, viewport: { width: 390, height: 844 } });
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(over).toBeLessThanOrEqual(0);
-  });
-}
-
-test('Your stats shows in Advanced when leading; Typical leader stats shows in Advanced', async ({ page }) => {
-  await open(page, guild(), { advanced: false });
-  const yours = page.locator('details:has(#statsGrid) > summary'), typical = page.locator('details:has(#tStatsGrid) > summary');
-  await expect(yours).toBeHidden();
-  await expect(typical).toBeHidden();
-  await page.click('#viewAdv');
-  await expect(yours).toBeVisible();
-  await expect(typical).toBeVisible();
-  await page.click('#leadNo');
-  await expect(yours).toBeHidden();
-  await expect(typical).toBeVisible();
-  // edits are saved and reset restores the average
-  await typical.click();
-  await page.fill('#ta-arc', '400');
-  await page.locator('#ta-arc').dispatchEvent('input');
-  await expect.poll(async () => (await saved(page)).profiles.T.leaderStats.arc.a).toBe(400);
-  await page.click('#tStatsReset');
-  await expect(page.locator('#ta-arc')).toHaveValue('250');
+test('a row opens to edit name, strength, cap and min; typing updates its summary without closing it', async ({ page }) => {
+  await open(page, guild());
+  const r = rallyRow(page, 'Winza');
+  await r.locator('.rmain').click();
+  await expect(r.locator('.rmain')).toHaveAttribute('aria-expanded', 'true');
+  const i = await page.evaluate(() => window.__plannerTest.S.leaders.findIndex(l => l.name === 'Winza'));
+  await page.fill(`#lp-${i}`, '60000');
+  await page.fill(`#lk-${i}`, '0.5');
+  await expect(r.locator('.rsub')).toContainText('cap 60k');
+  await expect(r.locator('.rk')).toHaveText('0.50');
+  await expect(page.locator(`#lk-${i}`)).toBeFocused();
+  await expect.poll(async () => (await saved(page)).profiles.T.leaders.find(l => l.name === 'Winza').cap).toBe('60000');
 });
 
-test('unticking Joining takes a leader off the timer and later slots move up; ticking them again adds a slot at the end', async ({ page }) => {
+test('switching a leader off takes them off the timer and later slots move up; their chip brings them back at the end', async ({ page }) => {
   await open(page, guild());
-  const lrow = name => page.locator('#leaders .lrow', { has: page.locator(`input[value="${name}"]`) });
-  await lrow('Jorgen').locator('.jtog').click();
+  await rallyRow(page, 'Jorgen').locator('.jtog').click();
   expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Winza', '27:45: Ferox', '27:00: Dipa', '26:15: Kohljupp', '–: Rahell']);
-  await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Jorgen']);
+  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Jorgen']);
+  await expect(page.locator('#rCount')).toHaveText('7 of 8 leaders joining');
   let s = await saved(page);
+  expect(s.profiles.T.leaders.find(l => l.name === 'Jorgen').on).toBe(false);
   expect(s.profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('28:30');
   expect(s.profiles.T.order.some(o => o.empty)).toBe(false);
   // a leader sharing a slot leaves, the slot stays for the other
-  await lrow('MAGVAI').locator('.jtog').click();
+  await rallyRow(page, 'MAGVAI').locator('.jtog').click();
   expect((await rows(page))[0]).toBe('30:00: Raistlin');
-  await lrow('Jorgen').locator('.jtog').click();
+  await page.locator('#rOut .rchip', { hasText: 'Jorgen' }).click();
   expect((await rows(page)).slice(-2)).toEqual(['25:30: Jorgen', '–: Rahell']);
+  await expect(rallyRow(page, 'Jorgen').locator('.jtog')).toBeFocused();
 });
 
-test('dragging a leader to Not joining unticks them, and dragging them back ticks them', async ({ page }) => {
+test('Remove takes a leader out, with Undo to put them back where they were', async ({ page }) => {
   await open(page, guild());
-  await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oout').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
-  await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Winza']);
-  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Winza"]') }).locator('.jtog');
-  await expect(cb).toHaveAttribute('aria-pressed', 'false');
-  expect((await rows(page))[3]).toBe('27:45: Ferox');
-  await drag(page, 'Winza', async () => { const b = await page.locator('#orderList .oslot[data-slot="3"]').boundingBox(); return [b.x + 100, b.y + b.height / 2]; });
-  await expect(cb).toHaveAttribute('aria-pressed', 'true');
-  expect((await rows(page))[3]).toBe('27:45: Ferox, Winza');
+  await rallyRow(page, 'Winza').locator('.rmain').click();
+  await rallyRow(page, 'Winza').locator('[data-del]').click();
+  expect(await rows(page)).not.toContain('27:45: Winza');
+  await expect(page.locator('#rUndo')).toBeFocused();
+  expect((await saved(page)).profiles.T.leaders.some(l => l.name === 'Winza')).toBe(false);
+  await page.click('#rUndo');
+  expect(await rows(page)).toEqual(START);
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('27:45');
+});
+
+test('Add leader adds an open row at the end of the order with its name ready to type', async ({ page }) => {
+  await open(page, guild());
+  await page.click('#addLeader');
+  expect((await rows(page)).slice(-2)).toEqual(['24:45: Leader 9', '–: Rahell']);
+  await expect(page.locator('#ln-8')).toBeFocused();
+  await page.keyboard.type('Nova');
+  await expect(rallyRow(page, 'Nova').locator('.rname')).toHaveText('Nova');
 });
 
 test('an old save with an empty slot loads with the slot closed up', async ({ page }) => {
@@ -127,17 +107,50 @@ test('an old save with an empty slot loads with the slot closed up', async ({ pa
   expect((await rows(page)).slice(0, 2)).toEqual(['30:00: Raistlin', '29:15: Jorgen']);
 });
 
-test('arrow keys move a leader on into Not joining and back', async ({ page }) => {
+test('tabs by moment: Setup holds the set-once settings, the tab is kept in the address, arrow keys move between tabs', async ({ page }) => {
   await open(page, guild());
-  await chip(page, 'Rahell').focus();           // Rahell is not on the timer
-  await page.keyboard.press('ArrowDown');        // next step: Not joining
-  await expect(page.locator('#orderList .oout .ochip')).toHaveText(['Rahell']);
-  const cb = page.locator('#leaders .lrow', { has: page.locator('input[value="Rahell"]') }).locator('.jtog');
-  await expect(cb).toHaveAttribute('aria-pressed', 'false');
-  await chip(page, 'Rahell').focus();
-  await page.keyboard.press('ArrowUp');          // back to Not on the timer, joining again
-  await expect(cb).toHaveAttribute('aria-pressed', 'true');
-  expect((await rows(page)).at(-1)).toBe('–: Rahell');
+  await expect(page.locator('#viewAdv')).toHaveCount(0);           // one view: every setting counts
+  await expect(page.locator('#oFirst')).toBeHidden();
+  await expect(page.locator('#h-plan')).toBeVisible();             // wide screens: the plan stays on the right
+  await expect(page.locator('#t-presets')).toBeHidden();
+  await tab(page, 'setup');
+  await expect(page.locator('#oFirst')).toBeVisible();
+  await expect(page.locator('#rallies')).toBeHidden();
+  await expect(page.locator('#t-setup')).toHaveAttribute('aria-selected', 'true');
+  expect(page.url()).toMatch(/#setup$/);
+  await page.reload();
+  await expect(page.locator('#oFirst')).toBeVisible();
+  await page.locator('#t-setup').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#t-after')).toBeFocused();
+  await expect(page.locator('#mGrid')).toBeVisible();
+  // a phone shows one tab at a time, Presets included
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tab(page, 'presets');
+  await expect(page.locator('#h-plan')).toBeVisible();
+  await expect(page.locator('#mGrid')).toBeHidden();
+});
+
+test('no sideways scrolling on a phone', async ({ page }) => {
+  await open(page, guild(), { viewport: { width: 390, height: 844 } });
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBeLessThanOrEqual(0);
+});
+
+test('Your rally shows in Setup when leading; Typical leader stats can be edited and reset', async ({ page }) => {
+  await open(page, guild());
+  await tab(page, 'setup');
+  const yours = page.locator('#statsGrid'), typical = page.locator('#tStatsGrid');
+  await expect(yours).toBeVisible();
+  await expect(typical).toBeVisible();
+  await page.click('#leadNo');
+  await expect(yours).toBeHidden();
+  await expect(typical).toBeVisible();
+  await page.fill('#ta-arc', '400');
+  await page.locator('#ta-arc').dispatchEvent('input');
+  await expect.poll(async () => (await saved(page)).profiles.T.leaderStats.arc.a).toBe(400);
+  await page.click('#tStatsReset');
+  await expect(page.locator('#ta-arc')).toHaveValue('250');
 });
 
 test('Clear all empties the hit grid and presets after a second click', async ({ page }) => {
@@ -145,6 +158,7 @@ test('Clear all empties the hit grid and presets after a second click', async ({
   st.mPresets = 'Lead (120,000)\n  T9 Archers: 120,000';
   st.mGrid = { me: ['10,000,000', '11,000,000', '', '', ''] };
   await open(page, st);
+  await tab(page, 'after');
   await page.click('#mClear');
   await expect(page.locator('#mClear')).toHaveText('Click again to clear hits and presets');
   await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('10,000,000');
@@ -156,35 +170,70 @@ test('Clear all empties the hit grid and presets after a second click', async ({
   expect(s.profiles.T.mPresets).toBe('');
 });
 
+test('formation cards: tap a count to copy it, tick each once saved in the game, and After fills in those presets', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, guild());
+  const f2 = page.locator('#marchCards .fcard[data-f="2"]');
+  await expect(f2.locator('.fnum')).toHaveText('F2');
+  const btn = f2.locator('.cp').first(), shown = await btn.textContent();
+  await btn.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shown.replace(/,/g, ''));
+  await expect(page.locator('#toast')).toHaveText(`Copied ${shown}`);
+  await expect(page.locator('#setCount')).toHaveText('0 of 4 saved in the game');
+  await f2.locator('[data-set]').check();
+  await expect(f2).toHaveClass(/done/);
+  await expect(page.locator('#setCount')).toHaveText('1 of 4 saved in the game');
+  await expect(page.locator('#bearSteps li').first()).toContainText('Join Raistlin\'s rally with F2');
+  const plan = await page.evaluate(() => window.__plannerTest.S.runPresets);
+  expect(plan).toContain('Raistlin (70,000)');
+  // marks are kept for these presets, and cleared once the presets change
+  await page.reload();
+  await expect(page.locator('#marchCards .fcard[data-f="2"]')).toHaveClass(/done/);
+  await tab(page, 'after');
+  await expect(page.locator('#mFillNote')).toHaveText('The presets you marked as saved in the game.');
+  await page.click('#mFill');
+  await expect(page.locator('#mPresets')).toHaveValue(plan);
+  await expect(page.locator('#mFillRow')).toBeHidden();
+  await tab(page, 'bear');
+  await page.fill('#tr-arc-9', '200000');
+  await expect(page.locator('#setCount')).toHaveText('0 of 4 saved in the game');
+});
+
 // Phone layout: the whole page, not just the guide, has to work on a 360px screen.
 const PHONE = { width: 360, height: 740 };
-for (const advanced of [false, true]) {
-  test(`at 360px nothing sticks out sideways, inputs are 16px and controls are big enough to tap (${advanced ? 'Advanced' : 'Simple'})`, async ({ page }) => {
-    const st = guild();
-    st.mPresets = 'Lead (119,350)\n  T9 Archers: 119,350';
-    st.mGrid = { me: ['10,415,137', '10,200,000', '', '', ''] };
-    await open(page, st, { advanced, viewport: PHONE });
+test('at 360px nothing sticks out sideways, inputs are 16px and controls are big enough to tap, on every tab', async ({ page }) => {
+  const st = guild();
+  st.mPresets = 'Lead (119,350)\n  T9 Archers: 119,350';
+  st.mGrid = { me: ['10,415,137', '10,200,000', '', '', ''] };
+  await open(page, st, { viewport: PHONE });
+  await rallyRow(page, 'Winza').locator('.rmain').click();
+  for (const t of ['bear', 'presets', 'after', 'setup']) {
+    await tab(page, t);
     const r = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth, shown = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('#guide');
       // a table may scroll inside its own box; anything else wider than the screen is a bug
       const scroller = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true; return false; };
       const wide = [...document.querySelectorAll('.wrap *')].filter(e => shown(e) && e.getBoundingClientRect().right > vw + 1 && !scroller(e)).map(e => e.id || e.className);
       const fonts = [...document.querySelectorAll('.wrap input:not([type=checkbox]), .wrap select, .wrap textarea')].filter(shown).filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.getAttribute('aria-label'));
-      const sel = '#marches, #formations, #viewAdv, #viewSimple, #guideBtn, #addLeader, #leaders .jtog, #leaders [data-del], #leaders input:not([type=checkbox]), #leaders label.lf, #copyBtn, #troopAll, #orderList .ochip, #mGrid input, #oFirst, #tWait, summary';
-      const small = [...document.querySelectorAll(sel)].filter(shown).filter(e => e.getBoundingClientRect().height < (e.matches('label.lf') ? 40 : 44)).map(e => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height));
-      return { over: document.documentElement.scrollWidth - vw, wide, fonts, small };
+      const sel = '#marches, #formations, #guideBtn, #addLeader, .tabs [role=tab], #rallies .rmain, #rallies [data-mv], #rallies [data-del], #rallies input:not([type=checkbox]), #marchCards .cp, .fset, #copyBtn, #troopAll, #mGrid input, #oFirst, #tWait, summary';
+      const small = [...document.querySelectorAll(sel)].filter(shown).filter(e => e.getBoundingClientRect().height < 44).map(e => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height));
+      // the joining switch is drawn smaller than its tap area
+      const sw = [...document.querySelectorAll('#rallies .jtog')].filter(shown).filter(e => { const b = e.getBoundingClientRect(), a = getComputedStyle(e, '::after'); return b.height - 2 * parseFloat(a.top) < 44; }).length;
+      return { over: document.documentElement.scrollWidth - vw, wide, fonts, small, sw };
     });
-    expect(r.over).toBeLessThanOrEqual(0);
-    expect(r.wide).toEqual([]);
-    expect(r.fonts).toEqual([]);
-    expect(r.small).toEqual([]);
-    // the hit grid is a card per leader here: the strength sits beside the name, inside the screen
-    const k = await page.locator('#mGrid tr[data-row="me"] [data-k]').boundingBox();
-    if (advanced) expect(k.x + k.width).toBeLessThanOrEqual(PHONE.width);
-  });
-}
+    expect(r.over, t).toBeLessThanOrEqual(0);
+    expect(r.wide, t).toEqual([]);
+    expect(r.fonts, t).toEqual([]);
+    expect(r.small, t).toEqual([]);
+    expect(r.sw, t).toBe(0);
+  }
+  // the hit grid is a card per leader here: the strength sits beside the name, inside the screen
+  await tab(page, 'after');
+  const k = await page.locator('#mGrid tr[data-row="me"] [data-k]').boundingBox();
+  expect(k.x + k.width).toBeLessThanOrEqual(PHONE.width);
+});
 
-test('on a phone the plan is one tap away: the dock shows the result and See plan scrolls to it', async ({ page }) => {
+test('on a phone the plan is one tap away: the dock shows the result and See plan opens Presets', async ({ page }) => {
   await open(page, guild(), { viewport: PHONE });
   const dock = page.locator('#planDock');
   await expect(dock).toBeVisible();
@@ -193,10 +242,11 @@ test('on a phone the plan is one tap away: the dock shows the result and See pla
   await page.click('#dockGo');
   await expect(page.locator('#h-plan')).toBeFocused();
   await expect(page.locator('#h-plan')).toBeInViewport();
+  await expect(page.locator('#t-presets')).toHaveAttribute('aria-selected', 'true');
   await expect(dock).toBeHidden();                       // the plan itself is on screen now
   // picking another plan shows in the dock
   await page.locator('#alts .altbtn').first().click();
-  await page.evaluate(() => scrollTo(0, 0));
+  await tab(page, 'bear');
   await expect(dock).toBeVisible();
   await expect(page.locator('#dockGain')).toHaveText(await page.locator('#gain').textContent());
   // wide screens have the plan beside the inputs and no dock
@@ -204,29 +254,15 @@ test('on a phone the plan is one tap away: the dock shows the result and See pla
   await expect(dock).toBeHidden();
 });
 
-test('on a touch screen a leader moves without dragging: tap it, then Earlier / Later; swiping the pill scrolls the page', async ({ browser }) => {
+test('on a touch screen a tap opens a rally and Earlier moves it', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await open(page, guild());
-  await chip(page, 'Dipa').tap();
-  await expect(chip(page, 'Dipa')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#oMoveName')).toHaveText('Moving Dipa');
-  await page.locator('#oUp').tap();                      // joins Ferox's row, like ArrowUp
-  expect(await rows(page)).toContain('27:00: Ferox, Dipa');
-  await page.locator('#oUp').tap();
+  await rallyRow(page, 'Dipa').locator('.rmain').tap();
+  await expect(rallyRow(page, 'Dipa').locator('.rmain')).toHaveAttribute('aria-expanded', 'true');
+  await rallyRow(page, 'Dipa').locator('[data-mv=up]').tap();
   expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Dipa', '26:15: Ferox']);
-  await page.locator('#oDone').tap();
-  await expect(page.locator('#oMove')).toBeHidden();
   expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Dipa').at).toBe('27:00');
-  // only the grip drags on touch: a swipe that starts on the rest of the pill scrolls the page
-  const cdp = await ctx.newCDPSession(page);
-  await chip(page, 'Jorgen').scrollIntoViewIfNeeded();
-  const b = await chip(page, 'Jorgen').boundingBox(), y0 = await page.evaluate(() => scrollY), x = b.x + b.width - 12, y = b.y + b.height / 2;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 20 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0 + 50);
-  expect(await rows(page)).toContain('28:30: Jorgen');
   await ctx.close();
 });
 
@@ -234,6 +270,7 @@ test('info bubbles: tap the i for help and where to find it in the game; a sheet
   for (const [vp, sheet] of [[{ width: 390, height: 844 }, true], [{ width: 1280, height: 900 }, false]]) {
     const p = await page.context().newPage();
     await open(p, guild(), { advanced: true, viewport: vp });
+    await tab(p, 'after');
     const tip = p.locator('.tip[data-tip=measure]');
     await tip.scrollIntoViewIfNeeded();
     await tip.click();
@@ -249,9 +286,10 @@ test('info bubbles: tap the i for help and where to find it in the game; a sheet
     await p.keyboard.press('Escape');
     await expect(pop).toBeHidden();
     await expect(tip).toBeFocused();
+    await tab(p, 'setup');
     await p.locator('.tip[data-tip=formations]').click();
     await expect(p.locator('#tipTitle')).toHaveText('Formations to use');
-    await p.locator('#h-troops').click();
+    await p.locator('#h-you').click();
     await expect(pop).toBeHidden();
     await p.close();
   }
