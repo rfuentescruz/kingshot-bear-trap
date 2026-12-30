@@ -1571,20 +1571,25 @@ const OCR=(()=>{
     const b=needMask?(await w.recognize(p.mask)).data:null;
     return {a,b,W:p.W,bmp,scale};
   }
-  // A tie-break for one white number: that part of the screenshot alone, enlarged, read with only digits allowed.
-  async function digits(r,box,kind){
-    const w=await get(),s=r.scale,h=(box.y1-box.y0)/s,pad=h*.35,x0=Math.max(0,box.x0/s-pad),y0=Math.max(0,box.y0/s-pad),x1=Math.min(r.bmp.width,box.x1/s+pad),y1=Math.min(r.bmp.height,box.y1/s+pad);
-    const k=60/Math.max(1,y1-y0),c=document.createElement('canvas');c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);
+  // One part of the screenshot read on its own, enlarged to about 60px text. 'mask' and 'grey' read a white number
+  // with only digits allowed (a tie-break); 'line' reads dark text as one line (a leader's name).
+  async function region(r,box,kind){
+    const w=await get(),s=r.scale,h=(box.y1-box.y0)/s,pad=kind==='line'||kind==='dark'?h*.15:h*.35,x0=Math.max(0,box.x0/s-pad),y0=Math.max(0,box.y0/s-pad),x1=Math.min(r.bmp.width,box.x1/s+pad),y1=Math.min(r.bmp.height,box.y1/s+pad);
+    const k=(kind==='line'||kind==='dark'?130:60)/Math.max(1,y1-y0),c=document.createElement('canvas');c.width=Math.max(1,Math.round((x1-x0)*k));c.height=Math.max(1,Math.round((y1-y0)*k));
     const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(r.bmp,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
     const im=x.getImageData(0,0,c.width,c.height),d=im.data;
     if(kind==='mask')for(let i=0;i<d.length;i+=4){const m=Math.min(d[i],d[i+1],d[i+2])>=232?0:255;d[i]=d[i+1]=d[i+2]=m}
+    else if(kind==='dark')for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]),m=mx<140&&mx-mn<45?0:255;d[i]=d[i+1]=d[i+2]=m}
     else{let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const v=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000;d[i]=v;if(v<lo)lo=v;if(v>hi)hi=v}
-      const kk=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){const v=255-(d[i]-lo)*kk;d[i]=d[i+1]=d[i+2]=v}}
+      const kk=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){const v=(d[i]-lo)*kk;d[i]=d[i+1]=d[i+2]=kind==='grey'?255-v:v}}
     x.putImageData(im,0,0);
-    await w.setParameters({tessedit_char_whitelist:'0123456789,.',tessedit_pageseg_mode:'7'});
-    try{return ocrNum((await w.recognize(c)).data.text)}finally{await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}
+    await w.setParameters({tessedit_char_whitelist:kind==='line'||kind==='dark'?'':'0123456789,.',tessedit_pageseg_mode:'7'});
+    try{return (await w.recognize(c)).data}finally{await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}
   }
-  return {read,digits,setLog:f=>onlog=f};
+  const digits=async(r,box,kind)=>ocrNum((await region(r,box,kind)).text);
+  // a name strip read twice, plain and with only dark text kept; returns the words from both, for matching
+  const line=async(r,box)=>{const out=[];for(const k of ['line','dark'])out.push(ocrWords(await region(r,box,k)).map(w=>w.text.replace(/^[^A-Za-z0-9\u00C0-\u024F]+|[^A-Za-z0-9\u00C0-\u024F]+$/g,'')).filter(t=>t.length>1));return out};
+  return {read,digits,line,setLog:f=>onlog=f};
 })();
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
@@ -1630,27 +1635,37 @@ function parseHistory(a,b){
   const top=head.length?Math.min(...head):0;
   for(const l of ocrLines(b)){
     if(l.bbox.y0<top||/total/i.test(l.text))continue;
-    const m=l.text.match(/^[^\d]{0,3}(\d[\d,. ]{6,})/);if(!m)continue;const r=ocrNum(m[1]);if(!r||r.n<100000||seen.has(r.n))continue;seen.add(r.n);
-    const h=l.bbox.y1-l.bbox.y0,cy=(l.bbox.y0+l.bbox.y1)/2,numEnd=l.bbox.x0+(l.bbox.x1-l.bbox.x0)*(m[0].length/Math.max(1,l.text.length));
+    // the number is the run of three-digit groups at the start; an avatar next to it can add stray characters
+    const m=l.text.match(/^[^\d]{0,3}(\d{1,3}(?:[,. ]\d{3})+)(?!\d)/)||l.text.match(/^[^\d]{0,3}(\d[\d,. ]{6,})/);if(!m)continue;const r=ocrNum(m[1]);if(!r||r.n<100000||seen.has(r.n))continue;seen.add(r.n);
+    const dw=l.words.filter(w=>/\d/.test(w.text)),h=dw.length?Math.max(...dw.map(w=>w.bbox.y1-w.bbox.y0)):l.bbox.y1-l.bbox.y0,cy=dw.length?(Math.min(...dw.map(w=>w.bbox.y0))+Math.max(...dw.map(w=>w.bbox.y1)))/2:(l.bbox.y0+l.bbox.y1)/2;
+    const numEnd=dw.length?Math.max(...dw.map(w=>w.bbox.x1)):l.bbox.x0+(l.bbox.x1-l.bbox.x0)*(m[0].length/Math.max(1,l.text.length));
+    const btn=l.words.filter(w=>!/\d/.test(w.text)&&w.bbox.x0>numEnd+h*3).map(w=>w.bbox.x0),right=btn.length?Math.max(...btn):l.bbox.x1;
     const nw=words.filter(w=>Math.abs((w.bbox.y0+w.bbox.y1)/2-cy)<h*1.2&&w.bbox.x0>numEnd+h*.5&&w.confidence>=50&&/[A-Za-z0-9]{2}/.test(w.text)&&!/^\d[\d,.]*$/.test(w.text)&&w.bbox.y1-w.bbox.y0<h*1.8).sort((x,y)=>x.bbox.x0-y.bbox.x0);
-    const name=nw.map(w=>w.text).join(' ').replace(/[|©®“”"'`~_—–-]+/g,' ').replace(/\s+/g,' ').trim();
+    const name=ocrName(nw.map(w=>w.text).join(' '));
     const numConf=Math.min(...l.words.filter(w=>/\d/.test(w.text)).map(w=>w.confidence),100);
     // the plain pass may read the same number too; if the two passes disagree, show both
     const other=ocrWords(a).filter(w=>/\d/.test(w.text)&&Math.abs((w.bbox.y0+w.bbox.y1)/2-cy)<h*.8&&w.bbox.x0<numEnd&&w.bbox.x1>l.bbox.x0).sort((x,y)=>x.bbox.x0-y.bbox.x0).map(w=>w.text).join(' ');
     const o=other&&ocrNum(other),alt=o&&o.n>=100000&&o.n!==r.n?o.n:null;
-    const dw=l.words.filter(w=>/\d/.test(w.text));
     const nb=dw.length?boxOf(...dw):l.bbox;
-    rows.push({n:r.n,alt,name,conf:numConf,fixed:r.fixed,box:{x0:nb.x0,y0:nb.y0,y1:nb.y1,x1:Math.max(nb.x1,...nw.map(w=>w.bbox.x1))},numBox:nb})}
+    rows.push({n:r.n,alt,name,conf:numConf,fixed:r.fixed,box:{x0:nb.x0,y0:nb.y0,y1:nb.y1,x1:Math.max(nb.x1,...nw.map(w=>w.bbox.x1),right)},numBox:nb,nameBox:{x0:numEnd+h*.3,x1:right-h*.2,y0:cy-h*1.1,y1:cy+h*1.1}})}
   return rows;
 }
-// best leader for a name read from a screenshot: guild tags and spacing don't count; close spellings do
-function matchLeader(name){
-  const norm=s=>String(s||'').replace(/\[[^\]]*\]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const t=norm(name);if(t.length<2)return null;
+const ocrName=t=>String(t).split(/\s+/).filter(x=>/[A-Za-z\u00C0-\u024F]{2}|\d{2}/.test(x)).join(' ').replace(/[|©®“”"'`~_—–]+/g,'').replace(/\s+/g,' ').trim();
+// best leader for a name read from a screenshot: guild tags, accents and spacing don't count; close spellings do
+function matchLeader(name,withScore){
+  const norm=s=>String(s||'').replace(/\[[^\]]*\]/g,'').toLowerCase().replace(/[øœ]/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');const t=norm(name);if(t.length<2)return withScore?{id:null,score:0}:null;
   const own=[S.meName,(Object.keys(store.profiles).find(k=>store.profiles[k]===S)||'').replace(/\(.*\)/,'')].map(norm).filter(x=>x.length>1);
   const cands=[...(S.leading?own.map(n=>({id:'me',n})):[]),...S.leaders.map(l=>({id:l.id,n:norm(l.name)}))].filter(c=>c.n);
   let best=null,bs=0;
   for(const c of cands){const s=t.includes(c.n)||c.n.includes(t)?Math.min(t.length,c.n.length)/Math.max(t.length,c.n.length)*.3+.7:1-lev(t,c.n)/Math.max(t.length,c.n.length);if(s>bs){bs=s;best=c.id}}
-  return bs>=.6?best:null;
+  return withScore?{id:bs>=.6?best:null,score:bs}:bs>=.6?best:null;
+}
+// the best match among runs of 1 to 3 words read from a name strip (a stray symbol from the avatar can't spoil it)
+function matchWords(lists){
+  let best=null;
+  for(const ws of lists)for(let i=0;i<ws.length;i++)for(let j=i+1;j<=Math.min(ws.length,i+3);j++){
+    const t=ws.slice(i,j).join(' '),m=matchLeader(t,true);if(m.id&&(!best||m.score>best.score))best={...m,text:t}}
+  return best;
 }
 // the part of the screenshot a reading came from, to check it against
 function ocrCrop(r,box){
@@ -1726,20 +1741,27 @@ const OcrUI=(()=>{
     // Screenshots overlap when you scroll, so the same row can show up twice, and a misread can change a digit.
     // Rows from different screenshots with the same leader and at most one digit different are one row.
     const rows=[],oneOff=(p,q)=>{const a=String(p),b=String(q);return a.length===b.length&&lev(a,b)<=1};
-    reads.forEach((r,fi)=>parseHistory(r.a,r.b).forEach(x=>{x.id=matchLeader(x.name);
+    for(const r of reads){r.rows=parseHistory(r.a,r.b);for(const x of r.rows){if(matchLeader(x.name))continue;const lists=await OCR.line(r,x.nameBox).catch(()=>[]),m=matchWords(lists);if(m)x.name=m.text;else if(!x.name)x.name=(lists.flat().filter(t=>/[A-Za-z]{3}/.test(t)).sort((a,b)=>b.length-a.length)[0]||'')}}
+    reads.forEach((r,fi)=>r.rows.forEach(x=>{x.id=matchLeader(x.name);
       const o=rows.find(y=>y.fi!==fi&&(y.n===x.n||oneOff(y.n,x.n)&&(y.id===x.id||!y.id||!x.id)));
       if(!o){rows.push({...x,r,fi});return}
       if(o.n!==x.n){const keep=x.conf>o.conf?x:o,drop=keep===x?o:x;Object.assign(o,{...keep,r:keep===x?r:o.r,fi:keep===x?fi:o.fi,alt:drop.n,id:o.id||x.id})}}));
     if(!rows.length)return {ok:false,html:CROP+'Keep each damage number together with the leader\'s name, or use the full screen. Also check it\'s the My Damage History screen.</p>'};
-    // A doubtful number gets two more readings of just that number, cleaned up two different ways. It's settled
-    // only when at least 3 of the 4 readings agree; otherwise it stays flagged with the two likeliest values.
+    // A doubtful number gets two more readings of just that number. The two white-text readings (the page and the
+    // close-up) share their weak spots, and so do the two plain ones. A number is settled when both kinds agree on
+    // it, or when both white-text readings agree with high confidence and no plain reading of the same length says
+    // otherwise (plain readings of outlined digits are often garbage). Anything else stays flagged.
     for(const x of rows){if(x.alt==null&&x.conf>=OCR_SURE&&!x.fixed)continue;
-      const votes=[x.n,x.alt];for(const k of ['mask','grey']){const t=await OCR.digits(x.r,x.numBox,k).catch(()=>null);votes.push(t&&t.n>=100000?t.n:null)}
-      const tally=new Map();votes.forEach(v=>{if(v!=null)tally.set(v,(tally.get(v)||0)+1)});const top=[...tally].sort((a,b)=>b[1]-a[1]);
-      if(top.length&&top[0][1]>=3){x.n=top[0][0];x.alt=null;x.conf=Math.max(x.conf,OCR_SURE);x.fixed=false}
-      else if(top.length){x.n=top[0][0];x.alt=top[1]&&top[1][0]!==x.n?top[1][0]:(x.alt!=null&&x.alt!==x.n?x.alt:null);if(x.alt==null)x.conf=Math.min(x.conf,OCR_SURE-1)}}
-    const srt=rows.map(x=>x.n).sort((a,b)=>a-b),med=srt[srt.length>>1];
-    rows.forEach(x=>{x.odd=x.n<med/2||x.n>med*2;if(unsure(x)||!x.id)x.img=ocrCrop(x.r,x.box)});
+      const mc=await OCR.digits(x.r,x.numBox,'mask').catch(()=>null),gc=await OCR.digits(x.r,x.numBox,'grey').catch(()=>null);
+      const M=[x.n,mc&&mc.n],G=[x.alt,gc&&gc.n].filter(v=>v!=null&&v>=100000);
+      const len=v=>String(v).length,both=M.find(v=>v&&G.includes(v));
+      if(both){x.n=both;x.alt=null;x.conf=Math.max(x.conf,OCR_SURE);x.fixed=false;continue}
+      const against=G.filter(v=>len(v)===len(x.n)&&v!==x.n);
+      if(M[0]===M[1]&&x.conf>=90&&!against.length&&!x.fixed){x.alt=null;continue}
+      if(M[0]!==M[1]&&M[1]&&!G.length&&mc.n>=100000){x.alt=M[1];continue}
+      x.alt=against[0]??(M[1]&&M[1]!==x.n&&M[1]>=100000?M[1]:null);if(x.alt==null)x.conf=Math.min(x.conf,OCR_SURE-1)}
+    const medOf=id=>{const v=rows.filter(y=>y.id===id).map(y=>y.n).sort((a,b)=>a-b);return v.length>2?v[v.length>>1]:0};
+    rows.forEach(x=>{const med=x.id?medOf(x.id):0;x.odd=med>0&&(x.n<med*.6||x.n>med*1.6);if(unsure(x)||!x.id)x.img=ocrCrop(x.r,x.box)});
     const opts=id=>`<option value="">Leave out</option>${S.leading?`<option value="me"${id==='me'?' selected':''}>You</option>`:''}${S.leaders.map(l=>`<option value="${esc(l.id)}"${l.id===id?' selected':''}>${esc(l.name)}</option>`).join('')}`;
     const unk=rows.filter(x=>!x.id).length;
     return {ok:true,html:`${intro(rows)}${unk?`<p class="warnbox">${unk} hit${unk===1?'':'s'} didn't match a leader. Pick the leader for each, or leave it out.</p>`:''}
@@ -1803,6 +1825,7 @@ const OcrUI=(()=>{
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ocr]');if(b)open(b.dataset.ocr)});
   return {open};
 })();
+if(window.__plannerTest)window.__plannerTest.ocr={OCR,parseHistory,parseTroops,parseBonus,matchLeader};
 /* ---------- wiring ---------- */
 let timer=null;
 // Recalculate once typing pauses. On a slow device the pause grows with how long the last recalculation took,

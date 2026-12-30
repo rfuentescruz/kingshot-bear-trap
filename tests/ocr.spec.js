@@ -1,6 +1,7 @@
 // Read a screenshot (experimental): real OCR in the browser on screenshots in tests/fixtures. The troops and Rally
 // Bonus ones are the guide's screenshots at several sizes and crops; My Damage History is a stand-in with made-up
-// names, because the real screen shows players' names.
+// names, because the real screen shows players' names. history-real-* are two real screenshots with the names
+// painted over with made-up ones (one with a ø) and the avatars blurred; the damage numbers are as the game showed them.
 const { test, expect } = require('@playwright/test');
 const { open, guild, tab, saved } = require('./helpers');
 const path = require('path');
@@ -125,4 +126,18 @@ test('My Damage History: overlapping screenshots give each hit once, matched to 
   expect(grid.me.slice(0, 2)).toEqual(['12,158,787', '10,415,137']);
   expect(grid[ids.Corvina][0]).toBe('11,765,127');
   await expect(page.locator(`#mGrid input[data-mid="${ids.Brannoc}"][data-n="1"]`)).toHaveValue('9,874,210');
+});
+
+test('real My Damage History screenshots: every name matched (ø included), and every number right or flagged', async ({ page }) => {
+  const g = state(); g.meName = 'Vesper';
+  g.leaders = ['Aldric', 'Brannoc', 'Bjørn'].map((name, i) => ({ name, k: 1, count: 1, on: true, id: 'h' + i }));
+  await open(page, g);
+  await tab(page, 'after');
+  await readShots(page, 'history', ['history-real-1.webp', 'history-real-2.webp']);
+  const truth = [[2403746, 'Aldric'], [2376772, 'Aldric'], [2054129, 'Aldric'], [1291841, 'Brannoc'], [1265189, 'Brannoc'],
+    [12577824, 'Bjørn'], [12158787, 'You'], [12143554, 'Bjørn'], [11953952, 'Bjørn'], [11765127, 'Bjørn']];
+  const rows = await reviewRows(page);
+  expect(rows.map(r => r.vals[1])).toEqual(truth.map(t => t[1]));
+  rows.forEach((r, i) => { if (+r.vals[0].replace(/,/g, '') !== truth[i][0]) expect(r.unsure, `row ${i}`).toBe(true); });
+  await expect(page.locator('#ocrBody .warnbox', { hasText: 'didn\'t match a leader' })).toHaveCount(0);
 });

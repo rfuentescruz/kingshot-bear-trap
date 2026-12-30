@@ -153,7 +153,7 @@ This is a community model, not official game data. Measure strengths from your o
 
 ## Hosting
 
-The Bear Trap planner is one static file, `bear-trap/index.html`, with no build step. It works on any static host. Screenshot reading also needs the files in `bear-trap/ocr/`: Tesseract.js 5.1.1 and its English data, both under the Apache 2.0 licence. The test screenshots are in `tests/fixtures/`. The damage history ones use made-up names.
+The Bear Trap planner is one static file, `bear-trap/index.html`, with no build step. It works on any static host. Screenshot reading also needs the files in `bear-trap/ocr/`: Tesseract.js 5.1.1 and its English data, both under the Apache 2.0 licence. The test screenshots are in `tests/fixtures/`. The damage history ones use made-up names: two are real screenshots with the names painted over and the avatars blurred, and the others are a stand-in screen.
 
 Signed out, everything stays in the browser's local storage. Signing in with Discord saves settings across devices. Sign-in needs the Cloudflare Pages Functions in `functions/` (shared code in `lib/app.js`) and a D1 database. Without them, for example on GitHub Pages or when you open the file directly, the sign-in button doesn't appear.
 
