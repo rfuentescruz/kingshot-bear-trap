@@ -1664,7 +1664,7 @@ const TIER_NAMES=['rookie','trained','senior','veteran','hardy','heroic','brave'
 const TYPE_WORDS={infantry:'inf',cavalry:'cav',archer:'arc',archers:'arc'};
 // Troops Preview: a troop name ("Supreme Archer") with its count just below it
 function parseTroops(d){
-  const ws=ocrWords(d),out=[];
+  const ws=ocrWords(d),out=[],used=new Set();
   // a word's box can include the icon beside it, so the text height comes from the smaller words on the screen
   const hs=ws.filter(w=>/^[A-Za-z]{3,}$/.test(w.text)).map(w=>w.bbox.y1-w.bbox.y0).sort((a,b)=>a-b),hT=hs.length?hs[Math.floor(hs.length*.3)]:30;
   ws.forEach(w=>{const tier=ocrNear(w.text,TIER_NAMES);if(!tier)return;
@@ -1672,7 +1672,15 @@ function parseTroops(d){
     const tw=ws.find(v=>v!==w&&v.bbox.x0>w.bbox.x0&&v.bbox.x0<w.bbox.x1+h*3&&Math.abs((v.bbox.y0+v.bbox.y1)/2-cy)<h*.6&&ocrNear(v.text,Object.keys(TYPE_WORDS)));if(!tw)return;
     const num=ws.filter(v=>/\d/.test(v.text)&&v.bbox.y0>cy&&v.bbox.y0<w.bbox.y1+h*2.5&&Math.abs(v.bbox.x0-w.bbox.x0)<h*1.6).sort((a,b)=>a.bbox.y0-b.bbox.y0)[0];
     const r=num&&ocrNum(num.text);if(!r)return;
-    out.push({t:TYPE_WORDS[ocrNear(tw.text,Object.keys(TYPE_WORDS))],tier:TIER_NAMES.indexOf(tier)+1,n:r.n,conf:num.confidence,fixed:r.fixed,box:boxOf(w,tw,num)})});
+    used.add(tw);out.push({t:TYPE_WORDS[ocrNear(tw.text,Object.keys(TYPE_WORDS))],tier:TIER_NAMES.indexOf(tier)+1,n:r.n,conf:num.confidence,fixed:r.fixed,box:boxOf(w,tw,num)})});
+  // The troop's portrait can run into the tier word and garble it. Keep those rows: the tier is read again
+  // from the strip between the count's left edge and the type word.
+  // The count starts under the tier word, so the portrait's badges further left are skipped.
+  out.need=[];ws.forEach(tw=>{const ty=ocrNear(tw.text,Object.keys(TYPE_WORDS));if(!ty||used.has(tw))return;
+    const h=Math.min(tw.bbox.y1-tw.bbox.y0,hT*1.3),cy=(tw.bbox.y0+tw.bbox.y1)/2;
+    const num=ws.filter(v=>/\d/.test(v.text)&&v.bbox.y0>cy&&v.bbox.y0<tw.bbox.y1+h*2.5&&v.bbox.x0<tw.bbox.x0+h&&v.bbox.x0>tw.bbox.x0-h*3.5).sort((a,b)=>a.bbox.y0-b.bbox.y0)[0];
+    const r=num&&ocrNum(num.text);if(!r||num.bbox.x0>=tw.bbox.x0-h)return;
+    out.need.push({t:TYPE_WORDS[ty],n:r.n,conf:num.confidence,fixed:r.fixed,box:boxOf(tw,num),strip:{x0:num.bbox.x0-h*.2,y0:tw.bbox.y0,x1:tw.bbox.x0-h*.1,y1:tw.bbox.y1}})});
   return out;
 }
 // Rally Bonus: lines like "Infantry Attack +276.15%". Values have two decimals, so a third digit is a misread %.
@@ -1805,7 +1813,7 @@ const OcrUI=(()=>{
   }
   async function result(m,reads){mode=m;$('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
     if(m==='history')for(const r of reads)if(!r.b)r.b=await OCR.maskOf(r);
-    const out=m==='troops'?troopsResult(reads):m==='history'?await historyResult(reads):bonusResult(reads);
+    const out=m==='troops'?await troopsResult(reads):m==='history'?await historyResult(reads):bonusResult(reads);
     show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after()}
   // several kinds of screen, or Rally Bonus (yours, or other leaders' for typical stats): say which to use
   function choose(){const f=found,n=k=>f[k].length,pl=(x,w)=>`${x} ${w}${x===1?'':'s'}`;
@@ -1823,8 +1831,13 @@ const OcrUI=(()=>{
     result(k,k==='typical'?found.bonus:k==='bonus'?found.bonus.slice(0,1):found[k]).catch(err=>show(`<p class="warnbox">${esc(err.message||'Something went wrong.')}</p>`,false))});
   file.addEventListener('change',()=>run([...file.files],mode));
   const CROP='<p class="warnbox">Is the screenshot cropped? ';
-  function troopsResult(reads){
-    const m=new Map();reads.forEach(r=>parseTroops(r.a).forEach(x=>{const k=x.t+x.tier,o=m.get(k),alt=o&&o.n!==x.n?(o.conf<x.conf?o.n:x.n):o&&o.alt;if(!o||o.conf<x.conf)m.set(k,{...x,alt,img:ocrCrop(r,x.box)});else if(alt!=null)o.alt=alt}));
+  async function troopsResult(reads){
+    for(const r of reads){r.troops=parseTroops(r.a);
+      for(const x of r.troops.need){const tier=(await OCR.line(r,x.strip).catch(()=>[])).flat().map(t=>ocrNear(t,TIER_NAMES)).find(Boolean);
+        // no tier read: guess the tier most other rows have, and leave the row for the player to check
+        const others=r.troops.map(y=>y.tier),guess=others.sort((p,q)=>others.filter(v=>v===q).length-others.filter(v=>v===p).length)[0];
+        if(tier||guess)r.troops.push({...x,tier:tier?TIER_NAMES.indexOf(tier)+1:guess,conf:tier?x.conf:0})}}
+    const m=new Map();reads.forEach(r=>r.troops.forEach(x=>{const k=x.t+x.tier,o=m.get(k),alt=o&&o.n!==x.n?(o.conf<x.conf?o.n:x.n):o&&o.alt;if(!o||o.conf<x.conf)m.set(k,{...x,alt,img:ocrCrop(r,x.box)});else if(alt!=null)o.alt=alt}));
     const rows=[...m.values()].sort((a,b)=>b.tier-a.tier||TYPES.indexOf(a.t)-TYPES.indexOf(b.t));
     if(!rows.length)return {ok:false,html:CROP+'Keep each troop name together with its count, or use the full screen. Also check it\'s the Troops Preview screen, on the All tab.</p>'};
     return {ok:true,html:`${intro(rows)}<p class="hint">Check each count against the game. Troops that aren't listed here are set to 0.</p>

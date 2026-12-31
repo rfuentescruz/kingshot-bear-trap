@@ -36,6 +36,19 @@ test('troops from a screenshot: every count read, checked in a dialog, then put 
   expect([t.inf[8], t.cav[8], t.arc[8], t.cav[9], t.arc[4], t.inf[9]]).toEqual([162014, 133340, 287196, 125, 125, 0]);
 });
 
+test('a troop whose portrait runs into its tier word is still read: the tier comes from a second look at that strip', async ({ page }) => {
+  // troops-archer: a real Troops Preview with the counts swapped for made-up ones; "Apex" before Archer merges with the portrait
+  await open(page, state());
+  const need = await page.evaluate(async (b64) => {
+    const { OCR, parseTroops } = window.__plannerTest.ocr;
+    const r = await OCR.read(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/webp' }));
+    return parseTroops(r.a).need.map(x => x.t);
+  }, require('fs').readFileSync(path.join(__dirname, 'fixtures', 'troops-archer.webp')).toString('base64'));
+  expect(need).toEqual(['arc']);
+  await readShots(page, 'troops', ['troops-archer.webp']);
+  expect((await reviewRows(page)).map(r => r.vals.join(' '))).toEqual(['T10 Infantry 391,205', 'T10 Cavalry 268,451', 'T10 Archers 140,936']);
+});
+
 for (const [file, want] of [['troops-large.webp', 5], ['troops-crop.webp', 2]]) {
   test(`troops from a ${file.includes('crop') ? 'cropped' : 'large'} screenshot read the same counts`, async ({ page }) => {
     await open(page, state());
