@@ -77,7 +77,7 @@ test('the mini view picks a plan from a list; new troop counts go back to the re
 
 test('Full planner leaves the mini view for windows this size, and Mini view comes back', async ({ page }) => {
   await open(page, guild(), { viewport: SMALL });
-  await page.click('#miniOff');
+  await page.click('#miniMenu summary'); await page.click('#miniOff');
   await expect(page.locator('body')).not.toHaveClass(/mini/);
   await expect(page.locator('.tabs')).toBeVisible();
   await expect(page.locator('#marchCards .fcard[data-f="2"] .cp').first()).toBeAttached();

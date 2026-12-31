@@ -373,7 +373,42 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrline{display:flex;flex-wrap:wrap;gap:8px}
 .ocrbtn{display:inline-flex;align-items:center;gap:8px}
 .exp{font:700 .66rem/1 var(--body,inherit);letter-spacing:.06em;text-transform:uppercase;background:#f3d98b;color:#5a4300;border-radius:999px;padding:3px 7px}
-.ocrdlg{border:0;border-radius:14px;padding:16px;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.ocrdlg{border:0;border-radius:14px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.ocrdlg[open]{display:flex;flex-direction:column}
+.ocrtop{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px 4px 4px;border-bottom:1px solid var(--line)}
+.ocrx{border:0;background:none;padding:6px 10px;font-weight:600}
+.ocrscroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px 16px}
+.ocrfoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface)}
+.ocrfoot[hidden]{display:none}
+.ocrfoot .primary{margin-left:auto;min-width:120px}
+#ocrLeft{color:var(--warn);font-size:.9rem;font-weight:600}
+#ocrLeft.done{color:var(--good)}
+#ocrLeft:not(:empty)::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
+.ocrrow.open{border:1px solid var(--accent);border-bottom:0;border-radius:10px 10px 0 0;padding:8px 8px 0;background:var(--accent-soft)}
+.ocrrow.open>input,.ocrrow.open>.chk,.ocrrow.open>.ocrwhy{display:none}
+.ocrcheck{margin-top:-6px;border:1px solid var(--accent);border-top:0;border-radius:0 0 10px 10px;padding:8px;background:var(--accent-soft);display:flex;flex-direction:column;gap:8px;scroll-margin-top:8px}
+.ocrcheck img{max-width:100%;max-height:120px;width:auto;height:auto;object-fit:contain;align-self:flex-start;border:2px solid var(--warn);border-radius:6px}
+.ochead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ochead .hint{white-space:nowrap}
+.ocrrow .chk{grid-row:1}
+.chk.ok{border:0;background:none;color:var(--muted);text-align:center;font-weight:400}
+.ocrrow select{padding-left:7px;padding-right:2px;font-size:.92rem}
+.ocrscroll:focus{outline:none}
+@media (max-width:640px){.ocrrow{grid-template-columns:54px minmax(0,1.25fr) minmax(0,1fr) 56px;gap:5px}.ocrrow.hist{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 56px}.ocrrow.two{grid-template-columns:minmax(0,1fr) 110px 56px}}
+.ocok{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ocok input{font-size:1.15rem}
+.ocok .primary{min-width:120px}
+.oppicks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.oppicks .pick{min-height:48px;font-size:1.05rem;font-weight:700}
+.ocrrow{scroll-margin-top:8px}
+.ocrgroup{margin:4px 0 0}
+.ocrfine summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-weight:600}
+.ocrfine .ocrlist{margin-top:6px}
+.ocrdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}
+.ocrdone div{display:flex;flex-direction:column;gap:2px}
+.ocrdone .hint{font-size:.85rem}
+input.justset{outline:2px solid var(--accent);outline-offset:1px;transition:outline-color 2.5s}
+input.justset.fade{outline-color:transparent}
 .ocrdlg::backdrop{background:rgba(10,20,40,.45)}
 .ocrdlg h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 #ocrBody{display:flex;flex-direction:column;gap:10px}
@@ -383,15 +418,8 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrrow.unsure input,.ocrrow.unsure select[data-k=id]{border-color:var(--warn)}
 .chk{order:9;grid-column:-2;padding:4px 6px;min-width:0;font-size:.85rem;border-color:var(--warn);color:var(--warn);font-weight:700}
 .ocrrow.checked .chk{border-color:var(--good);color:var(--good)}
-.ocrrow.popped{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 #ocrDlg{position:fixed}
-.ocrpop{position:absolute;z-index:5;background:var(--surface);border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-.ocrpop[hidden]{display:none}
-.ophead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.opx{min-width:var(--tap);padding:0;border:0;background:none;font-size:1rem}
-.ocrpop img{max-width:100%;height:auto;border:2px solid var(--warn);border-radius:6px;align-self:flex-start}
 .opwhy{margin:0;font-size:.88rem;color:var(--warn)}
-.ocrleft{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .ocrchoose{display:flex;flex-direction:column;gap:8px}
 .ocrchoose button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px}
 .ocrchoose button span{font-weight:400;font-size:.88rem;color:var(--muted)}
@@ -407,8 +435,11 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrrow.odd input{border-color:var(--warn)}
 .ocrstats{grid-template-columns:80px repeat(2,minmax(0,1fr))}
 .ocrpriv{margin:10px 0 0;font-size:.8rem}
-.ocrfoot{margin-top:12px;justify-content:flex-end}
-@media (max-width:640px){.ocrdlg{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:14px 14px 0 0;max-height:88vh}}
+.ocrrow.hist .ocrwhy{color:var(--warn)}
+/* on a phone and in the mini view the review takes the whole window: one layer, with Use these in reach */
+@media (max-width:640px){.ocrdlg{margin:0;inset:0;width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0}.ocrdlg.typing .ocrfoot{display:none}}
+body.mini .ocrdlg{margin:0;inset:0;width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0}
+body.mini .ocrdlg.typing .ocrfoot{display:none}
 /* The mini view: a small window floating over the game (an Android pop-up window, or the home screen app in one).
    Three tabs in the order you work: troops, then leaders, then the presets to copy into the game. */
 .minionly{display:none!important}
@@ -419,12 +450,24 @@ body.mini .minitabs{display:flex!important;position:sticky;top:0;z-index:15;marg
 body.mini .tabs,body.mini #guideBtn,body.mini #newbie,body.mini .panelede,body.mini #planDock,body.mini .h1sub{display:none!important}
 body.mini.docked .wrap{padding-bottom:0}
 body.mini header{padding-block:6px;gap:8px;flex-wrap:nowrap}
-body.mini header h1{font-size:1.2rem;white-space:nowrap}
+body.mini header h1{display:none}
+body.mini .profiles{width:100%;display:flex!important;justify-content:space-between;align-items:center}
+body.mini #syncBox{margin-left:auto}
+body.mini #signedIn{font-size:0}
+body.mini #syncWho,body.mini #signOut,body.mini #signIn{display:none}
+body.mini #syncStatus{font-size:.85rem}
+.minimenu{position:relative;border:0;padding:0}
+.minimenu summary::before{display:none}
+.minimenu summary{color:var(--ink)}
+.minimenu summary{list-style:none;min-width:var(--tap);min-height:var(--tap);display:flex;align-items:center;justify-content:center;font-size:1.3rem;cursor:pointer;border-radius:8px}
+.minimenu summary::-webkit-details-marker{display:none}
+.mmenu{position:absolute;right:0;top:100%;z-index:30;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:170px;background:var(--surface);border:1px solid var(--edge);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.mmenu button{text-align:left;border:0;background:none}
 body.mini .troops{grid-template-columns:34px repeat(3,minmax(0,1fr));gap:6px 5px}
 body.mini .troops input{padding-inline:5px;font-size:15px}
 body.mini #rLede{display:none}
 body.mini .profiles{flex-wrap:nowrap;gap:6px}
-body.mini .acct select{min-width:0;max-width:130px}
+body.mini .acct select{min-width:0;width:112px;max-width:112px}
 body.mini .layout{display:block}
 body.mini .pane{display:none!important}
 body.mini[data-mtab=troops] #p-bear,body.mini[data-mtab=leaders] #p-bear,body.mini[data-mtab=presets] #p-presets{display:flex!important}
@@ -465,11 +508,13 @@ body.mini .fcard .fhead{cursor:pointer;position:relative}
 <template id="tip-launch" data-title="Launch pattern"><p>With <b>Staggered</b>, rallies open a few seconds apart. A free march can then join whichever rally leaves next.</p><p>With <b>All at once</b>, every rally opens and launches together. Each march joins one leader every round.</p></template>
 <template id="tip-timing" data-title="Rally timing"><p><b>Time left when you join</b> is how much time a rally usually has left when a rotating march gets in. A later join brings the march back sooner, so it gets more hits.</p><p>The other settings decide when one march can take turns between two leaders. The march joins one rally, comes back, joins the other, and so on. The planner works this out from the launch order. It assumes each leader resends as soon as their march is back.</p><p><b>Join by</b> is the latest you want to get into a rally before it launches. <b>Relaunch slack</b> lets one leader resend a little later than another each round. The planner only shares a march if the timing still works once that delay builds up over every round. Leaders that fill early never get a shared march.</p><p>The planner recommends a simple plan: up to two pinned leaders and no shared marches. It recommends a plan with one shared march only if that adds at least 2% damage. It recommends the plan with the most damage only if that adds another 3%.</p></template>
 <dialog id="ocrDlg" class="ocrdlg" aria-labelledby="ocrTitle">
-  <div class="ocrhead"><h2 id="ocrTitle">Read a screenshot</h2></div>
-  <div id="ocrBody"></div>
-  <div id="ocrPop" class="ocrpop" role="dialog" aria-label="Check a reading" hidden></div>
-  <p class="hint ocrpriv">Screenshots are read on this device and never uploaded.</p>
-  <div class="row ocrfoot"><button type="button" class="primary" id="ocrUse" hidden>Use these</button><button type="button" id="ocrCancel">Cancel</button></div>
+  <div class="ocrtop"><button type="button" id="ocrCancel" class="ocrx">✕ Cancel</button><span class="exp">Experimental</span></div>
+  <div class="ocrscroll" id="ocrScroll" tabindex="-1" autofocus>
+    <h2 id="ocrTitle">Read a screenshot</h2>
+    <div id="ocrBody"></div>
+    <p class="hint ocrpriv">Screenshots are read on this device and never uploaded.</p>
+  </div>
+  <div class="ocrfoot" id="ocrFoot" hidden><span id="ocrLeft" role="status"></span><button type="button" class="primary" id="ocrUse" hidden>Use these</button></div>
 </dialog>
 <input type="file" id="ocrFile" accept="image/*" hidden>
 <div id="guide" class="gwrap" hidden>
@@ -489,7 +534,7 @@ body.mini .fcard .fhead{cursor:pointer;position:relative}
       <label class="f acct" for="profileSel"><span class="vh">Account</span><select id="profileSel"></select></label>
       <button id="guideBtn" type="button" class="primary">Guide</button>
       <button id="miniOn" type="button" hidden>Mini view</button>
-      <button id="miniOff" type="button" class="minionly">Full planner</button>
+      <details class="minimenu minionly" id="miniMenu"><summary aria-label="More">⋯</summary><div class="mmenu"><button id="miniOff" type="button">Full planner</button><button id="miniSign" type="button" hidden></button></div></details>
       <span class="sync" id="syncBox" hidden>
         <button id="signIn" type="button">Sign in with Discord</button>
         <span id="signedIn" hidden><span id="syncWho"></span> · <span id="syncStatus"></span> · <button id="signOut" type="button" class="ghost">Sign out</button></span>
@@ -1766,7 +1811,7 @@ const OcrUI=(()=>{
     bonus:{t:'Your Rally Bonus from a screenshot',many:false},
     typical:{t:'Typical leader stats from screenshots',many:true},
     history:{t:'Hits from My Damage History',many:true}};
-  const exp='<span class="exp">Experimental</span>';
+  const pl=(x,w)=>`${x} ${w}${x===1?'':'s'}`;let shots=0;
   // Which screenshots to take, with the game's own screens as examples. It opens before the photo picker, until
   // the player ticks "Go straight to picking next time" for that screen.
   const fig=(src,alt,cap)=>`<figure><img src="img/guide-${src}.webp" alt="${alt}" loading="lazy" width="420"><figcaption>${cap}</figcaption></figure>`;
@@ -1783,7 +1828,7 @@ const OcrUI=(()=>{
   function setSkip(m,on){try{const a=JSON.parse(localStorage.getItem(SKIP)||'[]').filter(x=>x!==m);if(on)a.push(m);localStorage.setItem(SKIP,JSON.stringify(a))}catch(e){}}
   function pick(){file.multiple=mode==='auto'||KIND[mode].many;file.value='';file.click()}
   function guide(m){mode=m;res=null;const g=GUIDE[m];
-    $('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
+    $('ocrTitle').innerHTML=esc(KIND[m].t);
     show(`<h3 class="sub">Which screenshots</h3><ol class="ocrsteps">${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol>
       <div class="tshots">${g.figs.join('')}</div>
       <p class="hint">Full screen or cropped both work, as long as each label stays next to its number.</p>
@@ -1792,28 +1837,27 @@ const OcrUI=(()=>{
     $('ocrPick').focus();
   }
   function open(m){mode=m;res=null;if(skipped(m))pick();else guide(m)}
-  function show(html,ready){body.innerHTML=html;go.hidden=!ready;if(!dlg.open)dlg.showModal()}
+  function show(html,ready){openRow=null;body.innerHTML=html;go.hidden=!ready;$('ocrFoot').hidden=!ready;$('ocrLeft').textContent='';$('ocrScroll').scrollTop=0;if(!dlg.open){dlg.showModal();fit()}}
   // nothing read: a way back to the guide, or another try
   const retry0='<div class="row"><button type="button" id="ocrRetry" class="primary">Pick other screenshots</button><button type="button" id="ocrHow">Which screenshots?</button></div>';
   let retry=retry0;
   body.addEventListener('click',e=>{if(e.target.closest('#ocrPick,#ocrRetry'))pick();else if(e.target.closest('#ocrHow'))guide(mode==='auto'?'troops':mode)});
   body.addEventListener('change',e=>{if(e.target.id==='ocrSkip')setSkip(mode,e.target.checked)});
   const unsure=x=>x.conf<OCR_SURE||x.fixed||x.odd||x.alt!=null;
-  const why=x=>x.alt!=null?'Two readings disagree. Tap the one in the picture.':x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
-  // A doubtful reading gets a Check button. Its picture, the readings to tap and the number open in a small popup.
-  let pops=[];
-  const check=(x,img,q)=>{const i=pops.push({img,why:q||why(x),picks:x.alt!=null?[x.n,x.alt]:[]})-1;
+  const why=x=>x.alt!=null?'Two readings disagree. Tap the one in the picture.':x.fixed?'A digit looked wrong and was dropped.':x.odd?'This is far from the other leaders\' values.':'The reader wasn\'t sure.';
+  // A doubtful reading gets a Check button. Its check opens in the list, right under it: the picture, why, the number.
+  let pops=[],openRow=null;
+  const check=(x,img,q)=>{if(!q&&!unsure(x))return '<span class="chk ok" aria-label="Read clearly">✓</span>';const i=pops.push({img,why:q||why(x),picks:x.alt!=null?[x.n,x.alt]:[]})-1;
     return `<button type="button" class="chk" data-pop="${i}" aria-haspopup="dialog">Check</button>`};
-  const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox ocrleft"><span id="ocrLeft">${n} reading${n===1?' needs':'s need'} a check.</span> <button type="button" class="quiet" data-popnext>Check them one by one</button></p>`:''};
   const NAMES={troops:'Troops Preview',bonus:'Squad Bonus (via Captain)',history:'My Damage History'};
   let found=null;      // screenshots read without saying which screen, grouped by the screen they are
   async function run(fs,m){if(!fs.length)return;mode=m;
-    $('ocrTitle').innerHTML=esc(m==='auto'?'Read screenshots':KIND[m].t)+' '+exp;
+    $('ocrTitle').innerHTML=esc(m==='auto'?'Read screenshots':KIND[m].t);
     const status=t=>show(`<div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
     let i=0;OCR.setLog(x=>{if(/loading (language|tesseract)/.test(x.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(x.progress*100)});
       else if(x.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+x.progress)/fs.length)*100)})});
     status({msg:'Loading the screenshot reader…'});
-    pops=[];closePop(false);
+    pops=[];
     try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],m==='history'));
       if(m==='auto'){found={troops:[],bonus:[],history:[],none:0};for(const r of reads){const k=screenOf(r);if(k)found[k].push(r);else found.none++}
         const kinds=['troops','bonus','history'].filter(k=>found[k].length);
@@ -1822,18 +1866,20 @@ const OcrUI=(()=>{
       await result(m,reads)}
     catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`+retry,false)}
   }
-  async function result(m,reads){mode=m;$('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
+  async function result(m,reads){mode=m;shots=reads.length;$('ocrTitle').innerHTML=esc(KIND[m].t);
     if(m==='history')for(const r of reads)if(!r.b)r.b=await OCR.maskOf(r);
     const out=m==='troops'?await troopsResult(reads):m==='history'?await historyResult(reads):bonusResult(reads);
-    show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after()}
+    show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after();
+    // the first reading to check opens by itself; readings that look right need nothing
+    if(out.ok){countLeft();const f=left()[0];if(f)openCheck(f,false,false)}}
   // several kinds of screen, or Rally Bonus (yours, or other leaders' for typical stats): say which to use
-  function choose(){const f=found,n=k=>f[k].length,pl=(x,w)=>`${x} ${w}${x===1?'':'s'}`;
+  function choose(){const f=found,n=k=>f[k].length;
     const opts=[];
     if(n('troops'))opts.push(['troops',`Troops`,`${pl(n('troops'),'screenshot')} of Troops Preview`]);
     if(n('bonus')){opts.push(['bonus','Your Rally Bonus',n('bonus')>1?`From the first of ${n('bonus')} Squad Bonus screenshots`:'From the Squad Bonus screenshot']);
       opts.push(['typical','Typical leader stats',`The average of ${pl(n('bonus'),'leader')}`])}
     if(n('history'))opts.push(['history','Hits for After',`${pl(n('history'),'screenshot')} of My Damage History`]);
-    $('ocrTitle').innerHTML='Read screenshots '+exp;
+    $('ocrTitle').textContent='Read screenshots';
     if(!opts.length)return show(`<p class="warnbox">None of these is a screen the planner reads: Troops Preview, Squad Bonus (via Captain) or My Damage History. Is a screenshot cropped? Keep the labels next to their numbers, or use the full screen.</p>`+retry,false);
     show(`<p class="hint">Which do you want to fill in?</p><div class="ocrchoose">${opts.map(([k,t,d])=>`<button type="button" data-use="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
       ${f.none?`<p class="hint">${pl(f.none,'screenshot')} ${f.none===1?'isn\'t':'aren\'t'} a screen the planner reads.</p>`:''}`,false);
@@ -1851,7 +1897,7 @@ const OcrUI=(()=>{
     const m=new Map();reads.forEach(r=>r.troops.forEach(x=>{const k=x.t+x.tier,o=m.get(k),alt=o&&o.n!==x.n?(o.conf<x.conf?o.n:x.n):o&&o.alt;if(!o||o.conf<x.conf)m.set(k,{...x,alt,img:ocrCrop(r,x.box)});else if(alt!=null)o.alt=alt}));
     const rows=[...m.values()].sort((a,b)=>b.tier-a.tier||TYPES.indexOf(a.t)-TYPES.indexOf(b.t));
     if(!rows.length)return {ok:false,html:CROP+'Keep each troop name together with its count, or use the full screen. Also check it\'s the Troops Preview screen, on the All tab.</p>'};
-    return {ok:true,html:`${intro(rows)}<p class="hint">Check each count against the game. Troops that aren't listed here are set to 0.</p>
+    return {ok:true,html:`<p class="hint">Check each count against the game. Troops that aren't listed here are set to 0.</p>
       <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow${unsure(x)?' unsure':''}">${check(x,x.img)}<select data-k="tier" data-i="${i}" aria-label="Tier">${Array.from({length:TIERS},(_,k)=>TIERS-k).map(n=>`<option value="${n}"${n===x.tier?' selected':''}>T${n}</option>`).join('')}</select><select data-k="t" data-i="${i}" aria-label="Type">${TYPES.map(t=>`<option value="${t}"${t===x.t?' selected':''}>${TNAME[t]}</option>`).join('')}</select><input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="T${x.tier} ${TNAME[x.t]} count" value="${fmt(x.n)}"></div>`).join('')}</div>`};
   }
   const BK=[['sq','Squads'],['inf','Infantry'],['cav','Cavalry'],['arc','Archers']],FIELDS=BK.flatMap(([k,n])=>[[k,'a',n+' attack'],[k,'l',n+' lethality']]);
@@ -1861,7 +1907,7 @@ const OcrUI=(()=>{
     const notes=[];
     if(mode==='bonus'){const g=got[0].g,r=got[0].r,rows=FIELDS.map(([k,s,n])=>{const x=g[k]&&g[k][s];return x?{...x,k,s,n,img:ocrCrop(r,x.box)}:{k,s,n,v:'',conf:0,missing:true}});
       const miss=rows.filter(x=>x.missing).length;if(miss)notes.push(`${miss} value${miss===1?' wasn\'t':'s weren\'t'} found. Is the screenshot cropped? Fill in what\'s missing from the game, or use the full screen.`);
-      return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}${intro(rows.filter(x=>!x.missing))}<p class="hint">Check each value against the game.</p>
+      return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}<p class="hint">Check each value against the game.</p>
         <div class="ocrlist">${rows.map(x=>`<div class="ocrrow two${!x.missing&&unsure(x)?' unsure':''}">${x.missing?'':check(x,x.img)}<label for="ob-${x.k}-${x.s}">${x.n} %</label><input type="text" inputmode="decimal" id="ob-${x.k}-${x.s}" data-f="${x.k}.${x.s}" value="${x.v}"></div>`).join('')}</div>`}}
     // typical: each leader's values, with the doubtful ones shown to check, then the average rounded to 10s
     const sig=g=>FIELDS.map(([k,s])=>g[k]&&g[k][s]?g[k][s].v:'').join(','),sigs=got.map(x=>sig(x.g)),dup=sigs.filter((x,i)=>sigs.indexOf(x)!==i).length;
@@ -1870,7 +1916,7 @@ const OcrUI=(()=>{
     FIELDS.forEach(([k,s])=>{const vs=vals.filter(x=>x.k===k&&x.s===s),srt=vs.map(x=>x.v).sort((a,b)=>a-b),med=srt[srt.length>>1];vs.forEach(x=>x.odd=med>0&&Math.abs(x.v-med)>med*.4)});
     const doubt=vals.filter(unsure);doubt.forEach(x=>x.img=ocrCrop(x.r,x.box));res={vals};
     const short=got.filter(({g})=>FIELDS.some(([k,s])=>!(g[k]&&g[k][s]))).length;if(short)notes.push(`${short} of ${reads.length} screenshots ${short===1?'is':'are'} missing a value. The average uses the values that were found.`);
-    return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}${intro(doubt)}
+    return {ok:true,html:`${notes.map(n=>`<p class="warnbox">${n}</p>`).join('')}
       ${doubt.length?`<div class="ocrlist">${doubt.map(x=>`<div class="ocrrow two unsure">${check(x,x.img)}<label for="ov-${vals.indexOf(x)}">Screenshot ${x.fi+1}: ${x.n} %</label><input type="text" inputmode="decimal" id="ov-${vals.indexOf(x)}" data-v="${vals.indexOf(x)}" value="${x.v}"></div>`).join('')}</div>`:''}
       <p class="hint">The average of ${reads.length-dup} screenshot${reads.length-dup===1?'':'s'}, rounded to 10s. Check it before you use it.</p>
       <div class="stats ocrstats" id="ocrAvg"></div>`,after:avgTypical};
@@ -1905,64 +1951,86 @@ const OcrUI=(()=>{
       x.alt=against[0]??(M[1]&&M[1]!==x.n&&M[1]>=100000?M[1]:null);if(x.alt==null)x.conf=Math.min(x.conf,OCR_SURE-1)}
     const medOf=id=>{const v=rows.filter(y=>y.id===id).map(y=>y.n).sort((a,b)=>a-b);return v.length>2?v[v.length>>1]:0};
     rows.forEach(x=>{const med=x.id?medOf(x.id):0;x.odd=med>0&&(x.n<med*.6||x.n>med*1.6);if(unsure(x)||!x.id)x.img=ocrCrop(x.r,x.box)});
+    const hwhy=x=>!x.id?(x.name?`The reader saw “${x.name}”. Pick the leader.`:'Pick whose rally this was.'):x.odd&&x.alt==null&&!x.fixed&&x.conf>=OCR_SURE?`This hit is far from ${rName(x.id)}'s other hits.`:why(x);
     const opts=id=>`<option value="">Leave out</option>${S.leading?`<option value="me"${id==='me'?' selected':''}>You</option>`:''}${S.leaders.map(l=>`<option value="${esc(l.id)}"${l.id===id?' selected':''}>${esc(l.name)}</option>`).join('')}`;
     const unk=rows.filter(x=>!x.id).length;
-    return {ok:true,html:`${intro(rows)}${unk?`<p class="warnbox">${unk} hit${unk===1?'':'s'} didn't match a leader. Pick the leader for each, or leave it out.</p>`:''}
-      <p class="hint">Check each hit and whose rally it was. This replaces the hits in the grid, which keeps up to 5 per leader.</p>
-      <div class="ocrlist">${rows.map((x,i)=>`<div class="ocrrow hist${unsure(x)||!x.id?' unsure':''}">${unsure(x)||!x.id?check(x,x.img,!unsure(x)?'Whose rally was this?':''):''}<input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="Damage" value="${fmt(x.n)}"><select data-k="id" data-i="${i}" aria-label="Whose rally">${opts(x.id)}</select>${!x.id&&x.name?`<span class="hint">Name read as “${esc(x.name)}”</span>`:''}</div>`).join('')}</div>`};
+    return {ok:true,html:`${unk?`<p class="warnbox">${unk} hit${unk===1?'':'s'} didn't match a leader. Pick the leader for each, or leave it out.</p>`:''}
+      <p class="hint">Check each hit and whose rally it was. These replace the hits in the grid, which keeps up to 5 per leader.</p>
+      ${(()=>{const flag=x=>unsure(x)||!x.id,row=(x,i)=>`<div class="ocrrow hist${flag(x)?' unsure':''}">${flag(x)?check(x,x.img,hwhy(x)):''}<input type="text" inputmode="numeric" data-k="n" data-i="${i}" aria-label="Damage" value="${fmt(x.n)}"><select data-k="id" data-i="${i}" aria-label="Whose rally">${opts(x.id)}</select>${flag(x)?`<span class="hint ocrwhy">${esc(hwhy(x))}</span>`:''}</div>`;
+        const bad=rows.map((x,i)=>[x,i]).filter(([x])=>flag(x)),ok=rows.map((x,i)=>[x,i]).filter(([x])=>!flag(x));
+        if(!bad.length)return `<div class="ocrlist">${ok.map(([x,i])=>row(x,i)).join('')}</div>`;
+        return `<h3 class="sub ocrgroup">To check · ${bad.length}</h3><div class="ocrlist">${bad.map(([x,i])=>row(x,i)).join('')}</div>`+(ok.length?`<details class="ocrfine"><summary>Show the ${pl(ok.length,'hit')} that read fine</summary><div class="ocrlist">${ok.map(([x,i])=>row(x,i)).join('')}</div></details>`:'')})()}`};
   }
   body.addEventListener('input',e=>{if(e.target.dataset.v!=null&&$('ocrAvg'))avgTypical()});
-  const pop=$('ocrPop');let popAt=-1;
   const left=()=>[...body.querySelectorAll('.ocrrow.unsure')];
-  function openPop(row){
-    const i=+row.querySelector('[data-pop]').dataset.pop,d=pops[i],inp=row.querySelector('input'),s0=row.querySelector('select[data-k=id]'),sel=s0&&!s0.value?s0:null,all=[...body.querySelectorAll('.ocrrow [data-pop]')].map(b=>b.closest('.ocrrow'));
-    popAt=i;row.classList.add('popped');
-    pop.innerHTML=`<div class="ophead"><b>Check ${all.indexOf(row)+1} of ${all.length}</b><button type="button" class="opx" aria-label="Close">✕</button></div>
-      <img src="${d.img}" alt="The part of the screenshot this was read from"><p class="opwhy">${esc(d.why)}</p>
-      ${d.picks.length?`<div class="row oppicks">${d.picks.map(n=>`<button type="button" class="pick" data-pick="${n}">${fmt(n)}</button>`).join('')}</div>`:''}
-      ${inp?`<label class="f" for="opIn">${esc(row.querySelector('label')?row.querySelector('label').textContent:inp.getAttribute('aria-label')||'Number')}<input id="opIn" type="text" inputmode="${inp.inputMode||'numeric'}" value="${esc(inp.value)}"></label>`:''}
-      ${sel?`<label class="f" for="opSel">Whose rally<select id="opSel">${sel.innerHTML}</select></label>`:''}
-      <div class="row"><button type="button" class="primary" id="opOk">Looks right</button></div>`;
-    if(sel)$('opSel').value=sel.value;
-    pop.hidden=false;
-    const dr=dlg.getBoundingClientRect(),rr=row.getBoundingClientRect(),w=Math.min(340,dr.width-24);
-    pop.style.width=w+'px';pop.style.left=Math.max(12,rr.right-dr.left-w)+'px';
-    // below the row when it fits in the dialog, otherwise above it; then scroll the dialog so all of it shows
-    const ph=pop.offsetHeight,below=dr.bottom-rr.bottom,above=rr.top-dr.top;
-    pop.style.top=((below<ph+8&&above>ph+8)?rr.top-dr.top+dlg.scrollTop-ph-4:rr.bottom-dr.top+dlg.scrollTop+4)+'px';
-    const pr=pop.getBoundingClientRect(),bot=Math.min(dr.bottom,innerHeight);if(pr.bottom>bot)dlg.scrollTop+=pr.bottom-bot+12;else if(pr.top<dr.top)dlg.scrollTop-=dr.top-pr.top+12;
-    (pop.querySelector('.pick')||$('opIn')||$('opSel')||$('opOk')).focus({preventScroll:true});
+  const checks=()=>[...body.querySelectorAll('.ocrrow.unsure,.ocrrow.checked')];
+  function countLeft(){const n=left().length,l=$('ocrLeft');l.textContent=n?`${n} left to check`:checks().length?'All checked':'';l.classList.toggle('done',!n)}
+  function closeCheck(){const c=$('ocrCheck');if(c)c.remove();if(openRow)openRow.classList.remove('open');openRow=null}
+  // focus: 'input' keeps the keyboard up for the next number, true puts focus on the first button, false leaves it
+  function openCheck(row,focus,scroll=true){closeCheck();
+    const d=pops[+row.querySelector('[data-pop]').dataset.pop],inp=row.querySelector('input'),all=checks(),lab=row.querySelector('label');
+    const fold=row.closest('details');if(fold)fold.open=true;
+    row.classList.add('open');openRow=row;
+    const c=document.createElement('div');c.className='ocrcheck';c.id='ocrCheck';
+    c.innerHTML=`<img src="${d.img}" alt="The part of the screenshot this was read from"><div class="ochead"><span class="opwhy">${esc(d.why)}</span><span class="hint">${all.indexOf(row)+1} of ${all.length}</span></div>
+      ${d.picks.length?`<div class="oppicks">${d.picks.map(n=>`<button type="button" class="pick" data-pick="${n}">${fmt(n)}</button>`).join('')}</div>`:''}
+      <div class="ocok">${inp?`<input id="opIn" type="text" inputmode="${inp.inputMode||'numeric'}" enterkeyhint="next" aria-label="${esc(lab?lab.textContent:inp.getAttribute('aria-label')||'Number')}" value="${esc(inp.value)}">`:'<span></span>'}<button type="button" class="primary" id="opOk">Looks right</button></div>`;
+    row.after(c);
+    if(scroll)row.scrollIntoView({block:'start'});
+    if(focus==='input'&&$('opIn'))$('opIn').focus({preventScroll:true});else if(focus)(c.querySelector('.pick')||$('opOk')).focus({preventScroll:true});
   }
-  function closePop(focus){if(pop.hidden)return;pop.hidden=true;const r=body.querySelector('.ocrrow.popped');if(r){r.classList.remove('popped');if(focus)r.querySelector('[data-pop]').focus()}popAt=-1}
-  function confirm(){const row=body.querySelector('.ocrrow.popped');if(!row)return;
+  function confirm(byKey){const row=openRow;if(!row)return;
     row.classList.remove('unsure');row.classList.add('checked');const b=row.querySelector('[data-pop]');b.textContent='✓';b.setAttribute('aria-label','Checked. Check again');
-    const n=left().length,l=$('ocrLeft');if(l){l.textContent=n?`${n} reading${n===1?' needs':'s need'} a check.`:'All checked.';if(!n)l.nextElementSibling&&l.nextElementSibling.remove()}
-    closePop(false);const next=left()[0];if(next)openPop(next);else go.focus()}
-  body.addEventListener('click',e=>{const c=e.target.closest('[data-pop]');if(c){const r=c.closest('.ocrrow');if(r.classList.contains('popped'))closePop(true);else{closePop(false);openPop(r)}return}
-    if(e.target.closest('[data-popnext]')){const r=left()[0];if(r){closePop(false);openPop(r)}}});
-  pop.addEventListener('input',e=>{const row=body.querySelector('.ocrrow.popped');if(!row||e.target.id!=='opIn')return;const inp=row.querySelector('input');inp.value=e.target.value;inp.dispatchEvent(new Event('input',{bubbles:true}));
-    pop.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed','false'))});
-  pop.addEventListener('change',e=>{const row=body.querySelector('.ocrrow.popped');if(row&&e.target.id==='opSel')row.querySelector('select[data-k=id]').value=e.target.value});
-  pop.addEventListener('click',e=>{e.stopPropagation();
-    if(e.target.closest('.opx'))return closePop(true);
-    const b=e.target.closest('[data-pick]');if(b){const v=fmt(+b.dataset.pick);$('opIn').value=v;$('opIn').dispatchEvent(new Event('input',{bubbles:true}));b.setAttribute('aria-pressed','true');return confirm()}
-    if(e.target.closest('#opOk'))confirm()});
-  pop.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opIn'){e.preventDefault();confirm()}});
-  dlg.addEventListener('cancel',e=>{if(!pop.hidden){e.preventDefault();closePop(true)}});
-  dlg.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('#ocrPop,[data-pop],[data-popnext]'))closePop(false)});
-  dlg.addEventListener('close',()=>closePop(false));
+    countLeft();const rest=left(),next=rest.find(r=>row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)||rest[0];
+    if(next)openCheck(next,byKey?'input':true);else{closeCheck();go.focus()}}
+  body.addEventListener('click',e=>{const c=e.target.closest('[data-pop]');if(c){const r=c.closest('.ocrrow');if(r===openRow){closeCheck();c.focus()}else openCheck(r,true);return}
+    const b=e.target.closest('[data-pick]');if(b){const inp=$('opIn');inp.value=fmt(+b.dataset.pick);inp.dispatchEvent(new Event('input',{bubbles:true}));return confirm(false)}
+    if(e.target.closest('#opOk'))confirm(false)});
+  // the number in the check is the row's own number
+  body.addEventListener('input',e=>{if(e.target.id!=='opIn'||!openRow)return;const inp=openRow.querySelector('input');inp.value=e.target.value;inp.dispatchEvent(new Event('input',{bubbles:true}))});
+  body.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opIn'){e.preventDefault();confirm(true)}});
+  dlg.addEventListener('cancel',e=>{if(openRow){e.preventDefault();const b=openRow.querySelector('[data-pop]');closeCheck();b.focus()}});
+  dlg.addEventListener('close',closeCheck);
+  // while typing, Use these makes way for the keyboard; the window follows the keyboard so the check stays in view
+  dlg.addEventListener('focusin',e=>{dlg.classList.toggle('typing',e.target.matches('input[type=text]'));
+    // once the keyboard is up, bring the check back into view under the top band
+    if(e.target.id==='opIn')setTimeout(()=>{if(openRow&&document.activeElement===e.target)openRow.scrollIntoView({block:'start'})},350)});
+  dlg.addEventListener('focusout',()=>setTimeout(()=>{if(!dlg.contains(document.activeElement)||!document.activeElement.matches('input[type=text]'))dlg.classList.remove('typing')},0));
+  const whole=()=>document.body.classList.contains('mini')||matchMedia('(max-width:640px)').matches;
+  function fit(){const v=window.visualViewport;dlg.style.height=dlg.open&&v&&whole()?v.height+'px':'';dlg.style.top=dlg.open&&v&&whole()?v.offsetTop+'px':''}
+  if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
+  // after Use these: a note by the button that says what changed, with Undo
+  function done(m,before,text,extra){
+    document.querySelectorAll('.ocrdone').forEach(e=>e.remove());
+    const btn=document.querySelector(`[data-ocr="${m}"]`);if(!btn)return;
+    const p=document.createElement('div');p.className='ocrdone';p.setAttribute('role','status');
+    p.innerHTML=`<div><b>${esc(text)}</b>${extra?`<span class="hint">${esc(extra)}</span>`:''}</div><button type="button" class="quiet">Undo</button>`;
+    (btn.closest('.ocrline')||btn).after(p);
+    p.querySelector('button').addEventListener('click',()=>{Object.assign(S,JSON.parse(before));p.remove();renderInputs();renderStats();renderMGrid(true);persist();compute();renderMeasure()});
+  }
+  document.addEventListener('click',e=>{if(e.target.closest('[role=tab]'))document.querySelectorAll('.ocrdone').forEach(x=>x.remove())});
   go.addEventListener('click',()=>{
     const v=sel=>[...body.querySelectorAll(sel)];readInputs();
+    const before=JSON.stringify({troops:S.troops,stats:S.stats,leaderStats:S.leaderStats,mGrid:S.mGrid}),was=JSON.parse(before);let note=null;
     if(mode==='troops'){const tr={};for(const t of TYPES)tr[t]=Array(TIERS).fill(0);
       v('[data-k=n]').forEach(e=>{const i=e.dataset.i,t=body.querySelector(`[data-k=t][data-i="${i}"]`).value,tier=+body.querySelector(`[data-k=tier][data-i="${i}"]`).value,n=hitNum(e.value)||0;tr[t][tier-1]+=n});
-      S.troops=tr}
+      S.troops=tr;
+      const zero=TYPES.reduce((k,t)=>k+tr[t].filter((n,i)=>!n&&was.troops[t][i]).length,0);
+      note=[`The planner filled in your troops from ${pl(shots,'screenshot')}.`,zero?`${pl(zero,'count')} that ${zero===1?'wasn\'t':'weren\'t'} in the screenshots ${zero===1?'is':'are'} now 0.`:'']}
     else if(mode==='bonus'||mode==='typical'){const st=mode==='bonus'?S.stats:S.leaderStats;
-      v('[data-f]').forEach(e=>{const [k,s]=e.dataset.f.split('.'),x=parseFloat(String(e.value).replace(',','.'));if(isFinite(x))st[k][s]=x})}
-    else{const g={};v('[data-k=id]').forEach(e=>{if(!e.value)return;const n=hitNum(body.querySelector(`[data-k=n][data-i="${e.dataset.i}"]`).value);if(!n)return;(g[e.value]=g[e.value]||[]).push(fmt(n))});
+      v('[data-f]').forEach(e=>{const [k,s]=e.dataset.f.split('.'),x=parseFloat(String(e.value).replace(',','.'));if(isFinite(x))st[k][s]=x});
+      note=[mode==='bonus'?'The planner filled in your Rally Bonus.':`The planner filled in Typical leader stats from ${pl(shots,'screenshot')}.`,'']}
+    else{const g={};v('[data-k=id]').sort((a,b)=>a.dataset.i-b.dataset.i).forEach(e=>{   // in the game's order, not the list's
+if(!e.value)return;const n=hitNum(body.querySelector(`[data-k=n][data-i="${e.dataset.i}"]`).value);if(!n)return;(g[e.value]=g[e.value]||[]).push(fmt(n))});
       const extra=Object.entries(g).filter(([,a])=>a.length>5);
       S.mGrid={};for(const [id,a] of Object.entries(g)){S.mGrid[id]=a.slice(0,5);while(S.mGrid[id].length<5)S.mGrid[id].push('')}
+      note=[`The planner filled in ${pl(Object.values(S.mGrid).flat().filter(Boolean).length,'hit')} from ${pl(shots,'screenshot')}.`,'']
       if(extra.length)setTimeout(()=>{$('mNote').textContent=`The grid holds 5 hits per leader, so ${extra.map(([id,a])=>`${a.length-5} of ${rName(id)}'s`).join(', ')} were left out. `+$('mNote').textContent},0)}
     dlg.close();renderInputs();renderStats();renderMGrid(true);persist();compute();renderMeasure();
+    if(note)done(mode,before,note[0],note[1]);
+    // counts that changed get an outline that fades
+    if(mode==='troops'){const ch=[];for(const t of TYPES)for(let i=0;i<TIERS;i++)if((S.troops[t][i]||0)!==(was.troops[t][i]||0)){const e=$(`tr-${t}-${i+1}`);if(e){e.classList.add('justset');ch.push(e)}}
+      setTimeout(()=>ch.forEach(e=>e.classList.add('fade')),1500);setTimeout(()=>ch.forEach(e=>e.classList.remove('justset','fade')),4500)}
   });
   $('ocrCancel').addEventListener('click',()=>dlg.close());
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ocr]');if(b)open(b.dataset.ocr)});
@@ -2010,7 +2078,11 @@ var Mini=(()=>{   // var: the plan can redraw before this line runs
     open=next?+next.dataset.f:0;fold()});
   document.querySelector('.minitabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const bs=[...document.querySelectorAll('.minitabs [role=tab]')],i=bs.indexOf(document.activeElement);if(i<0)return;
     e.preventDefault();const b=bs[(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length];show(b.dataset.mtab);b.focus()});
-  $('miniOff').addEventListener('click',()=>choose(false));
+  $('miniOff').addEventListener('click',()=>{$('miniMenu').open=false;choose(false)});
+  // the menu also signs in or out, since the header has no room for those buttons
+  $('miniMenu').addEventListener('toggle',()=>{const m=$('miniSign'),inn=!$('signedIn').hidden,out=!$('syncBox').hidden&&!$('signIn').hidden;m.hidden=!inn&&!out;m.textContent=inn?'Sign out':'Sign in with Discord'});
+  $('miniSign').addEventListener('click',()=>{$('miniMenu').open=false;$(!$('signedIn').hidden?'signOut':'signIn').click()});
+  document.addEventListener('click',e=>{const m=$('miniMenu');if(m.open&&!m.contains(e.target))m.open=false});
   $('miniOn').addEventListener('click',()=>choose(true));
   // the keyboard makes the window short too: only switch once the new size has settled, and never while typing
   addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{

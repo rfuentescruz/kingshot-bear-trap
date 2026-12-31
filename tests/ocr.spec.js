@@ -17,16 +17,17 @@ async function readShots(page, mode, files) {
   await page.waitForFunction(() => !document.querySelector('#ocrBody .ocrbar'), null, { timeout: 80000 });
 }
 // each row of the review: its values, and whether it asks for a check
-const reviewRows = page => page.$$eval('#ocrBody .ocrrow', rs => rs.map(r => ({
+// (in the order they were read: My Damage History lists the hits to check first)
+const reviewRows = page => page.$$eval('#ocrBody .ocrrow', rs => rs.map((r, k) => ({
   vals: [...r.querySelectorAll('select,input')].map(e => e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.value),
   label: (r.querySelector('label') || {}).textContent || '', unsure: r.classList.contains('unsure'),
-  chk: !!r.querySelector('.chk') })));
+  chk: !!r.querySelector('.chk'), i: +((r.querySelector('[data-i]') || {}).dataset || {}).i || 0, k })).sort((a, b) => a.i - b.i || a.k - b.k));
 
 test('troops from a screenshot: every count read, checked in a dialog, then put into Troops', async ({ page }) => {
   await open(page, state());
   await expect(page.locator('[data-ocr=troops] .exp')).toHaveText('Experimental');
   await readShots(page, 'troops', ['troops-small.webp']);
-  await expect(page.locator('#ocrTitle .exp')).toHaveText('Experimental');
+  await expect(page.locator('#ocrDlg .ocrtop .exp')).toHaveText('Experimental');
   await expect(page.locator('.ocrpriv')).toHaveText('Screenshots are read on this device and never uploaded.');
   const rows = (await reviewRows(page)).map(r => r.vals.join(' '));
   expect(rows).toEqual(['T10 Cavalry 125', 'T9 Infantry 162,014', 'T9 Cavalry 133,340', 'T9 Archers 287,196', 'T5 Archers 125']);
@@ -34,6 +35,11 @@ test('troops from a screenshot: every count read, checked in a dialog, then put 
   await expect(page.locator('#ocrDlg')).toBeHidden();
   const t = (await saved(page)).profiles.T.troops;
   expect([t.inf[8], t.cav[8], t.arc[8], t.cav[9], t.arc[4], t.inf[9]]).toEqual([162014, 133340, 287196, 125, 125, 0]);
+  await expect(page.locator('.ocrdone b')).toHaveText('The planner filled in your troops from 1 screenshot.');
+  await expect(page.locator('#tr-inf-9')).toHaveClass(/justset/);
+  await page.click('.ocrdone button');
+  await expect(page.locator('.ocrdone')).toHaveCount(0);
+  expect((await saved(page)).profiles.T.troops).toEqual(state().troops);
 });
 
 test('a troop whose portrait runs into its tier word is still read: the tier comes from a second look at that strip', async ({ page }) => {
@@ -109,27 +115,30 @@ test('My Damage History: overlapping screenshots give each hit once, matched to 
     const n = +r.vals[0].replace(/,/g, '');
     if (n !== truth[i][0]) { expect(r.unsure).toBe(true); expect(r.chk).toBe(true); }
   });
-  // Check them one by one: a small popup per doubtful row with its piece of the screenshot. Tapping the right
-  // reading moves on; when neither is right, type it and tap Looks right. Escape closes only the popup.
+  // The first hit to check opens by itself, right in the list: its piece of the screenshot, why, and the number.
+  // Tapping the right reading moves on; otherwise type it and press Enter, which keeps the keyboard on the next one.
+  // Escape closes only the open check. The hits that read fine are folded away.
   const unsure = rows.filter(r => r.unsure).length;
-  await page.click('[data-popnext]');
-  const pop = page.locator('#ocrPop');
-  await expect(pop).toBeVisible();
-  await expect(pop.locator('img')).toHaveCount(1);
-  await expect(pop.locator('.ophead b')).toHaveText(new RegExp(`^Check \\d+ of ${rows.filter(r => r.chk).length}$`));
+  const chk = page.locator('#ocrCheck');
+  await expect(chk).toBeVisible();
+  await expect(chk.locator('img')).toHaveCount(1);
+  await expect(chk.locator('.ochead .hint')).toHaveText(`1 of ${rows.filter(r => r.chk).length}`);
+  await expect(page.locator('#ocrLeft')).toHaveText(`${unsure} left to check`);
+  await expect(page.locator('#ocrBody .ocrgroup')).toHaveText(`To check · ${rows.filter(r => r.chk).length}`);
+  await expect(page.locator('#ocrBody .ocrfine summary')).toHaveText((n => `Show the ${n} hit${n === 1 ? '' : 's'} that read fine`)(7 - rows.filter(r => r.chk).length));
   await page.keyboard.press('Escape');
-  await expect(pop).toBeHidden();
+  await expect(chk).toHaveCount(0);
   await expect(page.locator('#ocrDlg')).toBeVisible();
-  await page.click('[data-popnext]');
+  await page.locator('#ocrBody .ocrrow.unsure .chk').first().click();
   for (let k = 0; k < unsure; k++) {
-    await expect(pop).toBeVisible();
-    const i = await page.$$eval('#ocrBody .ocrrow', rs => rs.findIndex(r => r.classList.contains('popped')));
-    const pick = pop.locator(`[data-pick="${truth[i][0]}"]`);
+    await expect(chk).toBeVisible();
+    const i = await page.$eval('#ocrBody .ocrrow.open [data-i]', e => +e.dataset.i);
+    const pick = chk.locator(`[data-pick="${truth[i][0]}"]`);
     if (await pick.count()) await pick.click();
-    else { await pop.locator('#opIn').fill(String(truth[i][0])); await pop.locator('#opOk').click(); }
+    else { await chk.locator('#opIn').fill(String(truth[i][0])); await chk.locator('#opIn').press('Enter'); }
   }
-  await expect(pop).toBeHidden();
-  await expect(page.locator('#ocrLeft')).toHaveText('All checked.');
+  await expect(chk).toHaveCount(0);
+  await expect(page.locator('#ocrLeft')).toHaveText('All checked');
   await expect(page.locator('#ocrUse')).toBeFocused();
   const fixed = await reviewRows(page);
   expect(fixed.map(r => +r.vals[0].replace(/,/g, ''))).toEqual(truth.map(t => t[0]));
@@ -140,6 +149,7 @@ test('My Damage History: overlapping screenshots give each hit once, matched to 
   expect(grid.me.slice(0, 2)).toEqual(['12,158,787', '10,415,137']);
   expect(grid[ids.Corvina][0]).toBe('11,765,127');
   await expect(page.locator(`#mGrid input[data-mid="${ids.Brannoc}"][data-n="1"]`)).toHaveValue('9,874,210');
+  await expect(page.locator('.ocrdone b')).toHaveText('The planner filled in 7 hits from 2 screenshots.');
 });
 
 test('real My Damage History screenshots: every name matched (ø included), and every number right or flagged', async ({ page }) => {
