@@ -50,6 +50,31 @@ test('in the mini view the formation cards fold open one at a time, and ticking 
   await expect(card(3)).toHaveClass(/open/);
 });
 
+test('the mini view picks a plan from a list; new troop counts go back to the recommended plan', async ({ page }) => {
+  await open(page, guild(), { viewport: SMALL });
+  await page.click('.minitabs [data-mtab=presets]');
+  const pick = page.locator('#planPick');
+  await expect(pick).toBeVisible();
+  await expect(page.locator('#backBest')).toBeHidden();
+  const opts = await pick.locator('option').allTextContents();
+  expect(opts.length).toBeGreaterThan(1);
+  expect(opts.filter((o) => o.endsWith(' · recommended'))).toHaveLength(1);
+  const other = await pick.locator('option:not([selected])').first().getAttribute('value');
+  await pick.selectOption(other);
+  await expect(page.locator('#h-plan')).toHaveText('Chosen plan');
+  await expect(pick).toHaveValue(other);
+  expect((await saved(page)).profiles.T.planChoice).toBe(other);
+  // the warning about empty marches never argues against the recommended plan
+  await expect(page.locator('#warnings')).not.toContainText('thinner');
+  // a new troop count: back to the recommended plan
+  await page.click('.minitabs [data-mtab=troops]');
+  await page.locator('#troopGrid input:visible').first().fill('120000');
+  await page.locator('#troopGrid input:visible').first().blur();
+  await page.click('.minitabs [data-mtab=presets]');
+  await expect(page.locator('#h-plan')).toHaveText('Recommended plan');
+  expect((await saved(page)).profiles.T.planChoice).toBe('');
+});
+
 test('Full planner leaves the mini view for windows this size, and Mini view comes back', async ({ page }) => {
   await open(page, guild(), { viewport: SMALL });
   await page.click('#miniOff');

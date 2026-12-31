@@ -431,6 +431,8 @@ body.mini[data-mtab=troops] #p-bear,body.mini[data-mtab=leaders] #p-bear,body.mi
 body.mini[data-mtab=troops] #p-bear>section:not([aria-labelledby=h-troops]),body.mini[data-mtab=leaders] #p-bear>section:not(#ralliesCard){display:none}
 body.mini #p-presets>section:not(:first-child),body.mini #p-presets .verdict,body.mini #bearSteps,body.mini #bearSteps+*,body.mini #tableView,body.mini #p-presets h3.sub:not(#h-presets){display:none}
 body.mini .card{padding:12px}
+body.mini #p-presets>section:first-child>.card-head{display:none!important}
+.planpick{margin:0 0 8px}
 body.mini .ocrbtn[data-ocr=troops]{width:100%;justify-content:center;min-height:52px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:1.05rem;font-weight:700}
 .sharehint{background:var(--accent-soft);border-radius:12px;padding:10px 12px;flex-direction:column;gap:4px;font-size:.92rem}
 body.mini .sharehint:not([hidden]){display:flex!important}
@@ -657,11 +659,12 @@ body.mini .fcard .fhead{cursor:pointer;position:relative}
     <div class="col results pane" id="p-presets" role="tabpanel" aria-labelledby="t-presets">
       <section class="card" aria-labelledby="h-plan">
         <div class="card-head"><h2 id="h-plan" tabindex="-1">Recommended plan</h2><button type="button" id="backBest" hidden>Back to recommended</button></div>
+        <label class="f minionly planpick" for="planPick"><span>Plan</span><select id="planPick"></select></label>
         <p class="pstatus" id="planStatus"></p>
-        <div class="verdict"><span class="big" id="gain">–</span><span class="pm mono" id="gainPm" hidden>± <span id="gainPmV"></span></span><span class="hint" id="gainWhy" hidden>(the buffs in each rally change it)</span><span class="hint" id="gainNote">more damage than splitting your troops evenly between the same marches</span></div>
+        <div class="verdict"><span class="big" id="gain">–</span><span class="pm mono" id="gainPm" hidden>± <span id="gainPmV"></span></span><span class="hint" id="gainWhy" hidden>(the buffs in each rally change it)</span><span class="hint" id="gainNote">more than an even split</span></div>
         <div id="warnings"></div>
         <div class="fhead2"><h3 class="sub" id="h-presets">Presets to save <span class="hint" id="planLine"></span></h3><span class="toast" id="toast" role="status"></span><span class="hint" id="setCount"></span></div>
-        <p class="hint">Save each in the game under its number. Tap a count to copy it, then paste it into the quantity box.</p>
+        <p class="hint">Save each one in the game under its number. Tap a count to copy it.</p>
         <div class="marches" id="marchCards"></div>
         <h3 class="sub">When the bear starts</h3>
         <ol class="bsteps" id="bearSteps"></ol>
@@ -1333,26 +1336,31 @@ function computePlan(){
   if(kinds.share&&kinds.share.r.value>=bestTop.r.value*SHARE_GAIN)bestTop=kinds.share;
   if(kinds.most.r.value>=bestTop.r.value*COMPLEX_GAIN)bestTop=kinds.most;
   let best=bestTop,chosen=false;
+  // a plan picked by hand holds only for the troops it was picked with: new counts go back to the recommended plan
+  const tKey=JSON.stringify(S.troops);if(S.planChoice&&S.planFor===undefined)S.planFor=tKey;
+  if(S.planChoice&&S.planFor!==tKey){S.planChoice='';S.planFor='';persist()}
   if(S.planChoice&&S.planChoice!==planName(bestTop.p)){const cp=opt.find(o=>planName(o.p)===S.planChoice)||(()=>{const p=plans.find(p=>planName(p)===S.planChoice);return p&&{p,r:optimize(p,its,M)}})();if(cp){best=cp;chosen=true}}
   $('h-plan').textContent=chosen?'Chosen plan':'Recommended plan';$('backBest').hidden=!chosen;
   const eqv=equalValue(best.p,its,M);
   const gain=isFinite(eqv)&&eqv>0?(best.r.value/eqv-1)*100:0;
   $('gain').textContent=(gain>=0.05?'+':'')+gain.toFixed(gain<10?1:0)+'%';
   $('gain').className='big'+(gain>0.05?' pos':'');
-  $('gainNote').textContent=gain>0.05?'more damage than splitting your troops evenly between the same marches':'an even split is already the best you can do';
-  if(!S.calScale)$('gainNote').textContent+=' · add your own rally\'s hits under After to see projected damage';
-  const used=best.r.groups.slice(0,-1).reduce((s,g)=>s+(g.role==='lead'&&!S.leadQueue?0:g.m),0);
+  $('gainNote').textContent=gain>0.05?'more than an even split':'an even split is already best';
+  const usedOf=o=>o.r.groups.slice(0,-1).reduce((s,g)=>s+(g.role==='lead'&&!S.leadQueue?0:g.m),0);
+  const used=usedOf(best),topUsed=usedOf(bestTop);
   
 
   const G=best.r.groups,P=best.r.presets;
   const home=P[G.length-1].reduce((a,b)=>a+b,0);
-  if(home>50)warn.push(`${fmt(home)} troops stay home because every march is at its cap. `+(S.marches-used>0?'Raise a cap or join more leaders to send them.':'Raise a cap or use another march queue to send them.'));
-  if(S.leading&&(S.formations??4)<2)warn.push('Your rally uses your only formation, so the plan has no joining marches. Set Formations to use to 2 or more to join rallies too.');
+  if(home>50)warn.push(`${fmt(home)} troops stay home because every march is full. `+(S.marches-used>0?'Raise a cap or join more leaders.':'Raise a cap or add a march queue.'));
+  if(S.leading&&(S.formations??4)<2)warn.push('Your rally uses your only formation, so nothing joins other rallies. Set Formations to use to 2 or more.');
   const idle=S.marches-used;
-  if(idle>0&&S.leaders.length&&!(S.leading&&(S.formations??4)<2)){
+  if(chosen&&used<topUsed){const more=(bestTop.r.value/best.r.value-1)*100;
+    warn.push(`${idle} march queue${idle>1?'s stay':' stays'} empty. The recommended plan uses ${idle>1?'them':'it'}`+(more>=0.05?` for ${more.toFixed(1)}% more damage.`:'.'))}
+  else if(idle>0&&S.leaders.length&&!(S.leading&&(S.formations??4)<2)){
     // one of your marches per rally: once the rotating marches fill every rally they can join, another march gets no extra hits
     const rotParts=best.p.groups.flatMap(g=>g.role==='mix'?g.parts:[g]).filter(g=>g.role==='rot'),filled=Math.round(rotParts.reduce((n,g)=>n+g.m*g.hits,0));
-    warn.push(`${idle} march queue${idle>1?'s are':' is'} left empty. `+(filled?`Your rotating marches already join all ${filled} rallies they can, and only one of your marches fits in each rally. Another march would add no hits. It would only spread the same troops thinner. To use it, join more leaders.`:`Another march would add no hits. It would only spread the same troops thinner.`))}
+    warn.push(`${idle} march queue${idle>1?'s stay':' stays'} empty. `+(filled?`Your marches already join all ${filled} rallies, one each. Join more leaders to use ${idle>1?'them':'it'}.`:`Another march would add no hits.`))}
   $('warnings').innerHTML=warn.map(w=>`<p class="warnbox">${esc(w)}</p>`).join('');
 
   // preset table
@@ -1402,7 +1410,7 @@ function computePlan(){
   $('marchCards').innerHTML=cards;
   $('setCount').textContent=F.length?`${marks.filter(x=>x<=F.length).length} of ${F.length} saved in the game`:'';
   $('bearSteps').innerHTML=steps.map(x=>`<li>${x.at?`<span class="mono">${esc(x.at)}</span>`:'<span class="mono">then</span>'}<span>${x.txt}</span></li>`).join('');
-  $('planStatus').textContent=`${F.length} preset${F.length===1?'':'s'} · ${used} of ${S.marches} march queues · ${fmt(T-home)} of ${fmt(T)} troops out`;
+  $('planStatus').textContent=`${F.length} preset${F.length===1?'':'s'} · ${used} of ${S.marches} march queues · ${fmt(T-home)} troops out`;
 
   // Plans card: One joiner preset, Simple, Simple + shared march and Max damage (one row each),
   // plus the plan in use if it's none of those
@@ -1423,8 +1431,11 @@ function computePlan(){
   let bestRaw=0;G.forEach((g,gi)=>{if(g.role!=='home')bestRaw+=g.m*g.w*marchF(P[gi],its,mFor(M,g))});
   $('gainPm').hidden=$('gainWhy').hidden=!S.calScale;
   if(S.calScale){const est=bestRaw*S.calScale;$('gain').textContent=fmtM(est);$('gainPmV').textContent=est*0.05>=1e6?(est*0.05/1e6).toFixed(1)+'M':fmtM(est*0.05);$('gain').className='big';
-    $('gainNote').textContent=`expected per event${gain>0.05?` · ${gain.toFixed(1)}% more than an even split across the same marches`:''}${S.buffA||S.buffL?` · includes +${S.buffA||0}% attack, +${S.buffL||0}% lethality buffs`:''}${S.calHit?` · calibrated on your rally averaging ${fmtM(S.calHit)} a hit`:''}`}
+    $('gainNote').textContent='expected per bear'+(S.buffA||S.buffL?`, with +${S.buffA||0}% attack and +${S.buffL||0}% lethality buffs`:'')}
   if(chosen)$('gainNote').textContent+=` · ${(100*best.r.value/bestTop.r.value).toFixed(1)}% of the recommended plan`;
+  // the mini view picks a plan from a list, since it has no room for the Plans card
+  window.__topPlan=topName;
+  $('planPick').innerHTML=alts.map(a=>`<option value="${esc(a.n)}"${a.n===bestName?' selected':''}>${esc(a.kinds[0])}${a.n===topName?' · recommended':` · ${(100*a.v/bp).toFixed(1)}%`}</option>`).join('');
 }
 
 // After every recalculation: the dock mirrors the result, and the preset table says when it's wider than its card.
@@ -2123,8 +2134,10 @@ $('delBtn').addEventListener('click',()=>{const names=Object.keys(store.profiles
   if($('delBtn').dataset.armed!=='1'){$('delBtn').dataset.armed='1';$('delBtn').textContent='Tap again to delete';setTimeout(()=>{$('delBtn').dataset.armed='';$('delBtn').textContent='Delete'},3000);return}
   delete store.profiles[store.current];store.current=Object.keys(store.profiles)[0];S=JSON.parse(JSON.stringify(store.profiles[store.current]));
   saveLocal();$('delBtn').dataset.armed='';$('delBtn').textContent='Delete';renderInputs();compute()});
-$('alts').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;readInputs();S.planChoice=b.dataset.plan;persist();compute()});
-$('backBest').addEventListener('click',()=>{readInputs();S.planChoice='';persist();compute()});
+$('alts').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;pickPlan(b.dataset.plan)});
+function pickPlan(n){readInputs();S.planChoice=n===(window.__topPlan||'')?'':n;S.planFor=JSON.stringify(S.troops);persist();compute()}
+$('planPick').addEventListener('change',e=>pickPlan(e.target.value));
+$('backBest').addEventListener('click',()=>pickPlan(window.__topPlan||''));
 // Clear all: hits and presets, after a second click so a stray tap can't wipe an event's data
 let clearArmed=null;
 $('mClear').addEventListener('click',()=>{const b=$('mClear');
