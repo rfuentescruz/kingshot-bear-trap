@@ -16,6 +16,7 @@ const ICONS = {
   tower: '<path d="M7 20V9.5L5.5 8V4h3v2h2V4h3v2h2V4h3v4L17 9.5V20zM10.5 20v-3.5a1.5 1.5 0 0 1 3 0V20"/>',
   flag: '<path d="M6 21V4M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
   edit: '<path d="m4 20 1-4.5 11-11L19.5 8l-11 11z"/>', bin: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13"/>', alert: '<path d="M12 4 2.8 20h18.4zM12 10.5V15M12 17.5v.01"/>',
+  float: '<path d="M20 10V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><rect x="12.5" y="12.5" width="8.5" height="8.5" rx="1.8"/>', grow: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
   gear: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
   home: '<path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10 19.5v-5h4v5"/>', grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', down: '<path d="m5 9 7 7 7-7"/>', back: '<path d="m15 5-7 7 7 7"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',

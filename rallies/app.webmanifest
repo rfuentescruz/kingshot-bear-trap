@@ -1,0 +1,16 @@
+{
+  "id": "/rallies/",
+  "name": "KvK Rally Command",
+  "short_name": "KvK Rally",
+  "description": "Time Kingshot castle rallies so they land together, and track when enemy rallies hit.",
+  "start_url": "/rallies/?app",
+  "scope": "/r",
+  "display": "standalone",
+  "background_color": "#1B2D54",
+  "theme_color": "#1B2D54",
+  "icons": [
+    { "src": "/rallies/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/rallies/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/rallies/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

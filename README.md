@@ -87,6 +87,10 @@ Whoever has a link is trusted with it. If one leaks, replace it under **Settings
 
 **Leaders** holds our leaders with their groups, and the enemy leaders seen so far. Tap leaders, then tap the group they move to, or drag them with a mouse. A leader is in one group at a time. **Settings** holds the links, the towers, the delays and the board's name. Phones have a tab for the board and for each of these. On a computer, they sit beside the board.
 
+**Over the game.** On one phone, the board can float over Kingshot. The site can be added to the home screen (`rallies/app.webmanifest`), and the **KvK Rally** icon opens the board you used last. On a Pixel with Android 17, hold the icon and tap **Bubble**. On a Samsung, open it, go to your recent apps, tap its icon and choose **Open in pop-up view**. iPhones don't allow it, so there the icon only saves a step. Settings has these steps too, and people with the watch link find them under the board.
+
+A small window switches to the **mini view** by itself. It shows the clock, the next enemy hit, when your next rally opens and a line for each rally, with **Call a rally** and **Enemy opened** below. The board can't know who's holding the phone, so each leader picks their name there once. **Full board** leaves it for now, and **Show the mini view** in Settings turns it on in a window of any size.
+
 **The sums** (`rallies/core.js`)
 - `lands = opens + 5:00 + march time`. The leader with the longest march opens first, at the time you picked. Everyone else opens later by the difference.
 - Relative times round up to the next whole second, so every opening time can be read off the UTC clock.
@@ -272,7 +276,7 @@ KvK Rally Command:
 - changes: tracking twice, calling again, correcting a march time, undo, towers, and sending every change twice without harm
 - boards: commander and watch links, changes made at the same moment, replaced links, guessing limits, and old boards being deleted
 - live updates on Cloudflare's local runtime (`wrangler pages dev`): a call shows up for someone else without their page asking for it, and replacing a link doesn't lock out whoever replaced it
-- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
+- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, the mini view at three window sizes, the home screen icon, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
 
 Bear Trap planner, both the optimizer and the page:
 

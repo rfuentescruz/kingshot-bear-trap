@@ -587,3 +587,99 @@ test('on a phone the clock is always in sight and nothing scrolls sideways', asy
   await tab(p, 'board'); await p.click('[data-act=watch][data-id=north]'); await check();
   expect(p.errors).toEqual([]);
 });
+
+/* ---------- over the game: a small window, and the home screen icon ---------- */
+
+const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36';
+const onAndroid = (viewport) => ({ viewport, screen: { width: 412, height: 915 }, isMobile: true, hasTouch: true, userAgent: ANDROID });
+// The window changes and the screen doesn't, as when a bubble opens or the keyboard comes up
+const resize = async (p, height) => { p.cdp ||= await p.context().newCDPSession(p); await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 412, height, deviceScaleFactor: 1, mobile: true, screenWidth: 412, screenHeight: 915 }); };
+const isMini = (p) => expect(p.locator('[data-part=mini]')).toBeVisible();
+const isFull = async (p) => { await expect(p.locator('[data-part=war]')).toBeVisible(); await expect(p.locator('[data-part=mini]')).toHaveCount(0); };
+
+test('a small floating window gets the mini view by itself, and typing never switches it', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 780 })), { edit } = await board(ally('Ashford', 40), foe('Vex', 52));
+  await p.goto(`/r/${edit}`); await isFull(p);                                                   // a normal browser window
+  await resize(p, 600); await isMini(p);                         // a bubble
+  await resize(p, 780); await isFull(p);
+  await settings(p); await p.locator('#title').focus();
+  await resize(p, 430); await p.waitForTimeout(1500); await isFull(p);      // that's the keyboard
+  await resize(p, 780); await p.locator('#title').blur(); await p.waitForTimeout(900); await isFull(p);
+  expect(p.errors).toEqual([]);
+});
+
+for (const [width, height] of [[412, 600], [300, 430], [240, 400]]) {
+  test(`the mini view does the whole job at ${width} by ${height}: call, track, correct and copy`, async ({ browser }) => {
+    const p = await visitor(browser, onAndroid({ width, height })), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 28), foe('Vex', 52));
+    const fits = async () => { expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width); expect(await clockInSight(p)).toBe(true); };
+    await p.goto(`/r/${edit}`); await isMini(p); await fits();
+    await p.click('[data-act=spot]'); await fits(); await expect(p.locator('.acts .primary')).toBeInViewport({ ratio: 0.95 });
+    await left(p, 'rally').fill('90'); await p.locator('.names button').first().click(); await save(p); await done(p);
+    await expect(p.locator('.glance .enemy')).toContainText('Vex'); await expect(p.locator('.glance .enemy')).toContainText('until they hit'); await fits();
+    await p.click('[data-act=plan]'); await fits(); await expect(p.locator('[data-act=call]')).toBeInViewport({ ratio: 0.95 });
+    await p.click('[data-act=call]'); await done(p);
+    await expect(p.locator('.glance .ally')).toContainText('until Ashford opens'); await fits();
+    expect(await chat(p)).toContain('Ashford');
+    await p.click('[data-act=copyEta]'); await expect.poll(() => chat(p)).toMatch(/Enemy rallies on the castle.*Vex/s);
+    await p.locator('.rows .foe button').click(); await left(p, 'march').fill('41'); await save(p); await done(p);
+    await expect.poll(async () => (await stateOf(edit)).enemies[0].march).toEqual({ castle: 41 });
+    expect(p.errors).toEqual([]);
+  });
+}
+
+test('in the mini view a leader picks their name once and sees when to open', async ({ browser }) => {
+  const w = await visitor(browser, onAndroid({ width: 360, height: 460 })), { edit, view } = await board(ally('Ashford', 40), ally('Brannoc', 28)), mine = w.locator('.glance .ally');
+  await w.goto(`/r/${view}`); await isMini(w);
+  await expect(w.locator('.quick, #nav')).toHaveCount(0);                                        // a watcher has nothing to launch
+  await w.locator('.glance select').selectOption({ label: 'Brannoc' }); await expect(mine).toContainText('no rally');
+  await change(edit, { type: 'call', id: 'c1', target: 'castle', group: null, leaders: ['Ashford', 'Brannoc'], mode: 'open', at: Date.now() + 1000 });      // Brannoc marches 12 s less, so opens 12 s later
+  await expect(mine).toContainText('until you open', { timeout: 8000 }); await expect(mine).toHaveClass(/near/);
+  await w.reload(); await expect(w.locator('.glance select')).toHaveValue('Brannoc');            // remembered on this phone
+  await expect(mine).toContainText('Now', { timeout: 16000 }); await expect(mine).toContainText('open your rally');
+  await expect(mine).toContainText('until you march', { timeout: 8000 }); await expect(mine).toContainText('4:5');
+  expect(w.errors).toEqual([]);
+});
+
+test('with towers on, the mini view says which target each rally is for and launches on the one you pick', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 320, height: 520 })), { edit } = await board({ type: 'towers', on: true }, ally('Ashford', 40, { march: { castle: 40, north: 31 } }), foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'south', leader: 'Vex', leaves: Date.now() + 90e3 });
+  await p.goto(`/r/${edit}`); await isMini(p);
+  await expect(p.locator('.glance .enemy')).toContainText('hits South Tower'); await expect(p.locator('.rows')).toContainText('South Tower');
+  await p.locator('.dock select').selectOption({ label: 'North Tower' });
+  await p.click('[data-act=spot]'); await expect(p.locator('#sheet')).toContainText('North Tower'); await save(p); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((x) => x.target).sort()).toEqual(['north', 'south']);
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(p.errors).toEqual([]);
+});
+
+test('the mini view can be switched on by hand, and one look at the full board doesn’t switch it off for good', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 780 })), { edit, view } = await board();
+  await p.goto(`/r/${edit}`); await settings(p); await p.click('[data-act=mini]'); await isMini(p);
+  await p.reload(); await isMini(p);                                                             // remembered
+  await p.click('[data-act=full]'); await isFull(p); await p.reload(); await isFull(p);
+  // in a bubble it comes back next time, and a trip to another page returns to it
+  await resize(p, 560); await isMini(p);
+  await p.click('[data-act=tab]'); await expect(p.locator('#ally-name')).toBeFocused(); await tab(p, 'board'); await isMini(p);
+  await p.click('[data-act=full]'); await isFull(p); await p.reload(); await isMini(p);
+  // people who only watch get there from the board
+  await resize(p, 780); await p.goto(`/r/${view}`); await isFull(p);
+  await p.click('[data-act=floatHelp]'); await expect(p.locator('#sheet')).toContainText('Bubble'); await p.click('#sheet [data-act=mini]'); await isMini(p);
+  expect(p.errors).toEqual([]);
+});
+
+test('the home screen icon opens the last board, and the browser accepts it as an app', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 780 })), a = await board(), b = await board();
+  await p.goto('/rallies/?app'); await expect(p.locator('#title')).toBeVisible();                // no board yet, so it offers to make one
+  await p.goto(`/r/${a.edit}`); await isFull(p); await p.goto(`/r/${b.view}`); await isFull(p);
+  const href = await p.locator('link[rel=manifest]').getAttribute('href'), res = await p.request.get(href), m = await res.json();
+  expect(res.headers()['content-type']).toContain('application/manifest+json');
+  for (const i of m.icons) expect((await p.request.get(i.src)).headers()['content-type']).toBe('image/png');
+  for (const path of [m.start_url, `/r/${a.edit}`]) expect(path.startsWith(m.scope)).toBe(true);   // board links from chat open in it too
+  await p.goto(m.start_url); await p.waitForURL(`**/r/${b.view}`);
+  const cdp = await p.context().newCDPSession(p), { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([]);
+  // iPhones open the page that was added, so they get no manifest
+  const i = await visitor(browser, { viewport: { width: 390, height: 660 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1' });
+  await i.goto(`/r/${a.edit}`); await settings(i); await expect(i.locator('link[rel=manifest]')).toHaveCount(0); await expect(i.locator('[data-part=s-float]')).toContainText('tap Share');
+  expect(p.errors).toEqual([]);
+});

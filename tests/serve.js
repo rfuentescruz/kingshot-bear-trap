@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { Readable } = require('stream');
 const root = path.join(__dirname, '..');
 const planner = path.resolve(process.env.PLANNER_HTML || path.join(root, 'bear-trap', 'index.html'));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const rewrites = fs.readFileSync(path.join(root, '_redirects'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(' '));
 const port = +process.env.PORT || 4173;
 const env = { DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'csecret', SESSION_SECRET: 'test-session-secret', ADMIN_DISCORD_IDS: '1' };

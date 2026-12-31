@@ -390,3 +390,48 @@ p.empty{display:block}
 /* up to six choices in a row, so each is as wide as its words need. On a very narrow phone, "At a time" takes two lines. */
 .seg [data-act=when]{flex:1 1 auto;padding-inline:4px}
 .seg [data-act=when][data-id=at]{white-space:normal;line-height:1.1}
+
+/* ---------- keeping the board over the game ---------- */
+.float{display:flex;flex-direction:column;gap:18px}
+.float>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.float ul{padding-left:20px;list-style:disc;display:grid;gap:6px}
+
+/* ---------- the mini view, for a small window over the game. Made to work from 240 px wide ---------- */
+body.rally.mini{--nav:0px;--side:10px}
+.mini .bar{min-height:46px;flex-wrap:nowrap;justify-content:space-between;padding-right:6px;gap:8px}
+.rally.mini .bar .utc:last-child{padding:0}
+.mini .utc .n{font-size:1.9rem}
+.mini .full{min-height:44px;padding:4px 8px;border:0;background:none;color:#fff;font-size:.95rem;white-space:nowrap}
+.mini .full svg{width:18px;height:18px}
+.mini .war{display:flex;flex-direction:column;gap:8px;padding:8px var(--side) 0;min-height:calc(100vh - var(--bar));min-height:calc(100dvh - var(--bar))}
+.glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:10px;overflow:hidden;background:var(--navy);color:#fff;position:sticky;top:calc(var(--bar) + 8px);z-index:2;box-shadow:0 0 0 8px var(--bg)}
+.rally .glance .cell{padding:6px 10px 8px;gap:1px;justify-content:flex-start}
+.rally .glance .cell .n{font-size:2.5rem;line-height:1}
+.glance .cell small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:.86rem}
+.glance .cell small:first-child{display:flex;min-height:28px}
+.glance label{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600}
+.glance select{min-height:28px;padding:0 20px 0 0;border:0;border-radius:4px;background-color:transparent;color:#fff;font-weight:600;font-size:.88rem;background-size:5px 5px;background-position:right 9px center,right 4px center;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-repeat:no-repeat}
+.glance option{color:var(--ink);background:var(--surface)}
+.mini .field{margin-right:0;border-radius:10px;--pad:10px;--wall:0px;flex:none}
+.mini .field::after,.mini .track{display:none}
+.mini .rows>li:first-child{border-top:0}
+.mini .field .line{min-height:50px;grid-template-columns:minmax(0,1fr) auto 16px;gap:0 8px;padding:4px 8px 4px var(--pad)}
+.mini .line .name{font-size:1.12rem}
+.mini .line small{font-size:.82rem}
+.mini .state{font-size:.75rem;padding:3px 6px}
+.mini .eta>.n,.mini .rows>li:first-child .eta>.n,.mini .near .eta>.n{font-size:1.6rem}
+.mini .eta>small{display:none}
+.mini .askfor{font-size:.88rem;padding:6px 9px}
+.mini .dock{position:sticky;bottom:0;margin:auto calc(-1*var(--side)) 0;background:var(--surface);border-top:1px solid var(--line);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom,0px));z-index:3;display:grid;gap:8px}
+.dock label{display:flex;align-items:center;gap:10px;font-weight:600}
+.mini .quick{position:static;margin:0;padding:0;border:0;gap:8px}
+.mini .quick button{min-height:50px;font-size:1rem;gap:6px;padding-inline:4px}
+@media (max-width:319px){.mini .quick svg,.mini .full svg,.mini .sheetbody>.go button svg{display:none}.mini .quick button{font-size:.95rem}.mini .bar{gap:4px;padding-right:2px}.mini .utc .n{font-size:1.65rem}.mini .full{font-size:.9rem;padding-inline:6px}}
+@media (max-width:269px){.mini .utc .n{font-size:1.45rem}.mini .quick button{font-size:.88rem;padding-inline:2px}}
+.mini .legs section{padding:6px 8px 8px;gap:6px}
+.mini .step button,.mini .step input{min-height:48px}.mini .step input{font-size:2rem}
+@media (max-width:319px){.mini .step{gap:4px}.mini .step button{font-size:1.05rem}.mini .step input{font-size:1.7rem}}
+/* the buttons stay in reach in a short window, unless the keyboard needs the room */
+.mini .sheetbody>.go{position:sticky}
+.mini:has(#sheet input:focus) .sheetbody>.go{position:static}
+.mini .sheetbody>.go button,.mini .acts button{min-height:48px}

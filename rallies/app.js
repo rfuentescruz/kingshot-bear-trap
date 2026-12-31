@@ -1,6 +1,7 @@
 // KvK Rally Command.
 //   /rallies/   make a board, or go back to one you've opened here
 //   /r/CODE     a board. The code decides whether you can change it or only watch.
+//   /rallies/?app   where the home screen icon starts: the board you had open last
 import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, USUAL, WAIT } from './core.js';
 import { api, checkClock, clock, example, remote } from './store.js';
 import { closeSheet, copyText, drawSheet, h, hideToast, icon, openSheet, paint, raw, toast } from './ui.js';
@@ -16,7 +17,7 @@ const pressed = (yes) => raw(`aria-pressed="${!!yes}"`);
 
 const load = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* only for this visit then */ } };
-const BOARDS = 'kvk-boards', PREFS = 'kvk-rally-prefs';
+const BOARDS = 'kvk-boards', PREFS = 'kvk-rally-prefs', SIZE = 'kvk-rally-size';
 const boards = () => load(BOARDS, []);
 const remember = (b) => save(BOARDS, [b, ...boards().filter((x) => x.code !== b.code)].slice(0, 12));
 const forget = (code) => save(BOARDS, boards().filter((x) => x.code !== code));
@@ -40,13 +41,33 @@ const ui = {
   open: {},                                                 // calls folded open or shut by hand
   focus: '',                                                // what gets the focus once the page is redrawn
 };
-const keepPrefs = () => save(PREFS, { when: ui.when });
+const keepPrefs = () => { prefs.when = ui.when; save(PREFS, prefs); };
 const board = () => S.state;
 const canEdit = () => S.role === 'edit';
 const targets = () => (board().towers ? TARGETS : TARGETS.slice(0, 1)).map(([id]) => id);
 const due = (r) => (known(r) ? landsAt(r) : leavesAt(r) + USUAL * 1000);       // when it lands, or our guess
 const mouse = matchMedia('(hover:hover) and (pointer:fine)'), still = matchMedia('(prefers-reduced-motion:reduce)'), wide = matchMedia('(min-width:760px)');
 wide.addEventListener('change', () => { if (S) draw(); });
+
+/* ---------- the mini view: for a small window floating over the game ---------- */
+
+const agent = navigator.userAgent, android = /Android/i.test(agent), iphone = /iPhone|iPad|iPod/i.test(agent);
+// A floating window is short for how wide it is. On Android it's also clearly shorter than the screen, and browser bars never take that much.
+const isSmall = () => innerWidth < 300 || (innerWidth <= 480 && (innerHeight <= 480 || (android && window === top && innerHeight < screen.height * 0.74)));
+let small = isSmall(), changed = 0, away = false;            // away: on another page of the full board, and back to the mini view after that
+let chosen = load(SIZE, null);                              // what you picked by hand, which holds for windows of that kind
+const mini = () => !wide.matches && !away && (chosen && chosen.small === small ? chosen.mini : small);
+// Only the mini view is remembered for next time. Leaving it once shouldn't switch it off for good.
+const setMini = (yes) => { away = false; chosen = { small, mini: yes }; save(SIZE, yes ? chosen : null); };
+// The keyboard makes the window short too, so the view never changes while you type, and only once the new size has settled.
+function checkSize() {
+  const busy = $('sheet').open || /^(INPUT|SELECT)$/.test(document.activeElement.nodeName);
+  if (busy || isSmall() === small) { changed = 0; return false; }
+  changed ||= performance.now();
+  if (performance.now() - changed < 600) return false;
+  small = !small; changed = 0;
+  return true;
+}
 
 /* ---------- times that tick: written into the page five times a second without redrawing it ---------- */
 
@@ -58,12 +79,13 @@ const place = (ms) => Math.sqrt(Math.min(1, Math.max(0, (still.matches ? Math.ce
 const phase = (r, now) => (now < r.open ? 'soon' : now < leavesAt(r) ? 'waits' : now < goneAt(r) ? 'marches' : 'landed');
 const HOLD = 8e3, NEAR = 15e3;                              // a landed rally stays on the board this long; one this close stands out
 const near = (lands, now) => lands > now && lands - now <= NEAR;
+const justNow = (r, now) => now >= r.open && now - r.open < 5e3;       // the seconds in which "open now" still makes sense
 const shown = (now) => board().rallies.filter((r) => goneAt(r) + (known(r) ? HOLD : 0) > now);
-const moment = () => { const now = clock(); return S ? `${shown(now).map((r) => r.id + phase(r, now) + (known(r) ? near(landsAt(r), now) : now >= due(r))).join()}|${ui.edit ? phase(lined(), now) + !!typing(now) + (now >= due(lined())) : ''}` : ''; };
+const moment = () => { const now = clock(); return S ? `${shown(now).map((r) => r.id + phase(r, now) + (known(r) ? near(landsAt(r), now) : now >= due(r)) + (mini() ? near(r.open, now) + '' + justNow(r, now) : '')).join()}|${ui.edit ? phase(lined(), now) + !!typing(now) + (now >= due(lined())) : ''}` : ''; };
 let was = '';
 function tick() {
   const now = clock();
-  if (S && moment() !== was) return draw();
+  if (S && (checkSize() || moment() !== was)) return draw();
   for (const el of document.querySelectorAll('[data-clock]')) { const t = fmtClock(now); if (el.textContent !== t) el.textContent = t; }
   for (const el of document.querySelectorAll('[data-until]')) { const t = countdown(el.dataset.until - now), box = el.tagName === 'INPUT'; if ((box ? el.placeholder : el.textContent) !== t) el[box ? 'placeholder' : 'textContent'] = t; }
   for (const el of document.querySelectorAll('[data-since]')) { const t = fmtSpan(Math.max(0, Math.floor((now - el.dataset.since) / 1000))); if (el.textContent !== t) el.textContent = t; }
@@ -92,7 +114,9 @@ const eta = (row) => (row.lost ? h`<span class="n">?</span>` : row.sure ? until(
 const STATUS = { live: ['ok', 'Live'], joining: ['', 'Connecting'], slow: ['ok', '3 s updates'], offline: ['bad', 'Offline'], example: ['', 'Example'] };
 const homeLink = h`<a class="tools" href="${window.RALLY_EXAMPLE ? 'https://kingshot.auberon.ph/' : '/'}" aria-label="All Kingshot tools" title="All Kingshot tools">${icon('home')}</a>`;
 const utc = () => h`<div class="utc"><span class="n" data-clock role="timer" aria-label="UTC clock">${fmtClock(clock())}</span><small>UTC</small></div>`;
+const cutoff = () => S.status === 'offline' && h`<p class="cutoff" role="status">You’re offline, so this board may be out of date.${S.unsent > 0 && ` We’ll send your ${plural(S.unsent, 'change')} when you’re back.`}</p>`;
 function drawBar() {
+  if (mini()) return paint($bar, h`<div class="bar">${utc()}<button type="button" class="full" data-act="full">${icon('grow')}Full board</button></div>${cutoff()}`);
   const [cls, state] = STATUS[S.status], label = canEdit() || S.status === 'offline' ? state : 'Watch only', now = clock(), rows = rowsOf(active(board(), now), now), away = canEdit() && ui.tab !== 'board';
   const cells = [['enemy', 'hits', 'No enemy rally'], ['ally', 'lands', 'No rally of ours']].map(([side, verb, none]) => {
     const mine = rows.filter((x) => x.side === side), r = soonest(mine), where = r && [board().towers ? targetName(r.target) : r.off ? 'on the way' : 'waiting', mine.length > 1 && `+${mine.length - 1}`].filter(Boolean);
@@ -102,7 +126,7 @@ function drawBar() {
     ${homeLink}<div class="who"><h1>${board().title}</h1><span class="status ${cls}">${label}</span></div>
     ${rows.length ? (away ? h`<button type="button" class="next" data-act="toBoard">${cells}</button>` : h`<div class="next">${cells}</div>`) : ''}
     ${utc()}
-  </div>${S.status === 'offline' && h`<p class="cutoff" role="status">You’re offline, so this board may be out of date.${S.unsent > 0 && ` We’ll send your ${plural(S.unsent, 'change')} when you’re back.`}</p>`}`);
+  </div>${cutoff()}`);
 }
 
 // iPhones slide the whole page up when the keyboard opens, header included. This keeps the clock in sight.
@@ -115,10 +139,12 @@ let drawn = false;                                          // the board has bee
 function draw() {
   was = moment();
   document.title = `${board().title} · KvK Rally Command`;
-  document.body.dataset.tab = canEdit() ? ui.tab : 'board';
+  const tiny = mini();
+  document.body.dataset.tab = canEdit() && !tiny ? ui.tab : 'board';
+  document.body.classList.toggle('mini', tiny);
   document.body.classList.toggle('king', canEdit());
   drawBar();
-  paint($app, h`<div class="war ${!canEdit() && 'solo'}">
+  paint($app, tiny ? miniView() : h`<div class="war ${!canEdit() && 'solo'}" data-part="war">
     <section class="board-col" aria-label="Incoming rallies" data-part="board">${boardView()}</section>
     ${canEdit() && h`<section class="side-col" aria-label="Leaders" data-part="side"><div class="pane">${leadersView()}</div></section>`}
   </div>
@@ -136,7 +162,35 @@ function boardView() {
     const rows = rowsOf(active(board(), now).filter((r) => r.target === t), now), foes = rows.filter((r) => r.side === 'enemy'), e = soonest(foes), x = e || rows[0];
     return h`<button type="button" class="${x ? x.side : ''} ${e && e.sure && near(e.lands, now) && 'near'}" data-act="watch" data-id="${t}" ${pressed(target === t)}><span>${targetName(t)}</span><small>${x ? h`<i class="mark ${x.off && 'solid'}"></i>${eta(x)}<span class="sr">${x === e ? 'until an enemy hits' : 'until we land'}</span>${rows.length > 1 && h`<span class="more">+${rows.length - 1}</span>`}` : '–'}</small></button>`;
   })}</div>`}
-  ${field(target, rowsOf(list.filter((r) => r.target === target), now), now)}`;
+  ${field(target, rowsOf(list.filter((r) => r.target === target), now), now)}
+  ${!canEdit() && canFloat && h`<div><button type="button" class="quiet flush" data-act="floatHelp">${icon('float')}Keep this over the game</button></div>`}`;
+}
+
+// Who hits next and when your next rally opens, then a line for each rally. It has the same rows, buttons and panels as the board.
+function miniView() {
+  const now = clock(), rows = rowsOf(shown(now), now), live = rowsOf(active(board(), now), now), foe = soonest(live.filter((x) => x.side === 'enemy')), all = targets(), me = board().allies.find((l) => l.id === mineIs()), many = all.length > 1;
+  const to = incoming(all, now);
+  return h`<div class="war solo" data-part="mini">
+    <div class="glance">
+      <div class="cell enemy ${foe && foe.sure && near(foe.lands, now) && 'near'}"><small><i class="mark ${foe && foe.off && 'solid'}"></i><b>${foe ? foe.name : 'Enemy'}</b></small>${foe ? eta(foe) : h`<span class="n">–</span>`}<small>${foe ? (foe.lost ? 'on the way' : many ? `hits ${targetName(foe.target)}` : 'until they hit') : 'no rally'}</small></div>
+      ${ourNext(me, live, now)}
+    </div>
+    ${rows.length > 0 && h`<article class="field"><ol class="rows">${rows.map((x) => (x.side === 'ally' ? callRow(x, now) : enemyRow(x, now)))}</ol></article>`}
+    ${to.length > 0 && h`<div><button type="button" data-act="copyEta" data-targets="${all.join()}">${icon('copy')}Copy enemy ETAs</button></div>`}
+    ${canEdit() && h`<div class="dock">${many && h`<label>On<select data-type="watch" aria-label="Target">${all.map((t) => h`<option value="${t}" ${on(t === quickTarget(), 'selected')}>${targetName(t)}</option>`)}</select></label>`}${quickView()}</div>`}
+  </div>`;
+}
+// The board can't know who's holding the phone, so each leader picks their name once.
+const mineIs = () => (prefs.me || {})[S.code || 'example'] || '';
+function ourNext(me, live, now) {
+  const ours = live.filter((x) => x.side === 'ally'), rs = me ? active(board(), now).filter((r) => r.side === 'ally' && r.leader === me.id).sort((a, b) => a.open - b.open) : ours.flatMap((x) => x.rs).sort((a, b) => a.open - b.open);
+  const r = rs.find((x) => justNow(x, now)) || rs.find((x) => now < x.open) || (me ? rs[0] : null), lands = soonest(ours), who = r && !me ? `${r.name} ` : '';
+  let time = h`<span class="n">–</span>`, words = 'no rally', hot = false;
+  if (r && justNow(r, now)) { time = h`<span class="n">Now</span>`; words = me ? 'open your rally' : `${r.name} opens`; hot = true; }
+  else if (r && now < r.open) { time = until(r.open); words = me ? 'until you open' : `until ${who}opens`; hot = near(r.open, now); }
+  else if (me && r) { const off = now >= leavesAt(r); time = until(off ? landsAt(r) : leavesAt(r)); words = off ? 'until you land' : 'until you march'; }
+  else if (lands) { time = until(lands.lands); words = `until ${lands.name} ${lands.rs.length > 1 ? 'land' : 'lands'}`; }
+  return h`<div class="cell ally ${hot && 'near'}"><label><i class="mark ${r && now >= leavesAt(r) && 'solid'}"></i><select data-type="me" aria-label="Whose rallies to show"><option value="">All our rallies</option>${[...board().allies].sort((a, b) => a.name.localeCompare(b.name)).map((l) => h`<option value="${l.id}" ${on(me && l.id === me.id, 'selected')}>${l.name}</option>`)}</select></label>${time}<small>${words}</small></div>`;
 }
 
 /* ---------- the two buttons that are always there ---------- */
@@ -180,7 +234,7 @@ function sayCall(rs, now) {
 }
 // Waiting rallies can still be called off, so they look hollow. Ones on their way are filled in and say so.
 const state = (row, now) => (now >= row.lands && row.sure ? '' : h`<b class="state ${row.off && 'off'}">${row.off ? 'On the way' : 'Waiting'}</b>`);
-const line = (row, now, words, glyph) => h`<span class="who"><span class="name"><i class="mark"></i><span class="sr">${row.side === 'enemy' ? 'Enemy rally:' : 'Our rally:'} </span>${row.name}</span><small>${state(row, now)}<span>${words}</span></small></span>
+const line = (row, now, words, glyph) => h`<span class="who"><span class="name"><i class="mark"></i><span class="sr">${row.side === 'enemy' ? 'Enemy rally:' : 'Our rally:'} </span>${row.name}</span><small>${mini() && board().towers && h`<span>${targetName(row.target)}</span>`}${state(row, now)}<span>${words}</span></small></span>
   <span class="eta"><span class="sr">${row.side === 'enemy' ? 'Hits in' : 'Lands in'} </span>${!row.sure ? h`${!(row.lost && canEdit()) && eta(row)}${row.off && canEdit() ? h`<span class="askfor">Enter march time</span>` : h`<small>${row.lost ? 'no march time' : `~${fmtClock(row.lands)}`}</small>`}` : h`${row.lands > now ? until(row.lands) : h`<span class="n">${row.side === 'enemy' ? 'Hit' : 'Landed'}</span>`}<small>${fmtClock(row.lands)}</small>`}</span>
   <span class="glyph">${glyph && icon(glyph)}</span>${track(row, now)}`;
 const born = new Map();                                     // when each row first showed up, so only new ones slide in
@@ -337,6 +391,22 @@ $('sheet').addEventListener('close', () => {
   if (ui.back) { ui.when = ui.back.when; ui.back = null; ui.picked = new Set(); keepPrefs(); }     // picks and set times are for one call only
 });
 const linkOf = (code) => `${location.host}/r/${code}`;
+
+/* ---------- keeping the board over the game ---------- */
+
+const inApp = matchMedia('(display-mode:standalone)').matches || navigator.standalone === true, canFloat = android || iphone;
+let install = null;                                         // Chrome hands this over when it can add the icon itself
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; if (S) draw(); });
+addEventListener('appinstalled', () => { install = null; if (S) draw(); });
+// iPhones open whichever page you added, so they get no manifest: its start page wouldn't know your board there.
+if (!iphone && !window.RALLY_EXAMPLE) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: '/rallies/app.webmanifest' }));
+const floatView = () => h`<div class="float">
+  ${!inApp && h`<div><b>Add it to your home screen</b><p class="muted small">${iphone ? 'In Safari, tap Share, then Add to Home Screen. The icon opens this board.' : 'You get a KvK Rally icon that opens the last board you used.'}</p>
+    ${install ? h`<button type="button" class="primary" data-act="install">${icon('plus')}Add the icon</button>` : !iphone && h`<p class="muted small">Open your browser’s menu and tap <b>Add to Home screen</b>.</p>`}</div>`}
+  ${iphone ? h`<p class="muted small">iPhones don’t let one app float over another, so you switch between the game and the board.</p>` : h`<div><b>Float it over the game</b>
+    <ul class="muted small"><li>On a Pixel with Android 17, hold the KvK Rally icon and tap <b>Bubble</b>.</li><li>On a Samsung, open KvK Rally and go to your recent apps. Tap its icon there, then <b>Open in pop-up view</b>.</li></ul></div>`}
+  <div><b>Mini view</b><p class="muted small">It shows the next enemy hit, your next rally and the buttons you need. Small windows switch to it by themselves.</p><button type="button" data-act="mini">${icon('float')}Show the mini view</button></div></div>`;
+const floatSheet = () => ({ id: 'float', title: 'Keep the board over the game', body: floatView() });
 const settingsView = () => h`
   ${[['view', 'Watch link', 'Send this to everyone. They see the clock and the board, and can’t change anything.'], ['edit', 'Commander link', 'Send this only to people who call rallies. Anyone with it can change everything here.']].map(([which, title, hint]) => h`<section class="people" data-part="s-${which}"><div><h3>${title}</h3><p class="muted small">${hint}</p></div>
     <div class="linkbox"><code>${S.links ? linkOf(S.links[which]) : 'kingshot.auberon.ph/r/…'}</code><button type="button" data-act="copyLink" data-id="${which}">${icon('copy')}Copy</button></div>
@@ -344,6 +414,7 @@ const settingsView = () => h`
   <section class="people" data-part="towers"><label class="check"><input type="checkbox" data-act="towers" ${on(board().towers, 'checked')}><span>Attack towers too<small class="muted">The board gets a tab for each tower, and leaders get a march time to each one.</small></span></label></section>
   <section class="people" data-part="delays"><div><h3>When you call a rally, it can open in</h3><p class="muted small">Pick the ones you want as buttons. A set time is always there too.</p></div>
     <div class="into" role="group" aria-label="Seconds until the first rally opens">${DELAYS.map((x) => h`<button type="button" data-act="delay" data-secs="${x}" ${pressed(delaysOf(board()).includes(x))}>${x} s</button>`)}</div></section>
+  ${!wide.matches && canFloat && h`<section class="people" data-part="s-float"><h3>Keep the board over the game</h3>${floatView()}</section>`}
   <section class="people" data-part="s-name"><form class="stack" data-act="title" autocomplete="off"><label class="f">Board name<input id="title" name="title" maxlength="40" required value="${board().title}"></label><div><button>Save name</button></div></form>
   ${!window.RALLY_EXAMPLE && h`<p><a href="/rallies/">All your boards</a></p>`}</section>`;
 
@@ -393,6 +464,7 @@ const ACTS = {
   close: () => closeSheet(),
   tab: (d) => {
     hideToast(); closeSheet();
+    away = d.id !== 'board' && (away || mini());
     ui.tab = d.id; ui.sel = new Set();
     if (d.id === 'settings') ui.roster = 'settings'; else if (d.id === 'leaders' && ui.roster === 'settings') ui.roster = 'ally';
     if (d.to === '#ally-name') { ui.adding = true; ui.roster = 'ally'; }
@@ -400,6 +472,10 @@ const ACTS = {
   },
   toBoard: () => ACTS.tab({ id: 'board' }),
   watch: (d) => { ui.watch = d.id; },
+  mini: () => { hideToast(); closeSheet(); ui.tab = 'board'; setMini(true); toTop(); },
+  full: () => { hideToast(); ui.tab = 'board'; setMini(false); toTop(); },
+  floatHelp: () => openSheet(floatSheet),
+  install: async () => { const ask = install; install = null; await ask.prompt(); },
   fold: (d) => { ui.open[d.id] = d.open !== 'true'; },
   // Starts with the group you called last, so calling it again is one more tap
   plan: () => {
@@ -570,6 +646,9 @@ document.addEventListener('click', (e) => {
   if (el && el.tagName !== 'FORM' && el.type !== 'checkbox') run(el.dataset.act, el);
 });
 document.addEventListener('change', (e) => {
+  const { type } = e.target.dataset;
+  if (type === 'me') { prefs.me = { ...prefs.me, [S.code || 'example']: e.target.value }; keepPrefs(); e.target.blur(); draw(); }
+  if (type === 'watch') { ui.watch = e.target.value; e.target.blur(); draw(); }
   if (e.target.type === 'checkbox' && e.target.dataset.act) run(e.target.dataset.act, e.target); });
 document.addEventListener('submit', (e) => { const el = e.target.closest('form[data-act]'); if (el) { e.preventDefault(); run(el.dataset.act, el); } });
 // Enter confirms a typed time. On a phone it goes from a leader's name to their march time.
@@ -625,7 +704,7 @@ document.addEventListener('dragend', () => { if (document.body.classList.contain
 
 /* ---------- getting in ---------- */
 
-function plainBar() { document.body.classList.remove('king'); delete document.body.dataset.tab; paint($bar, h`<div class="bar">${homeLink}<a class="home" href="/rallies/">KvK Rally Command</a>${utc()}</div>`); }
+function plainBar() { document.body.classList.remove('king', 'mini'); delete document.body.dataset.tab; paint($bar, h`<div class="bar">${homeLink}<a class="home" href="/rallies/">KvK Rally Command</a>${utc()}</div>`); }
 function home() {
   document.title = 'KvK Rally Command'; plainBar(); checkClock(2);
   const mine = boards();
@@ -640,7 +719,7 @@ function home() {
 }
 const problem = (title, text) => { S = null; document.title = title; closeSheet(); plainBar(); paint($app, h`<div class="wrap narrow"><div class="stack notice" data-part="problem">${icon('alert')}<h1>${title}</h1><p>${text}</p><a class="btn" href="/rallies/">Go to your boards</a></div></div>`); };
 
-function startExample() { S = example({ onchange: () => draw() }); draw(); }
+function startExample() { S = example({ onchange: () => draw() }); draw(); toTop(); }
 async function open(code) {
   plainBar();
   try {
@@ -655,4 +734,5 @@ async function open(code) {
 }
 
 const code = /^\/r\/([^/]+)/.exec(location.pathname);
-if (window.RALLY_EXAMPLE) startExample(); else if (code) open(code[1].toUpperCase()); else home();
+const last = !code && new URLSearchParams(location.search).has('app') && boards()[0];
+if (window.RALLY_EXAMPLE) startExample(); else if (last) location.replace(`/r/${last.code}`); else if (code) open(code[1].toUpperCase()); else home();
