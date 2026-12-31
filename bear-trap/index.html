@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bear Trap March Planner</title>
+<link rel="manifest" href="app.webmanifest">
+<meta name="theme-color" content="#1B2D54">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="description" content="Plan your Kingshot Bear Trap marches. The planner splits your troops between your rally and joiner marches for the most damage.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -387,6 +390,9 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrpop img{max-width:100%;height:auto;border:2px solid var(--warn);border-radius:6px;align-self:flex-start}
 .opwhy{margin:0;font-size:.88rem;color:var(--warn)}
 .ocrleft{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.ocrchoose{display:flex;flex-direction:column;gap:8px}
+.ocrchoose button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px}
+.ocrchoose button span{font-weight:400;font-size:.88rem;color:var(--muted)}
 .ocrsteps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
 .ocrskip{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-size:.9rem;cursor:pointer}
 .ocrdlg .tshots img{max-height:260px}
@@ -401,6 +407,40 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .ocrpriv{margin:10px 0 0;font-size:.8rem}
 .ocrfoot{margin-top:12px;justify-content:flex-end}
 @media (max-width:640px){.ocrdlg{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:14px 14px 0 0;max-height:88vh}}
+/* The mini view: a small window floating over the game (an Android pop-up window, or the home screen app in one).
+   Three tabs in the order you work: troops, then leaders, then the presets to copy into the game. */
+.minionly{display:none!important}
+body.mini .minionly{display:revert!important}
+body.mini .minitabs{display:flex!important;position:sticky;top:0;z-index:15;margin:0 calc(-1*var(--side)) 12px;padding:4px var(--side) 0;background:var(--bg);border-bottom:1px solid var(--line);gap:2px}
+.minitabs [role=tab]{flex:1;border:0;border-radius:8px 8px 0 0;background:none;color:var(--muted);padding:8px 4px;font:700 .95rem/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.minitabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);background:var(--surface)}
+body.mini .tabs,body.mini #guideBtn,body.mini #newbie,body.mini .panelede,body.mini #planDock,body.mini .h1sub{display:none!important}
+body.mini.docked .wrap{padding-bottom:0}
+body.mini header{padding-block:6px;gap:8px;flex-wrap:nowrap}
+body.mini header h1{font-size:1.2rem;white-space:nowrap}
+body.mini .troops{grid-template-columns:34px repeat(3,minmax(0,1fr));gap:6px 5px}
+body.mini .troops input{padding-inline:5px;font-size:15px}
+body.mini #rLede{display:none}
+body.mini .profiles{flex-wrap:nowrap;gap:6px}
+body.mini .acct select{min-width:0;max-width:130px}
+body.mini .layout{display:block}
+body.mini .pane{display:none!important}
+body.mini[data-mtab=troops] #p-bear,body.mini[data-mtab=leaders] #p-bear,body.mini[data-mtab=presets] #p-presets{display:flex!important}
+body.mini[data-mtab=troops] #p-bear>section:not([aria-labelledby=h-troops]),body.mini[data-mtab=leaders] #p-bear>section:not(#ralliesCard){display:none}
+body.mini #p-presets>section:not(:first-child),body.mini #p-presets .verdict,body.mini #bearSteps,body.mini #bearSteps+*,body.mini #tableView,body.mini #p-presets h3.sub:not(#h-presets){display:none}
+body.mini .card{padding:12px}
+body.mini .ocrbtn[data-ocr=troops]{width:100%;justify-content:center;min-height:52px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:1.05rem;font-weight:700}
+.sharehint{background:var(--accent-soft);border-radius:12px;padding:10px 12px;flex-direction:column;gap:4px;font-size:.92rem}
+body.mini .sharehint:not([hidden]){display:flex!important}
+body.mini .sharehint[hidden]{display:none!important}
+.mininext{align-self:flex-end;margin-left:auto;border:0;background:none;color:var(--accent);font-weight:700;padding:0 4px}
+body.mini .mininext{display:block!important}
+body.mini .marches{grid-template-columns:1fr}
+body.mini .fcard:not(.open)>:not(.fhead){display:none}
+body.mini .fcard .fhead{cursor:pointer;position:relative}
+.ftog{order:9;flex:none;width:var(--tap);min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted)}
+.ftog::before{content:"";display:block;width:8px;height:8px;margin:auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
+.fcard.open .ftog::before{transform:rotate(-135deg) translate(-2px,-2px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -444,6 +484,8 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
     <div class="profiles">
       <label class="f acct" for="profileSel"><span class="vh">Account</span><select id="profileSel"></select></label>
       <button id="guideBtn" type="button" class="primary">Guide</button>
+      <button id="miniOn" type="button" hidden>Mini view</button>
+      <button id="miniOff" type="button" class="minionly">Full planner</button>
       <span class="sync" id="syncBox" hidden>
         <button id="signIn" type="button">Sign in with Discord</button>
         <span id="signedIn" hidden><span id="syncWho"></span> · <span id="syncStatus"></span> · <button id="signOut" type="button" class="ghost">Sign out</button></span>
@@ -456,6 +498,11 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
     <button id="useSaved" type="button" class="primary">Use saved settings</button>
     <button id="keepLocal" type="button">Keep this device's</button>
   </div>
+  <nav class="minitabs minionly" role="tablist" aria-label="Mini view">
+    <button type="button" role="tab" data-mtab="troops" aria-selected="true">1 · Troops</button>
+    <button type="button" role="tab" data-mtab="leaders" aria-selected="false">2 · Leaders</button>
+    <button type="button" role="tab" data-mtab="presets" aria-selected="false">3 · Presets</button>
+  </nav>
   <nav class="tabs" role="tablist" aria-label="Planner sections">
     <button type="button" role="tab" id="t-bear" aria-controls="p-bear" aria-selected="true">This bear</button>
     <button type="button" role="tab" id="t-presets" aria-controls="p-presets" aria-selected="false">Presets</button>
@@ -472,14 +519,18 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
         <div class="ocrline"><button type="button" class="ocrbtn" data-ocr="troops">Read a screenshot <span class="exp">Experimental</span></button></div>
         <div class="troops" id="troopGrid"></div>
         <div class="sum-line"><button type="button" class="quiet" id="troopAll" aria-controls="troopGrid" hidden></button><span>Total <span class="mono" id="troopTotal">0</span></span></div>
+        <div class="sharehint minionly" id="shareHint" hidden><b>Faster from the game</b><span>Take a screenshot, tap <b>Share</b> on its preview, and pick <b>Bear Trap</b>. Rally Bonus and My Damage History screenshots work this way too.</span><span class="hint" id="shareHow">Once Bear Trap is on your home screen.</span><button type="button" id="installBtn" hidden>Add Bear Trap to your home screen</button></div>
+        <button type="button" class="mininext minionly" data-mtab="leaders">Next: leaders ›</button>
       </section>
 
       <section class="card" id="ralliesCard" aria-labelledby="h-rallies">
         <div class="card-head"><h2 id="h-rallies">2 · Rallies this bear <button type="button" class="tip" data-tip="leaders" aria-label="About the rallies list" aria-expanded="false" aria-controls="tipPop">i</button></h2><span class="hint" id="rCount"></span></div>
         <p class="hint" id="rLede"></p>
+        <p class="hint minionly">In the order they open. Drag ⠿ to move a rally; tap one to edit it.</p>
         <div id="rWrap"><ul class="rlist" id="rallies"></ul><p class="vh" id="rLive" aria-live="polite"></p>
         <div class="rout" id="rOut"></div></div>
         <div class="row"><button id="addLeader" type="button">Add leader</button></div>
+        <button type="button" class="mininext minionly" data-mtab="presets">Next: presets ›</button>
       </section>
 
       <section class="card" aria-labelledby="h-buffs">
@@ -1339,7 +1390,7 @@ function computePlan(){
     const name=g.role==='lead'?'Lead preset':g.role==='pin'||g.role==='share'||g.role==='mix'?esc(g.label):'Joiner preset';
     const rows=its.map((it,i)=>({it,v:P[gi][i]})).filter(x=>x.v>0).map(({it,v})=>`<li><span>T${it.tier} ${TNAME[it.t]}</span><button type="button" class="cp mono" data-copy="${Math.round(v)}" aria-label="Copy ${fmt(v)}, T${it.tier} ${TNAME[it.t]} in F${n}">${fmt(v)}</button></li>`).join('');
     cards+=`<article class="march fcard${done?' done':''}" data-f="${n}" aria-labelledby="fn-${n}">
-      <div class="fhead"><span class="fnum" id="fn-${n}" aria-label="Formation ${n}">F${n}</span><span class="name">${name}${g.m>1&&g.role!=='mix'?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span></div>
+      <div class="fhead"><button type="button" class="ftog minionly" data-f="${n}" aria-expanded="false" aria-label="F${n} counts"></button><span class="fnum" id="fn-${n}" aria-label="Formation ${n}">F${n}</span><span class="name">${name}${g.m>1&&g.role!=='mix'?` <span class="mono">×${g.m}</span>`:''}</span><span class="troopsN">${fmt(sz)}</span></div>
       ${chip}<span class="math">${heroes}</span>
       <ul class="fcounts">${rows}</ul>
       <span class="math">${g.role==='mix'?'avg ':''}${(+g.hits).toFixed(g.hits%1?1:0)} hits × ${(+g.k).toFixed(2)} = ${(g.hits*g.k).toFixed(1)} weight${g.lo?` · min ${fmt(g.lo)}`:''}${g.cap<Infinity?` · cap ${fmt(g.cap)}`:''}${g.role==='share'?` · joins each rally up to ${mss(g.late)} after it opens`:''}</span>${g.avoid&&g.avoid.length?`<span class="math">Skip: ${esc(g.avoid.join(', '))}</span>`:''}
@@ -1362,7 +1413,7 @@ function computePlan(){
   if(chosen&&!alts.some(a=>a.n===planName(best.p)))alts.push({n:planName(best.p),v:best.r.value,kinds:['Your pick'],d:planDesc(best.p)});
   const bestName=planName(best.p),topName=planName(bestTop.p);
   lastPlan={name:bestName,desc:planDesc(best.p)};
-  refreshRows();
+  refreshRows();if(typeof Mini!=='undefined')Mini.fold();
   if(window.__plannerTest)window.__plannerTest.last={value:best.r.value,name:planName(best.p),top:topName,groups:best.r.groups,presets:best.r.presets,its,alts,kinds:Object.fromEntries(Object.entries(kinds).filter(([,o])=>o).map(([k,o])=>[k,{n:planName(o.p),v:o.r.value,shares:shareCount(o.p),pins:pinCount(o.p),mixes:o.p.groups.filter(g=>g.role==='mix').map(g=>({label:g.label,caps:g.parts.map(x=>x.cap)}))}]))};
   $('alts').innerHTML=alts.map(a=>`<li class="${a.n===bestName?'best':''}"><div class="altmain"><div><button type="button" class="altbtn" data-plan="${esc(a.n)}">${esc(a.kinds[0])}</button>${a.kinds.slice(1).map(k=>`<span class="tag muted">also ${esc(k.toLowerCase())}</span>`).join('')}${a.n===topName?'<span class="tag">recommended</span>':''}${a.n===bestName&&chosen?'<span class="tag">in use</span>':''}</div><div class="altdesc">${esc(a.d)}</div></div><span class="mono">${(100*a.v/bp).toFixed(1)}%</span></li>`).join('');
 
@@ -1572,7 +1623,7 @@ const OCR=(()=>{
     let p=await prep(bmp,scale),a=(await w.recognize(p.grey)).data;const h=textH(a);
     if(h&&(h<26||h>64)){scale=Math.max(.3,Math.min(4,scale*40/h));p=await prep(bmp,scale);a=(await w.recognize(p.grey)).data}
     const b=needMask?(await w.recognize(p.mask)).data:null;
-    return {a,b,W:p.W,bmp,scale};
+    return {a,b,W:p.W,bmp,scale,p};
   }
   // One part of the screenshot read on its own, enlarged to about 60px text. 'mask' and 'grey' read a white number
   // with only digits allowed (a tie-break); 'line' reads dark text as one line (a leader's name).
@@ -1592,7 +1643,8 @@ const OCR=(()=>{
   const digits=async(r,box,kind)=>ocrNum((await region(r,box,kind)).text);
   // a name strip read twice, plain and with only dark text kept; returns the words from both, for matching
   const line=async(r,box)=>{const out=[];for(const k of ['line','dark'])out.push(ocrWords(await region(r,box,k)).map(w=>w.text.replace(/^[^A-Za-z0-9\u00C0-\u024F]+|[^A-Za-z0-9\u00C0-\u024F]+$/g,'')).filter(t=>t.length>1));return out};
-  return {read,digits,line,setLog:f=>onlog=f};
+  const maskOf=async r=>(await (await get()).recognize(r.p.mask)).data;
+  return {read,maskOf,digits,line,setLog:f=>onlog=f};
 })();
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
@@ -1678,6 +1730,14 @@ function ocrCrop(r,box){
   c.getContext('2d').drawImage(r.bmp,x0,y0,w,hh,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85);
 }
 const OCR_SURE=85;
+// Which screen a screenshot is, for screenshots shared, pasted or dropped without saying which
+function screenOf(r){const t=(r.a.text||'').toLowerCase();
+  if(/damage\s*history|rally\s*initiator|damage\s*points|point\s*details/.test(t))return 'history';
+  if(/squad\s*bonus|rally\s*bonus|lethality/.test(t))return 'bonus';
+  if(/troops\s*preview/.test(t)||parseTroops(r.a).length)return 'troops';
+  // a screenshot scrolled past the title: damage numbers have seven digits or more, troop counts and bonuses don't
+  if(((r.a.text||'').match(/\b\d{1,3}(?:[,.]\d{3}){2,}\b/g)||[]).length>=2)return 'history';
+  return null}
 
 const OcrUI=(()=>{
   const dlg=$('ocrDlg'),file=$('ocrFile'),body=$('ocrBody'),go=$('ocrUse');let mode=null,res=null;
@@ -1700,7 +1760,7 @@ const OcrUI=(()=>{
       figs:[fig('trap-rewards','The Hunting Trap with the Rewards button','Rewards'),fig('damage-ranking','The damage ranking with a notepad next to your rank','The notepad by your rank'),fig('damage-history','My Damage History listing each hit and whose rally it was','My Damage History')]}};
   const SKIP='kingshot-ocr-skip-guide',skipped=m=>{try{return (JSON.parse(localStorage.getItem(SKIP)||'[]')).includes(m)}catch(e){return false}};
   function setSkip(m,on){try{const a=JSON.parse(localStorage.getItem(SKIP)||'[]').filter(x=>x!==m);if(on)a.push(m);localStorage.setItem(SKIP,JSON.stringify(a))}catch(e){}}
-  function pick(){file.multiple=KIND[mode].many;file.value='';file.click()}
+  function pick(){file.multiple=mode==='auto'||KIND[mode].many;file.value='';file.click()}
   function guide(m){mode=m;res=null;const g=GUIDE[m];
     $('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
     show(`<h3 class="sub">Which screenshots</h3><ol class="ocrsteps">${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol>
@@ -1713,8 +1773,9 @@ const OcrUI=(()=>{
   function open(m){mode=m;res=null;if(skipped(m))pick();else guide(m)}
   function show(html,ready){body.innerHTML=html;go.hidden=!ready;if(!dlg.open)dlg.showModal()}
   // nothing read: a way back to the guide, or another try
-  const retry='<div class="row"><button type="button" id="ocrRetry" class="primary">Pick other screenshots</button><button type="button" id="ocrHow">Which screenshots?</button></div>';
-  body.addEventListener('click',e=>{if(e.target.closest('#ocrPick,#ocrRetry'))pick();else if(e.target.closest('#ocrHow'))guide(mode)});
+  const retry0='<div class="row"><button type="button" id="ocrRetry" class="primary">Pick other screenshots</button><button type="button" id="ocrHow">Which screenshots?</button></div>';
+  let retry=retry0;
+  body.addEventListener('click',e=>{if(e.target.closest('#ocrPick,#ocrRetry'))pick();else if(e.target.closest('#ocrHow'))guide(mode==='auto'?'troops':mode)});
   body.addEventListener('change',e=>{if(e.target.id==='ocrSkip')setSkip(mode,e.target.checked)});
   const unsure=x=>x.conf<OCR_SURE||x.fixed||x.odd||x.alt!=null;
   const why=x=>x.alt!=null?'Two readings disagree. Tap the one in the picture.':x.fixed?'A digit looked wrong and was dropped.':x.odd?'Far from the others.':'The reader wasn\'t sure.';
@@ -1723,17 +1784,42 @@ const OcrUI=(()=>{
   const check=(x,img,q)=>{const i=pops.push({img,why:q||why(x),picks:x.alt!=null?[x.n,x.alt]:[]})-1;
     return `<button type="button" class="chk" data-pop="${i}" aria-haspopup="dialog">Check</button>`};
   const intro=rows=>{const n=rows.filter(unsure).length;return n?`<p class="warnbox ocrleft"><span id="ocrLeft">${n} reading${n===1?' needs':'s need'} a check.</span> <button type="button" class="quiet" data-popnext>Check them one by one</button></p>`:''};
-  file.addEventListener('change',async()=>{const fs=[...file.files];if(!fs.length)return;const K=KIND[mode];
-    $('ocrTitle').innerHTML=esc(K.t)+' '+exp;
+  const NAMES={troops:'Troops Preview',bonus:'Squad Bonus (via Captain)',history:'My Damage History'};
+  let found=null;      // screenshots read without saying which screen, grouped by the screen they are
+  async function run(fs,m){if(!fs.length)return;mode=m;
+    $('ocrTitle').innerHTML=esc(m==='auto'?'Read screenshots':KIND[m].t)+' '+exp;
     const status=t=>show(`<div class="ocrbar" role="progressbar" aria-label="Reading"><span style="width:${t.p||0}%"></span></div><p role="status">${esc(t.msg)}</p>`,false);
-    let i=0;OCR.setLog(m=>{if(/loading (language|tesseract)/.test(m.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(m.progress*100)});
-      else if(m.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+m.progress)/fs.length)*100)})});
+    let i=0;OCR.setLog(x=>{if(/loading (language|tesseract)/.test(x.status))status({msg:'Loading the screenshot reader. This happens once and takes a few seconds.',p:Math.round(x.progress*100)});
+      else if(x.status==='recognizing text')status({msg:`Reading screenshot ${i+1} of ${fs.length}…`,p:Math.round(((i+x.progress)/fs.length)*100)})});
     status({msg:'Loading the screenshot reader…'});
     pops=[];closePop(false);
-    try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],mode==='history'));
-      status({msg:'Checking the numbers…',p:100});const out=mode==='troops'?troopsResult(reads):mode==='history'?await historyResult(reads):bonusResult(reads);show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after()}
+    try{const reads=[];for(i=0;i<fs.length;i++)reads.push(await OCR.read(fs[i],m==='history'));
+      if(m==='auto'){found={troops:[],bonus:[],history:[],none:0};for(const r of reads){const k=screenOf(r);if(k)found[k].push(r);else found.none++}
+        const kinds=['troops','bonus','history'].filter(k=>found[k].length);
+        if(kinds.length===1&&kinds[0]!=='bonus')return result(kinds[0],found[kinds[0]]);
+        return choose()}
+      await result(m,reads)}
     catch(e){show(`<p class="warnbox">${esc(e.message||'Something went wrong reading the screenshot.')}</p>`+retry,false)}
-  });
+  }
+  async function result(m,reads){mode=m;$('ocrTitle').innerHTML=esc(KIND[m].t)+' '+exp;
+    if(m==='history')for(const r of reads)if(!r.b)r.b=await OCR.maskOf(r);
+    const out=m==='troops'?troopsResult(reads):m==='history'?await historyResult(reads):bonusResult(reads);
+    show(out.html+(out.ok?'':retry),out.ok);if(out.after)out.after()}
+  // several kinds of screen, or Rally Bonus (yours, or other leaders' for typical stats): say which to use
+  function choose(){const f=found,n=k=>f[k].length,pl=(x,w)=>`${x} ${w}${x===1?'':'s'}`;
+    const opts=[];
+    if(n('troops'))opts.push(['troops',`Troops`,`${pl(n('troops'),'screenshot')} of Troops Preview`]);
+    if(n('bonus')){opts.push(['bonus','Your Rally Bonus',n('bonus')>1?`From the first of ${n('bonus')} Squad Bonus screenshots`:'From the Squad Bonus screenshot']);
+      opts.push(['typical','Typical leader stats',`The average of ${pl(n('bonus'),'leader')}`])}
+    if(n('history'))opts.push(['history','Hits for After',`${pl(n('history'),'screenshot')} of My Damage History`]);
+    $('ocrTitle').innerHTML='Read screenshots '+exp;
+    if(!opts.length)return show(`<p class="warnbox">None of these is a screen the planner reads: Troops Preview, Squad Bonus (via Captain) or My Damage History. Is a screenshot cropped? Keep the labels next to their numbers, or use the full screen.</p>`+retry,false);
+    show(`<p class="hint">Which do you want to fill in?</p><div class="ocrchoose">${opts.map(([k,t,d])=>`<button type="button" data-use="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
+      ${f.none?`<p class="hint">${pl(f.none,'screenshot')} ${f.none===1?'isn\'t':'aren\'t'} a screen the planner reads.</p>`:''}`,false);
+  }
+  body.addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b||!found)return;const k=b.dataset.use;
+    result(k,k==='typical'?found.bonus:k==='bonus'?found.bonus.slice(0,1):found[k]).catch(err=>show(`<p class="warnbox">${esc(err.message||'Something went wrong.')}</p>`,false))});
+  file.addEventListener('change',()=>run([...file.files],mode));
   const CROP='<p class="warnbox">Is the screenshot cropped? ';
   function troopsResult(reads){
     const m=new Map();reads.forEach(r=>parseTroops(r.a).forEach(x=>{const k=x.t+x.tier,o=m.get(k),alt=o&&o.n!==x.n?(o.conf<x.conf?o.n:x.n):o&&o.alt;if(!o||o.conf<x.conf)m.set(k,{...x,alt,img:ocrCrop(r,x.box)});else if(alt!=null)o.alt=alt}));
@@ -1854,9 +1940,79 @@ const OcrUI=(()=>{
   });
   $('ocrCancel').addEventListener('click',()=>dlg.close());
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ocr]');if(b)open(b.dataset.ocr)});
-  return {open};
+  return {open,run};
 })();
 if(window.__plannerTest)window.__plannerTest.ocr={OCR,parseHistory,parseTroops,parseBonus,matchLeader};
+
+/* ---------- the mini view: a small window floating over the game ----------
+   It turns on by itself in a small window, as Rally Command's does: an Android pop-up window, or a window only a few
+   hundred pixels wide. Full planner and Mini view switch by hand; the choice holds for windows of that kind. */
+var Mini=(()=>{   // var: the plan can redraw before this line runs
+
+  const SIZE='kingshot-bear-size',android=/Android/i.test(navigator.userAgent);
+  // A floating window is short for how wide it is. On Android it's also clearly shorter than the screen.
+  const isSmall=()=>innerWidth<300||(innerWidth<=480&&(innerHeight<=480||(android&&window===top&&innerHeight<screen.height*.74)));
+  let small=isSmall(),tab='troops',open=null,timer=0,chosen=null;
+  try{chosen=JSON.parse(localStorage.getItem(SIZE)||'null')}catch(e){}
+  const on=()=>chosen&&chosen.small===small?chosen.mini:small;
+  function choose(yes){chosen={small,mini:yes};try{localStorage.setItem(SIZE,JSON.stringify(chosen))}catch(e){}apply();scrollTo(0,0)}
+  function apply(){
+    const m=on();document.body.classList.toggle('mini',m);document.body.dataset.mtab=tab;
+    document.querySelectorAll('.minitabs [role=tab]').forEach(b=>{const sel=b.dataset.mtab===tab;b.setAttribute('aria-selected',sel);b.tabIndex=sel?0:-1});
+    $('miniOn').hidden=m||!small;
+    fold();
+  }
+  // formation cards fold open one at a time, so the counts being copied stay in view
+  function fold(){
+    const cards=[...document.querySelectorAll('#marchCards .fcard')];
+    if(!on()){cards.forEach(c=>c.classList.remove('open'));return}
+    if(open===null||!cards.some(c=>+c.dataset.f===open)){const c=cards.find(c=>!c.classList.contains('done'));open=c?+c.dataset.f:0}
+    cards.forEach(c=>{const o=+c.dataset.f===open;c.classList.toggle('open',o);const t=c.querySelector('.ftog');if(t)t.setAttribute('aria-expanded',o)});
+  }
+  function show(t){tab=t;apply();scrollTo(0,0);const b=document.querySelector(`.minitabs [data-mtab="${t}"]`);if(b&&document.activeElement&&document.activeElement.closest('.mininext'))b.focus({preventScroll:true})}
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('.minitabs [data-mtab],.mininext');if(t)return show(t.dataset.mtab);
+    if(!on())return;const h=e.target.closest('#marchCards .fhead');if(!h||(e.target.closest('button')&&!e.target.closest('.ftog')))return;
+    const f=+h.closest('.fcard').dataset.f;open=open===f?0:f;fold()});
+  // ticking a formation as saved opens the next one still to save
+  $('marchCards').addEventListener('change',e=>{if(!on()||!e.target.closest('[data-set]')||!e.target.checked)return;
+    const cards=[...document.querySelectorAll('#marchCards .fcard')],i=cards.findIndex(c=>c.contains(e.target)),next=cards.slice(i+1).concat(cards.slice(0,i)).find(c=>!c.classList.contains('done'));
+    open=next?+next.dataset.f:0;fold()});
+  document.querySelector('.minitabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const bs=[...document.querySelectorAll('.minitabs [role=tab]')],i=bs.indexOf(document.activeElement);if(i<0)return;
+    e.preventDefault();const b=bs[(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length];show(b.dataset.mtab);b.focus()});
+  $('miniOff').addEventListener('click',()=>choose(false));
+  $('miniOn').addEventListener('click',()=>choose(true));
+  // the keyboard makes the window short too: only switch once the new size has settled, and never while typing
+  addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{
+    const busy=$('ocrDlg').open||!$('guide').hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.nodeName);
+    if(busy||isSmall()===small)return;small=!small;apply()},600)});
+  $('shareHint').hidden=!android;
+  apply();
+  return {on,show,fold,android};
+})();
+
+/* ---------- screenshots shared from Android's share menu, pasted or dropped ----------
+   The service worker keeps what's shared and opens the planner at ?shared=N; the planner works out which screen each
+   screenshot is. Pasting or dropping images does the same. */
+(function(){
+  if('serviceWorker' in navigator&&/\/bear-trap\/(index\.html)?$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let ask=null;const standalone=matchMedia('(display-mode: standalone)').matches;
+  if(standalone){$('shareHow').hidden=true}
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('installBtn').hidden=false});
+  $('installBtn').addEventListener('click',async()=>{if(!ask)return;ask.prompt();try{await ask.userChoice}catch(e){}ask=null;$('installBtn').hidden=true});
+  addEventListener('appinstalled',()=>{$('installBtn').hidden=true;$('shareHow').hidden=true});
+  const q=new URLSearchParams(location.search);
+  if(q.has('shared')){
+    try{q.delete('shared');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}catch(e){}
+    (async()=>{try{const box=await caches.open('bear-trap-shared'),keys=await box.keys(),files=[];
+      for(const k of keys){const r=await box.match(k);const b=await r.blob();files.push(new File([b],k.url.split('/').pop()+'.png',{type:b.type||'image/png'}));await box.delete(k)}
+      if(files.length)OcrUI.run(files,'auto')}catch(e){}})();
+  }
+  const images=list=>[...(list||[])].filter(f=>f&&f.type&&f.type.startsWith('image/'));
+  document.addEventListener('paste',e=>{const fs=images(e.clipboardData&&e.clipboardData.files);if(!fs.length||$('ocrDlg').open)return;e.preventDefault();OcrUI.run(fs,'auto')});
+  document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+  document.addEventListener('drop',e=>{const fs=images(e.dataTransfer&&e.dataTransfer.files);if(!fs.length)return;e.preventDefault();OcrUI.run(fs,'auto')});
+})();
 /* ---------- wiring ---------- */
 let timer=null;
 // Recalculate once typing pauses. On a slow device the pause grows with how long the last recalculation took,
