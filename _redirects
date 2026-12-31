@@ -4,3 +4,5 @@
 /s/* /buffs/ 200
 /buffs/king /buffs/ 200
 /buffs/k/* /buffs/ 200
+# KvK Rally Command boards work the same way.
+/r/* /rallies/ 200

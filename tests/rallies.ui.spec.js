@@ -1,0 +1,589 @@
+// KvK Rally Command in the browser, against the real server code on port 4174. Each test makes a board of its own.
+const { test, expect } = require('@playwright/test');
+test.use({ baseURL: 'http://127.0.0.1:4174/' });
+
+let next = 0;
+const phone = { width: 390, height: 844 };
+const visitor = async (browser, opts = {}) => {
+  const n = test.info().workerIndex * 1000 + test.info().retry * 500 + ++next;
+  const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, baseURL: 'http://127.0.0.1:4174/', permissions: ['clipboard-read', 'clipboard-write'], extraHTTPHeaders: { 'cf-connecting-ip': `10.1.${n >> 8}.${n & 255}` }, ...opts });
+  await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const p = await c.newPage();
+  p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message));
+  return p;
+};
+const post = async (path, body) => (await fetch(`http://127.0.0.1:4174/api/rallies/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': `10.2.${test.info().workerIndex}.${++next}` }, body: JSON.stringify(body || {}) })).json();
+const stateOf = async (code) => (await (await fetch(`http://127.0.0.1:4174/api/rallies/b/${code}`)).json()).state;
+const landing = async (code) => { const r = (await stateOf(code)).rallies[0]; return r.open + (300 + r.march) * 1000; };
+const change = async (code, ...ops) => { const r = await post(`b/${code}/ops`, { ops }); if (!r.state) throw new Error(r.message); return r; };
+const idOf = (name) => name.replace(/\W/g, '');
+const ally = (name, castle, extra = {}) => ({ type: 'leader', side: 'ally', id: idOf(name), name, march: { castle }, group: 'g1', ...extra });
+const foe = (name, castle) => ({ type: 'leader', side: 'enemy', id: idOf(name), name, march: { castle } });
+async function board(...ops) { const b = await post('boards', { title: 'Test board' }); if (ops.length) await change(b.edit, ...ops); return b; }
+
+// Phones have a tab for each page; a computer shows the board with the others beside it
+const tab = (p, id) => p.click(`#nav [data-id=${id}]`);
+const leaders = async (p, adding) => { await p.locator('.quick').waitFor(); if (await p.locator('#nav').isVisible()) await tab(p, 'leaders'); if (adding && !(await p.locator('#ally-name').isVisible())) await p.click('[data-act=adding]'); };
+const settings = async (p) => { await p.locator('.quick').waitFor(); if (await p.locator('#nav').isVisible()) await tab(p, 'settings'); else await p.click('[data-act=roster][data-id=settings]'); };
+const call = async (p, when) => { await p.click('[data-act=plan]'); if (when) await p.click(`[data-act=when][data-id="${when}"]`); await p.click('[data-act=call]'); };     // the first group with someone free is already picked
+const left = (p, box) => p.locator(`#left-${box}`);                                              // the rally's timer or the march's. The running time is its placeholder.
+const shows = (p, box, t) => expect(left(p, box)).toHaveAttribute('placeholder', t);
+const nudge = (p, box, by) => p.click(`[data-act=nudge][data-box=${box}][data-by="${by}"]`);
+const save = (p) => p.locator('.acts .primary').click();
+const done = (p) => expect(p.locator('#sheet')).toBeHidden();
+const off = async (p, id) => (await p.locator(`.rows [data-part="r-${id}"]`).getAttribute('class')).split(' ');
+const chat = (p) => p.evaluate(() => navigator.clipboard.readText());
+const secs = (hms) => hms.split(':').reduce((t, v) => t * 60 + Number(v), 0);
+const clockOf = async (p) => secs(await p.locator('[data-clock]').first().textContent());
+const flat = async (p) => expect(await p.evaluate(() => Math.max(document.documentElement.scrollWidth, innerWidth) - screen.width)).toBeLessThanOrEqual(0);
+// The clock is on screen, and nothing is drawn over it
+const clockInSight = (p) => p.evaluate(() => [...document.querySelectorAll('[data-clock]')].some((el) => {
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && [[x, y], [r.left + 4, y], [r.right - 4, y]].every(([a, b]) => { const top = document.elementFromPoint(a, b); return top && (el.contains(top) || top.contains(el)); });
+}));
+
+test('from an empty board to times in chat', async ({ browser }) => {
+  const p = await visitor(browser);
+  await p.goto('/rallies/');
+  await p.fill('#title', 'K1 vs K2');
+  await p.click('[data-act=make] button.primary');
+  await expect(p).toHaveURL(/\/r\/[2-9A-Z]{12}$/);
+  await expect(p.locator('h1')).toHaveText('K1 vs K2');
+  await expect(p.locator('.quick [data-act=spot]')).toBeVisible();                                // ready for an enemy before anything is set up
+  await leaders(p, true);
+  for (const [name, march] of [['Slow', '65'], ['Quick', '0:20'], ['<b>Mid</b>', '041']]) {     // 65 seconds, and digits only
+    await p.fill('#ally-name', name); await p.fill('#ally-march', march); await p.press('#ally-march', 'Enter');
+    await expect(p.locator('#ally-name')).toHaveValue('');
+    await expect(p.locator('#ally-name')).toBeFocused();                                       // ready for the next one
+  }
+  const now = await clockOf(p);
+  await call(p, '15');
+  await expect(p.locator('#toast')).toContainText('Group 1 copied');
+  const text = await chat(p), times = [...text.matchAll(/^(\d\d:\d\d:\d\d) (.+)$/gm)].map((m) => [secs(m[1]), m[2]]), lands = secs(/Lands (\S+)/.exec(text)[1]);
+  expect(text.split('\n')[0]).toBe('Castle rally, Group 1. Open at (UTC):');
+  expect(times.map((t) => t[1])).toEqual(['Slow', '<b>Mid</b>', 'Quick']);
+  expect(times.map((t) => (lands - t[0] + 86400) % 86400)).toEqual([365, 341, 320]);
+  expect((times[0][0] - now + 86400) % 86400).toBeGreaterThanOrEqual(15);
+  expect((times[0][0] - now + 86400) % 86400).toBeLessThanOrEqual(18);
+  await expect(p.locator('.rows')).toContainText('Slow');
+  expect(p.errors).toEqual([]);
+});
+
+test('an enemy opens: line up the timer, and nobody else sees it until you put it on the board', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), w = await visitor(browser, { viewport: phone }), { edit, view } = await board();
+  await p.goto(`/r/${edit}`); await w.goto(`/r/${view}`);
+  await p.click('[data-act=spot]');
+  await expect(p.locator('[data-part=t-rally]')).toContainText('running now'); await expect(p.locator('[data-part=t-march]')).toContainText('starts after the rally');
+  await left(p, 'rally').pressSequentially('437', { delay: 60 }); const typed = Date.now();
+  await expect(left(p, 'rally')).toHaveValue('', { timeout: 4000 }); await shows(p, 'rally', /4:3\d/);      // once you stop typing, it runs
+  for (const by of ['-1', '-1', '1']) await nudge(p, 'rally', by);
+  await p.waitForTimeout(3500);                                                                  // longer than it takes a board to refresh
+  expect((await stateOf(edit)).rallies).toEqual([]); await expect(w.locator('.rows')).toHaveCount(0);
+  await p.fill('#foe-name', 'Vex'); await save(p); await done(p);
+  await expect(w.locator('.rows')).toContainText('Vex', { timeout: 8000 });
+  await expect(w.locator('.rows .eta')).toContainText('~');                                      // a guess until somebody knows how far they are
+  const r = (await stateOf(edit)).rallies[0];
+  expect(Math.abs(r.open + 300e3 - (typed + 276e3))).toBeLessThan(500);                          // 4:37, less the one second
+  await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toHaveCount(0);
+  // cancelling leaves nothing behind
+  await p.click('[data-act=spot]'); await p.locator('.acts [data-act=close]').click(); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).rallies).toEqual([]);
+  for (const x of [p, w]) expect(x.errors).toEqual([]);
+});
+
+test('no march time: it starts from a guess, never says hit or landed, and asks for the real one', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(), wrong = /landed|\bhit\b/i, row = p.locator('.rows .foe').first();
+  await p.goto(`/r/${edit}`);
+  // both timers are there from the start, and the march's takes over when the rally's runs out
+  await p.click('[data-act=spot]'); await shows(p, 'march', '0:17'); await expect(p.locator('[data-part=t-march]')).toContainText('0:17 is a guess');
+  await left(p, 'rally').fill('3');
+  await expect(p.locator('[data-part=t-march]')).toContainText('running now', { timeout: 6000 }); await expect(p.locator('[data-part=t-rally]')).toContainText('set off');
+  await shows(p, 'rally', '0:00'); await shows(p, 'march', /0:1\d/);
+  await save(p); await done(p);
+  await expect(row).toContainText('Enter march time'); await expect(row).toContainText('~');
+  expect((await stateOf(edit)).rallies[0].march).toBe(null);                                     // nobody has said so, so it stays a guess
+  // the guess runs out
+  await change(edit, { type: 'retime', id: (await stateOf(edit)).rallies[0].id, open: Date.now() - 330e3 });
+  await expect(row).not.toContainText('~', { timeout: 8000 }); await expect(row).toContainText('Enter march time'); await expect(row).not.toContainText(wrong);
+  await row.locator('button').click(); await expect(left(p, 'march')).toBeFocused(); await shows(p, 'march', '?');
+  await expect(p.locator('#sheet')).toContainText('Type the time left on their march');
+  for (const [key, says] of [['0', '0'], [':', '0'], ['3', '0:03'], ['7', '0:37']]) {            // one digit at a time, 0:37 is never zero
+    await p.keyboard.type(key); await expect(left(p, 'march')).toHaveValue(says); await expect(p.locator('#sheet')).not.toContainText(wrong);
+  }
+  const typed = Date.now();
+  await save(p); await done(p);
+  await expect.poll(async () => Math.abs(await landing(edit) - (typed + 37e3))).toBeLessThan(1600);
+  await expect(row).toContainText('On the way'); await expect(row).toContainText('0:3'); await expect(p.locator('.askfor')).toHaveCount(0);
+  expect(p.errors).toEqual([]);
+});
+
+test('the march time can go in before they set off, and a guess that turns out right is saved with one tap', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board();
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]'); await left(p, 'march').fill('24'); await nudge(p, 'march', '1');
+  await shows(p, 'march', '0:25'); await expect(p.locator('.lands')).not.toContainText('about');
+  await p.fill('#foe-name', 'Vex'); await save(p); await done(p);
+  await expect.poll(async () => { const s = await stateOf(edit); return [s.rallies[0].march, s.enemies[0].march.castle]; }).toEqual([25, 25]);
+  await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() - 3000 });
+  const row = p.locator('[data-part=r-t2]'); await expect(row).toContainText('Enter march time', { timeout: 8000 });
+  await row.locator('button').click(); await save(p); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).enemies.find((l) => l.name === 'Orm').march).toEqual({ castle: 17 });
+  expect(p.errors).toEqual([]);
+});
+
+test('times need no colon: they fill in from the right, and tapping one replaces it', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board();
+  await p.goto(`/r/${edit}`); await leaders(p, true);
+  const box = p.locator('#ally-march');
+  for (const [keys, says] of [['3', '0:03'], ['37', '0:37'], ['120', '1:20'], ['1:20', '1:20'], ['0:37', '0:37'], ['045', '0:45']]) {
+    await box.fill(''); await box.pressSequentially(keys); await expect(box).toHaveValue(says);
+  }
+  for (const says of ['0:04', '']) { await box.press('Backspace'); await expect(box).toHaveValue(says); }
+  await box.pressSequentially('75'); await p.fill('#ally-name', 'Ashford'); await expect(box).toHaveValue('1:15');          // 75 seconds
+  await p.press('#ally-name', 'Enter');
+  await expect.poll(async () => (await stateOf(edit)).allies.map((l) => l.march.castle)).toEqual([75]);
+  await p.locator('.roll [data-act=edit]').first().click(); await p.locator('#e-castle').click();
+  await p.keyboard.type('41'); await expect(p.locator('#e-castle')).toHaveValue('0:41');
+  await p.locator('#sheet form button.primary').click(); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).allies.map((l) => l.march.castle)).toEqual([41]);
+  // a time of day fills in from the left
+  await tab(p, 'board'); await p.click('[data-act=plan]'); await p.click('[data-act=when][data-id=at]');
+  await p.fill('#at', ''); await p.locator('#at').pressSequentially('140530'); await expect(p.locator('#at')).toHaveValue('14:05:30');
+  expect(p.errors).toEqual([]);
+});
+
+test('they have only just set off: 0 left on the rally', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board();
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]'); await left(p, 'rally').fill('0'); await p.waitForTimeout(1800);
+  await expect(p.locator('.legs .flag')).toHaveCount(0); await expect(p.locator('[data-part=t-rally]')).toContainText('running now');
+  await save(p); await done(p);
+  await expect(p.locator('.rows')).toContainText('Enter march time');
+  expect(p.errors).toEqual([]);
+});
+
+test('changing the march while it counts down changes the full march, and the panel shows what gets saved', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(foe('Vex', 52)), full = p.locator('.legs .full');
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() - 5000 });
+  await p.goto(`/r/${edit}`);
+  const was = await landing(edit);
+  await p.locator('[data-part=r-t1] [data-act=adjust]').click(); await expect(full).toHaveText('Full march: 0:52');
+  for (const by of ['1', '1', '1', '-10']) await nudge(p, 'march', by);
+  await expect(full).toHaveText('Full march: 0:45');
+  await save(p); await done(p);
+  await expect.poll(async () => { const s = await stateOf(edit); return [s.enemies[0].march.castle, await landing(edit) - was]; }).toEqual([45, -7000]);
+  // while the rally is still waiting, the timer is the full march, so there's nothing more to say
+  await p.click('[data-act=spot]'); await left(p, 'march').fill('30'); await expect(full).toHaveCount(0);
+  expect(p.errors).toEqual([]);
+});
+
+test('typing a rally\u2019s time slowly never turns into a march time', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board();
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]');
+  await left(p, 'rally').pressSequentially('0:14', { delay: 700 }); const typed = Date.now() - 700;      // it waits after the last one too
+  await expect(p.locator('[data-part=t-rally]')).toContainText('running now');
+  await save(p); await done(p);
+  await expect.poll(async () => { const r = (await stateOf(edit)).rallies[0]; return r && r.march === null && Math.abs(r.open + 300e3 - (typed + 14e3)) < 500; }).toBe(true);
+  // emptying the box puts it back to how it was
+  await p.click('[data-act=spot]'); await left(p, 'rally').fill('12'); await shows(p, 'rally', /0:1\d/);
+  await left(p, 'rally').fill(''); await shows(p, 'rally', /5:00|4:5\d/);
+  expect(p.errors).toEqual([]);
+});
+
+test('an enemy who opened before is one tap in the panel, with their last march time', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(foe('Vex', 52), foe('Orm', 30));
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]'); await p.click('.names [data-id=Vex]');
+  await shows(p, 'march', '0:52'); await expect(p.locator('.lands')).not.toContainText('about');
+  await save(p); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => [r.name, r.march])).toEqual([['Vex', 52]]);
+  await p.click('[data-act=spot]'); await expect(p.locator('.names button')).toHaveText(['Orm']);        // Vex is out already
+  await p.fill('#foe-name', 'orm'); await shows(p, 'march', '0:30');                // typing a name we know is the same as tapping it
+  await save(p); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).enemies.map((l) => l.name)).toEqual(['Vex', 'Orm']);
+  expect(p.errors).toEqual([]);
+});
+
+test('correcting a rally on the board: nothing changes until you save, and Remove takes a mistake off', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 290e3 });
+  await p.goto(`/r/${edit}`);
+  const was = await landing(edit), open = () => p.locator('[data-part=r-t1] [data-act=adjust]').click();
+  await open();
+  for (const by of ['-1', '-1', '1']) await nudge(p, 'rally', by);
+  await p.waitForTimeout(500); expect(await landing(edit)).toBe(was);
+  await p.keyboard.press('Escape'); await done(p); expect(await landing(edit)).toBe(was);          // closing it changes nothing
+  await open(); await left(p, 'rally').fill('437'); const typed = Date.now(); await save(p); await done(p);
+  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (277 + 52) * 1000))).toBeLessThan(500);
+  await open(); await p.locator('.acts [data-act=cancel]').click(); await done(p);
+  await expect(p.locator('.rows')).toHaveCount(0);
+  await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toContainText('Vex');
+  expect(p.errors).toEqual([]);
+});
+
+test('two commanders track the same rally: naming the second one merges them', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 280e3 });
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]'); await save(p); await done(p);                                // put on the board without a name
+  await p.locator('.rows .foe', { hasText: 'Enemy 1' }).locator('button').click();
+  await p.fill('#foe-name', 'vex'); await p.press('#foe-name', 'Enter');
+  await expect(p.locator('#toast')).toContainText('already on the board'); await done(p);
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => r.id)).toEqual(['t1']);
+  expect(p.errors).toEqual([]);
+});
+
+test('you can tell a rally that is waiting from one that is on its way', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(foe('Vex', 52), foe('Orm', 40));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 2500 }, { type: 'track', id: 't2', target: 'castle', leader: 'Orm', leaves: Date.now() + 90e3 });
+  await p.goto(`/r/${edit}`);
+  await expect(p.locator('[data-part=r-t1]')).toContainText('Waiting');
+  expect(await off(p, 't1')).toContain('waits');
+  await expect(p.locator('[data-part=r-t1]')).toContainText('On the way', { timeout: 5000 });
+  expect(await off(p, 't1')).toContain('off');
+  await expect(p.locator('[data-part=r-t2]')).toContainText('Waiting');
+});
+
+test('from the board: call the group you called last in two taps, undo it, and copy when enemies hit', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), w = await visitor(browser, { viewport: phone }), { edit, view } = await board({ type: 'group', id: 'g2', name: 'Second' }, ally('Ashford', 40, { group: 'g2' }), ally('Brannoc', 30, { group: 'g2' }), ally('Celeste', 20), foe('Vex', 52), foe('Orm', 30));
+  await p.goto(`/r/${edit}`); await w.goto(`/r/${view}`);
+  await p.click('[data-act=plan]'); await p.click('[data-act=pickGroup][data-id=g2]'); await p.click('[data-act=call]'); await done(p);
+  await expect(p.locator('#toast')).toContainText('Second copied');
+  expect(await chat(p)).toMatch(/^Castle rally, Second\. Open at \(UTC\):\n\S+ Ashford\n\S+ Brannoc\nLands \S+$/);
+  await expect(p.locator('.crew')).toContainText('Brannoc');                                     // unfolded for whoever called it
+  await expect(w.locator('.crew')).toContainText('Brannoc', { timeout: 8000 });                  // and for the leaders watching
+  await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toHaveCount(0);
+  await call(p); await expect(p.locator('#toast')).toContainText('Second copied');               // still the one that's picked
+  await change(edit, ...['Vex', 'Orm'].map((n) => ({ type: 'track', id: `t${n}`, target: 'castle', leader: n, leaves: Date.now() + 200e3 })));
+  await expect(p.locator('.rows')).toContainText('Orm', { timeout: 8000 });
+  await expect(p.locator('.quick button')).toHaveText(['Call a rally', 'Enemy opened']);         // always the same two
+  await p.click('.field [data-act=copyEta]');
+  expect(await chat(p)).toMatch(/^Enemy rallies on the castle\. They hit at \(UTC\):\n\S+ Orm\n\S+ Vex$/);
+  await w.locator('[data-act=copyEta]').click({ timeout: 8000 });                                // watchers can copy them too
+  await expect.poll(() => chat(w)).toContain('Vex');
+  await expect(w.locator('.quick, #nav, [data-act=adjust]')).toHaveCount(0);
+  for (const x of [p, w]) expect(x.errors).toEqual([]);
+});
+
+test('calling a group from the board leaves alone anyone who already has a rally out', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 30), ally('Celeste', 20));
+  await change(edit, { type: 'call', id: 'c1', target: 'castle', group: 'g1', leaders: ['Ashford'], mode: 'open', at: Date.now() + 5000 });
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=plan]'); await expect(p.locator('[data-act=pickGroup]')).toHaveText(/Group 1\s*2/);
+  await p.click('[data-act=call]');
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => r.leader)).toEqual(['Ashford', 'Brannoc', 'Celeste']);
+});
+
+test('moving leaders: tap and pick, or drag', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board({ type: 'group', id: 'g2', name: 'Second' }, ...['Ashford', 'Brannoc', 'Celeste', 'Dunmore'].map((n, i) => ally(n, 20 + i)));
+  const groups = async () => (await stateOf(edit)).allies.map((l) => l.group);
+  await p.goto(`/r/${edit}`);
+  await leaders(p);
+  for (const n of ['Ashford', 'Brannoc']) await p.click(`[data-act=sel][data-id=${n}]`);
+  await p.click('[data-act=move][data-id=g2]');
+  await expect.poll(groups).toEqual(['g2', 'g2', 'g1', 'g1']);
+  await expect(p.locator('[data-act=move]')).toHaveCount(0);
+  await expect(p.locator('[data-who=Celeste] .grip')).toBeVisible();
+  await p.locator('[data-who=Celeste]').dragTo(p.locator('[data-drop=g2]'));
+  await expect.poll(groups).toEqual(['g2', 'g2', 'g2', 'g1']);
+  await p.click('[data-act=sel][data-id=Ashford]'); await p.click('[data-act=moveNew]');
+  await expect(p.locator('.box').nth(2)).toContainText('Group 3');
+  await expect(p.locator('.box').nth(2)).toContainText('Ashford');
+  await p.click('[data-act=sel][data-id=Brannoc]'); await p.click('[data-act=unsel]'); await expect(p.locator('[data-act=move]')).toHaveCount(0);
+  expect(p.errors).toEqual([]);
+});
+
+test('planning a call: tick a group, leave one out, add another, and it goes back to the board', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board({ type: 'group', id: 'g2', name: 'Second' }, ally('Ashford', 40), ally('Brannoc', 30), ally('Celeste', 20, { group: 'g2' }), ally('Dunmore', 50, { group: null }));
+  const own = (n) => p.locator(`[data-act=own][data-id=${n}]`);
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=plan]');
+  await p.click('[data-act=pickGroup][data-id=g1]'); await expect(p.locator('[data-act=call]')).toBeDisabled();      // it was picked already, so that lets go of it
+  await p.click('[data-act=pickGroup][data-id=g1]'); await expect(own('Brannoc')).toContainText('10 s later');
+  await own('Brannoc').click(); await own('Celeste').click(); await own('Dunmore').click();
+  await expect(own('Dunmore')).toContainText('opens first'); await expect(own('Celeste')).toContainText('30 s later');
+  await p.click('[data-act=call]'); await done(p);
+  await expect(p.locator('#toast')).toContainText('Copied. Paste it in chat.');
+  expect(await chat(p)).toMatch(/^Castle rally\. Open at \(UTC\):\n\S+ Dunmore\n\S+ Ashford\n\S+ Celeste\nLands \S+$/);
+  await expect(p.locator('.rows .line').first()).toContainText('Dunmore +2');
+  const s = await stateOf(edit);
+  expect([s.groups.length, s.allies[2].group]).toEqual([2, 'g2']);                               // nobody was moved, and no group was made
+  // cancelling leaves nothing behind
+  await p.click('[data-act=plan]'); await own('Brannoc').click(); await p.locator('.go [data-act=close]').click(); await done(p);
+  await p.click('[data-act=plan]'); await expect(own('Dunmore')).toHaveAttribute('aria-pressed', 'false');
+  await p.keyboard.press('Escape'); await done(p);
+  expect((await stateOf(edit)).rallies.length).toBe(3);
+  expect(p.errors).toEqual([]);
+});
+
+test('a leader whose rally is out is left out of the group, and calling them anyway can be undone', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 30));
+  await change(edit, { type: 'call', id: 'c1', target: 'castle', group: 'g1', leaders: ['Ashford'], mode: 'open', at: Date.now() + 3000 });
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=plan]');
+  const ash = p.locator('[data-act=own][data-id=Ashford]');
+  await expect(ash).toHaveAttribute('aria-pressed', 'false'); await expect(ash).toContainText('out until');
+  await ash.click(); await expect(p.locator('.go .note')).toContainText('Ashford’s rally that’s already out will come off the board.');
+  await p.click('[data-act=call]');
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => r.call === 'c1')).toEqual([false, false]);
+  await p.click('[data-act=undo]');
+  await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => r.id)).toEqual(['c1-0']);
+  expect(p.errors).toEqual([]);
+});
+
+test('someone can’t make it: take them out of the call, and the times under it are ready to copy', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 30), ally('Celeste', 20));
+  await p.goto(`/r/${edit}`);
+  await call(p); await expect(p.locator('#toast')).toContainText('copied'); const before = await chat(p);
+  await p.locator('.crew button').filter({ hasText: 'Brannoc' }).click(); await expect(p.locator('[data-act=drop]')).toHaveText('Take out'); await p.click('[data-act=drop]'); await done(p);
+  await expect(p.locator('#toast')).toContainText('Brannoc is out of the call'); expect(await chat(p)).toBe(before);      // it copies only when asked
+  await p.locator('.call [data-act=recopy]').click();
+  await expect.poll(() => chat(p)).toBe(before.split('\n').filter((l) => !l.includes('Brannoc')).join('\n'));      // nobody else's time changed
+  await expect(p.locator('.crew')).not.toContainText('Brannoc');
+  // the whole call, with something to tell the leaders
+  await p.locator('.call [data-act=cancel]').click(); await p.click('[data-act=sayOff]');
+  await expect.poll(() => chat(p)).toBe('Group 1: the castle rally is cancelled. Don\u2019t open.');
+  expect(p.errors).toEqual([]);
+});
+
+test('panels slide up, and back down when they close', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(ally('Ashford', 40));
+  await p.goto(`/r/${edit}`);
+  const moving = () => p.evaluate(() => document.getElementById('sheet').getAnimations().length);
+  await p.click('[data-act=plan]'); expect(await moving()).toBe(1);
+  await expect.poll(moving).toBe(0);
+  await p.locator('.go [data-act=close]').click(); expect(await moving()).toBe(1); await done(p);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.click('[data-act=plan]'); expect(await moving()).toBe(0);
+  await p.locator('.go [data-act=close]').click(); await done(p);
+});
+
+test('a time that makes no sense says so and can’t be saved', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 290e3 });
+  await p.goto(`/r/${edit}`);
+  const was = await landing(edit);
+  await p.locator('[data-part=r-t1] [data-act=adjust]').click();
+  for (const bad of ['475', '530', '1234']) {
+    await left(p, 'rally').fill(bad); await save(p);
+    await expect(p.locator('.legs .flag')).toBeVisible(); await expect(p.locator('#sheet')).toBeVisible();
+  }
+  await left(p, 'rally').fill('460'); await expect(p.locator('.legs .flag')).toHaveCount(0);             // still typing, so no nagging yet
+  await expect(p.locator('.legs .flag')).toBeVisible({ timeout: 4000 });
+  expect(await landing(edit)).toBe(was);
+  await left(p, 'rally').fill(''); await left(p, 'rally').pressSequentially('215', { delay: 60 }); const typed = Date.now();
+  await shows(p, 'rally', /2:1\d/); await save(p); await done(p);
+  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (135 + 52) * 1000))).toBeLessThan(500);
+  expect(p.errors).toEqual([]);
+});
+
+test('spotted late: once they are marching, the time left gives their march time, and it is remembered', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(foe('Vex', 90));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'x1', name: 'Orm', leaves: Date.now() - 20000 }, { type: 'track', id: 't2', target: 'castle', leader: 'Vex', leaves: Date.now() - 20000 });
+  const of = async (n) => { const s = await stateOf(edit); return [s.rallies.find((r) => r.name === n).march, s.enemies.find((l) => l.name === n).march.castle]; };
+  await p.goto(`/r/${edit}`);
+  await expect(p.locator('[data-part=r-t1]')).toContainText('set off');
+  await p.locator('[data-part=r-t1] [data-act=adjust]').click(); await left(p, 'march').fill('41'); await save(p); await done(p);
+  await expect.poll(async () => { const [a, b] = await of('Orm'); return a === b && a >= 60 && a <= 66; }).toBe(true);
+  await expect(p.locator('.askfor')).toHaveCount(0);                                             // answered, so it's a row like any other
+  await p.locator('[data-part=r-t2] [data-act=adjust]').click(); await left(p, 'march').fill('30'); await save(p);     // Vex teleported, so it's shorter now
+  await expect.poll(async () => { const [a, b] = await of('Vex'); return a === b && a >= 49 && a <= 58; }).toBe(true);
+  expect(p.errors).toEqual([]);
+});
+
+test('with towers on, each target is a tab: you launch on the one you are looking at and see the next hit on the others', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(ally('Ashford', 40, { march: { castle: 40, north: 55 } }), foe('Vex', 50));
+  await p.goto(`/r/${edit}`);
+  await expect(p.locator('.targets')).toHaveCount(0);
+  await settings(p); await p.locator('[data-act=towers]').click(); await tab(p, 'board');
+  await p.click('.targets [data-id=north]');
+  await p.click('[data-act=spot]');
+  await expect(p.locator('#sheet')).toContainText('North Tower');                                // no need to ask which one
+  await p.fill('#foe-name', 'Orm'); await left(p, 'march').fill('33'); await save(p); await done(p);
+  await expect.poll(async () => { const s = await stateOf(edit); const o = s.enemies.find((l) => l.name === 'Orm'); return [s.rallies[0].target, o.march]; }).toEqual(['north', { north: 33 }]);
+  await call(p); await expect.poll(() => chat(p)).toContain('North Tower rally');
+  await expect(p.locator('.targets button > span')).toHaveText(['Castle', 'North Tower', 'East Tower', 'South Tower', 'West Tower']);
+  for (const el of await p.locator('.targets button > span').all()) expect(await el.evaluate((x) => x.scrollWidth <= x.parentElement.clientWidth)).toBe(true);        // none of the names spill over
+  await p.click('.targets [data-id=castle]');
+  await expect(p.locator('.rows')).toHaveCount(0);
+  await expect(p.locator('.targets [data-id=north]')).toContainText('+1');                       // still in sight from here
+  await p.click('[data-act=spot]'); await p.click('.names [data-id=Vex]'); await save(p); await expect(p.locator('.rows')).toContainText('Vex');
+  expect(p.errors).toEqual([]);
+});
+
+test('a rally you just added is brought into view, and the castle panel keeps its heading', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: { width: 390, height: 640 } }), { edit } = await board(...['A', 'B', 'C', 'D', 'E'].map((n, i) => foe(n, 20 + i)));
+  await change(edit, ...['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ type: 'track', id: `t${n}`, target: 'castle', leader: n, leaves: Date.now() + 100e3 + i * 9e3 })));
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=spot]'); await save(p); await done(p);
+  await expect(p.locator('.rows > li').last()).toBeInViewport({ ratio: 0.9 });
+  expect(await p.locator('.field').evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('phones have a tab for the board, the leaders and the settings', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(ally('Ashford', 40));
+  await p.goto(`/r/${edit}`);
+  await expect(p.locator('#nav button')).toHaveText(['Board', 'Leaders', 'Settings']);
+  await tab(p, 'settings'); await expect(p.locator('[data-act=towers]')).toBeVisible(); await expect(p.locator('.linkbox')).toHaveCount(2);
+  await tab(p, 'leaders'); await expect(p.locator('.roll')).toContainText('Ashford'); await expect(p.locator('[data-act=towers]')).toHaveCount(0);
+  await tab(p, 'board'); await expect(p.locator('.quick')).toBeVisible();
+});
+
+test('the settings decide which delays a call offers, for everyone on the board', async ({ browser }) => {
+  const [p, q] = [await visitor(browser, { viewport: phone }), await visitor(browser, { viewport: { width: 360, height: 740 } })], { edit } = await board(ally('Ashford', 40));
+  const when = (x) => x.locator('#sheet [data-act=when]');
+  await p.goto(`/r/${edit}`); await q.goto(`/r/${edit}`);
+  await p.click('[data-act=plan]'); await expect(when(p)).toHaveText(['In 15 s', 'In 30 s', 'At a time']); await p.keyboard.press('Escape'); await done(p);
+  await settings(p); for (const x of [15, 45]) await p.click(`[data-act=delay][data-secs="${x}"]`);
+  await tab(p, 'board'); await p.click('[data-act=plan]'); await expect(when(p)).toHaveText(['In 30 s', 'In 45 s', 'At a time']);
+  await expect(when(p).first()).toHaveAttribute('aria-pressed', 'true');                         // 15 was picked before, and it's gone
+  await when(p).nth(1).click(); await p.click('[data-act=call]'); await done(p);
+  const r = (await stateOf(edit)).rallies[0]; expect(Math.abs(r.open - Date.now() - 45e3)).toBeLessThan(2500);
+  await settings(p); for (const x of [15, 20, 60]) await p.click(`[data-act=delay][data-secs="${x}"]`);
+  await expect.poll(async () => (await stateOf(edit)).delays).toEqual([15, 20, 30, 45, 60]);
+  await q.reload(); await q.click('[data-act=plan]'); await expect(when(q)).toHaveText(['15 s', '20 s', '30 s', '45 s', '60 s', 'At a time']); await flat(q);
+  for (const b of await when(q).all()) expect(await b.evaluate((x) => x.scrollWidth <= x.clientWidth + 1)).toBe(true);       // all six fit on a small phone
+  for (const x of [p, q]) expect(x.errors).toEqual([]);
+});
+
+test('every page has a way back to the other tools', async ({ browser }) => {
+  const p = await visitor(browser), { edit, view } = await board();
+  for (const to of [`/r/${edit}`, `/r/${view}`, '/rallies/']) { await p.goto(to); await expect(p.locator('#bar a[href="/"]')).toBeVisible(); }
+});
+
+test('a form keeps what you picked while the board changes behind it', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board({ type: 'group', id: 'g2', name: 'Second' }, ally('Ashford', 40));
+  await p.goto(`/r/${edit}`);
+  await leaders(p); await p.locator('.roll [data-act=edit]').first().click();
+  await p.fill('#e-castle', '1:05'); await p.selectOption('#e-group', 'g2');
+  await change(edit, ally('Brannoc', 30));
+  await expect(p.locator('.box').first()).toContainText('Brannoc', { timeout: 8000 });
+  await expect(p.locator('#e-group')).toHaveValue('g2');
+  await p.locator('#sheet form button.primary').click();
+  await expect.poll(async () => { const l = (await stateOf(edit)).allies[0]; return [l.group, l.march.castle]; }).toEqual(['g2', 65]);
+});
+
+test('two commanders: each sees what the other does, and neither loses their place', async ({ browser }) => {
+  const { edit, view } = await board(ally('Ashford', 40), ally('Brannoc', 30), foe('Vex', 50));
+  const [a, b, w] = [await visitor(browser), await visitor(browser, { viewport: phone }), await visitor(browser, { viewport: phone })];
+  await a.goto(`/r/${edit}`); await b.goto(`/r/${edit}`); await w.goto(`/r/${view}`);
+  await tab(b, 'leaders'); await b.click('[data-act=roster][data-id=enemy]');
+  await b.fill('#enemy-name', 'Half typed');
+  await call(a);
+  await expect(w.locator('.rows')).toContainText('Ashford', { timeout: 8000 });
+  await change(edit, foe('Orm', 20));
+  await expect(b.locator('.foes')).toContainText('Orm', { timeout: 8000 });
+  await expect(b.locator('#enemy-name')).toHaveValue('Half typed');
+  await expect(w.locator('[data-act=plan],[data-act=spot],[data-act=adjust],[data-act=cancel],[data-act=share]')).toHaveCount(0);       // watching only
+  for (const p of [a, b, w]) expect(p.errors).toEqual([]);
+});
+
+test('cancel and undo', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 30));
+  await change(edit, { type: 'call', id: 'c1', target: 'castle', group: 'g1', leaders: ['Ashford', 'Brannoc'], mode: 'open', at: Date.now() + 20000 });
+  await p.goto(`/r/${edit}`);
+  await p.click('.call .line'); await p.locator('[data-act=cancel]').first().click();
+  await expect(p.locator('.rows')).toHaveCount(0);
+  await p.click('[data-act=undo]');
+  await expect(p.locator('.rows')).toContainText('Brannoc');
+  await expect.poll(async () => (await (await fetch(`http://127.0.0.1:4174/api/rallies/b/${edit}`)).json()).state.rallies.length).toBe(2);
+});
+
+test('landing at a set time, sitting a leader out, and a time that is too soon', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40), ally('Brannoc', 30), ally('Newcomer', 10, { march: {} }));
+  await p.goto(`/r/${edit}`);
+  await p.click('[data-act=plan]');
+  await expect(p.locator('.opts [data-id=Newcomer]')).toContainText('add a march time');
+  await p.click('[data-act=when][data-id=at]'); await p.click('[data-act=mode][data-id=land]');
+  const soon = new Date(Date.now() + 200e3).toISOString().slice(11, 19);
+  await p.fill('#at', soon);
+  await expect(p.locator('[data-act=call]')).toBeDisabled();
+  await expect(p.locator('.go')).toContainText('too soon');
+  const land = new Date(Date.now() + 600e3).toISOString().slice(11, 19);
+  await p.fill('#at', land.replace(/:/g, ''));                                                   // digits are enough
+  await p.click('[data-act=own][data-id=Ashford]');
+  await p.click('[data-act=call]');
+  await expect.poll(() => chat(p)).toContain(`Lands ${land}`);
+  expect(await chat(p)).not.toContain('Ashford');
+});
+
+test('changes made offline show at once and are sent when the connection is back', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40));
+  await p.goto(`/r/${edit}`);
+  await leaders(p, true);
+  await p.context().setOffline(true);
+  await p.fill('#ally-name', 'Offline'); await p.fill('#ally-march', '33'); await p.press('#ally-march', 'Enter');
+  await expect(p.locator('.roll').first()).toContainText('Offline');
+  await expect(p.locator('.status').first()).toContainText('Offline');
+  await p.context().setOffline(false);
+  await expect.poll(async () => (await (await fetch(`http://127.0.0.1:4174/api/rallies/b/${edit}`)).json()).state.allies.map((l) => l.name), { timeout: 15000 }).toEqual(['Ashford', 'Offline']);
+  await expect(p.locator('.status').first()).not.toContainText('Offline');
+});
+
+test('a phone whose clock is wrong still shows the right time and calls at the right time', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40));
+  await p.addInitScript(() => { const real = Date.now; Date.now = () => real() - 97_000; });       // a minute and a half slow
+  await p.goto(`/r/${edit}`);
+  await expect.poll(async () => { const d = Math.abs(await clockOf(p) - secs(new Date().toISOString().slice(11, 19))); return Math.min(d, 86400 - d); }).toBeLessThanOrEqual(1);
+  await call(p, '30');
+  await expect.poll(async () => { const r = (await (await fetch(`http://127.0.0.1:4174/api/rallies/b/${edit}`)).json()).state.rallies[0]; return r && Math.round((r.open - Date.now()) / 1000); }).toBeGreaterThan(26);
+});
+
+test('replacing the commander link keeps this page working and says the old one is dead', async ({ browser }) => {
+  const [p, old] = [await visitor(browser), await visitor(browser)], { edit } = await board(ally('Ashford', 40));
+  await p.goto(`/r/${edit}`); await old.goto(`/r/${edit}`);
+  await settings(p);
+  await p.click('[data-act=replace][data-id=edit]'); await p.click('[data-act=replace][data-id=edit]');
+  await expect(p).not.toHaveURL(new RegExp(edit));
+  await expect(old.locator('h1')).toHaveText('This link stopped working', { timeout: 8000 });
+  await p.click('[data-act=roster][data-id=ally]'); await leaders(p, true);
+  await p.fill('#ally-name', 'After'); await p.press('#ally-name', 'Enter');
+  await p.reload();
+  await expect(p.locator('.roll').first()).toContainText('After');
+});
+
+test('replacing the commander link survives this page asking for the board on the old link meanwhile', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40));
+  await p.goto(`/r/${edit}`);
+  // the server has already swapped the link, but the answer takes five seconds to get here
+  await p.route('**/links', async (route) => { const res = await route.fetch(); await new Promise((r) => setTimeout(r, 5000)); await route.fulfill({ response: res }); });
+  await settings(p);
+  await p.click('[data-act=replace][data-id=edit]'); await p.click('[data-act=replace][data-id=edit]');
+  await expect(p).not.toHaveURL(new RegExp(edit), { timeout: 9000 });
+  await p.click('[data-act=roster][data-id=ally]'); await leaders(p, true);
+  await p.fill('#ally-name', 'After'); await p.press('#ally-name', 'Enter');
+  await expect.poll(async () => (await stateOf(new URL(p.url()).pathname.slice(3))).allies.length).toBe(2);
+  expect(p.errors).toEqual([]);
+});
+
+test('a board that fails to load keeps trying', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40));
+  await p.route('**/api/rallies/**', (route) => route.abort());
+  await p.goto(`/r/${edit}`);
+  await expect(p.locator('h1')).toHaveText('The board didn\u2019t load');
+  await p.unroute('**/api/rallies/**');
+  await expect(p.locator('h1')).toHaveText('Test board', { timeout: 8000 });
+});
+
+test('on a phone the clock is always in sight and nothing scrolls sideways', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }), long = 'Wwwwwwwwwwww Mmmmmmmmmmm';
+  const { edit } = await board({ type: 'towers', on: true }, ally(long, 40, { march: { castle: 40, north: 700 } }), ...['B', 'C', 'D'].map((n, i) => ally(n, 20 + i)), foe('Vex', 50), foe(`${long.slice(1)}`, 60), foe('Orm', 10), foe('Ulf', 5), foe('Zed', 25));
+  await change(edit, { type: 'call', id: 'c1', target: 'castle', group: 'g1', leaders: [idOf(long), 'B', 'C', 'D'], mode: 'open', at: Date.now() + 9000 }, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 4000 },
+    { type: 'track', id: 't2', target: 'castle', leader: idOf(long.slice(1)), leaves: Date.now() + 290e3 }, { type: 'track', id: 't3', target: 'castle', leader: 'Orm', leaves: Date.now() + 60e3 }, { type: 'track', id: 't4', target: 'castle', leader: 'Ulf', leaves: Date.now() + 1000 });
+  await p.goto(`/r/${edit}`);
+  const check = async () => { await flat(p); expect(await clockInSight(p)).toBe(true); };
+  await expect(p.locator('.rows')).toBeVisible(); await check();
+  await p.locator('.rows [data-act=adjust]').first().click(); await check(); await p.keyboard.press('Escape');
+  await done(p);
+  await p.click('[data-act=plan]'); await check(); await p.click('[data-act=when][data-id=at]'); await check(); await p.locator('[data-act=own]').first().click(); await check();
+  await p.keyboard.press('Escape'); await done(p);
+  await p.click('[data-act=spot]'); await check(); await p.locator('.names button').first().click(); await check(); await save(p); await done(p); await check();
+  await tab(p, 'leaders'); await p.click('[data-act=adding]'); await check(); await p.locator('[data-act=sel]').first().click(); await check();
+  await p.evaluate(() => scrollTo(0, 1e5)); await check();
+  await p.locator('.roll [data-act=edit]').first().click(); await check(); await p.keyboard.press('Escape'); await done(p);
+  await p.click('[data-act=roster][data-id=enemy]'); await check();
+  await tab(p, 'settings'); await check();
+  await tab(p, 'board'); await p.click('[data-act=watch][data-id=north]'); await check();
+  expect(p.errors).toEqual([]);
+});

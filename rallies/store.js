@@ -1,0 +1,162 @@
+// Where a board lives. remote() keeps a page in step with the server; example() is a board that only exists on this page.
+// Both have: state, version, role, links, status, send(op), replaceLink(which), and call onchange() when something moved.
+
+import { apply, OpError } from './core.js';
+
+/* ---------- the clock: this device's, corrected to the server's ---------- */
+
+let skew = 0, samples = [];
+export const clock = () => Math.round(Date.now() + skew);
+export const clockOff = () => skew;
+function sample(sent, now) {
+  const back = Date.now(), trip = back - sent;
+  if (trip < 0 || trip > 5000) return;                      // the device's own clock was just changed
+  samples = [...samples, { trip, off: now - (sent + trip / 2), at: back }].filter((s) => back - s.at < 10 * 60e3).slice(-12);
+  skew = samples.reduce((a, b) => (b.trip < a.trip ? b : a)).off;       // the quickest answer is the closest to the truth
+}
+export async function checkClock(times) {
+  for (let i = 0; i < times; i++) {
+    const sent = Date.now();
+    try { const r = await fetch('/api/rallies/time', { cache: 'no-store' }); if (r.ok) sample(sent, (await r.json()).now); } catch { return; }
+  }
+}
+
+/* ---------- asking the server ---------- */
+
+export async function api(method, path, body) {
+  let r, j = null;
+  try {
+    r = await fetch(`/api/rallies/${path}`, { method, cache: 'no-store', credentials: 'same-origin', headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+    j = await r.json();
+  } catch { /* offline, or no server behind this page */ }
+  if (r && r.ok && j) return j;
+  throw Object.assign(new Error((j && j.message) || (r ? 'The server didn\u2019t answer properly. Try again in a minute.' : 'You seem to be offline. Check your connection.')), { status: r ? r.status : 0, said: !!(j && j.message) });
+}
+
+/* ---------- a shared board ---------- */
+
+const POLL = 3000, POLL_LIVE = 60000, BEAT = 20000;
+
+export async function remote(code, { onchange, onlost }) {
+  const first = await api('GET', `b/${code}`);
+  let base = first.state, version = first.version, waiting = [], sending = false, ws = null, up = false, offline = false, tries = 0, over = false, pollTimer, swapping = false;
+  const store = {
+    code, role: first.role, links: first.links, state: base,
+    get status() { return offline ? 'offline' : up ? 'live' : first.live ? 'joining' : 'slow'; },
+    get unsent() { return waiting.length; },
+    // Shows the change right away and sends it. failed(message) runs if the server refuses it.
+    send(op, failed) {
+      apply(store.state, op, clock());                      // throws an OpError with what's wrong
+      waiting.push({ op, failed }); redo(); flush();
+    },
+    async replaceLink(which) {
+      swapping = true;                                      // the old link stops working before we hear what the new one is
+      try {
+        const { links } = await api('POST', `b/${code}/links`, { which });
+        store.links = links;
+        if (which === 'edit') code = store.code = links.edit;
+        return links;
+      } finally { swapping = false; look(); }
+    },
+  };
+  function redo() {
+    let s = base;
+    for (const w of waiting) try { s = apply(s, w.op, clock()); } catch { /* the server will say no, too */ }
+    store.state = s; onchange();
+  }
+  function take(j) {
+    if (j.now && !j.same && j.version < version) return;
+    if (j.state && j.version >= version) { base = j.state; version = j.version; redo(); }
+  }
+  const reach = (ok) => { if (offline === ok) { offline = !ok; onchange(); } };
+
+  async function flush() {
+    if (sending || !waiting.length) return;
+    sending = true;
+    while (waiting.length) {
+      const w = waiting[0], asked = code;
+      try {
+        const j = await api('POST', `b/${code}/ops`, { ops: [w.op] });
+        waiting.shift(); tries = 0; reach(true); take(j);
+      } catch (e) {
+        if (e.status === 0 || e.status >= 500 || e.status === 429) {               // every change can safely be sent twice
+          reach(false); await new Promise((r) => setTimeout(r, Math.min(5000, 600 * 2 ** tries++)));
+          continue;
+        }
+        if (e.status === 404 && (swapping || asked !== code)) { await new Promise((r) => setTimeout(r, 300)); continue; }     // it went out on the link we just replaced
+        waiting.shift(); redo();
+        if (e.status === 404 || e.status === 403) { waiting = []; lost(e); break; }
+        if (w.failed) w.failed(e.message);
+      }
+    }
+    sending = false;
+  }
+  function lost(e) { if (over) return; over = true; clearTimeout(pollTimer); if (ws) ws.close(); onlost(e); }
+
+  async function look() {
+    clearTimeout(pollTimer);
+    if (over) return;
+    const asked = code;
+    if (!document.hidden) {
+      try { take(await api('GET', `b/${code}?v=${version}`)); reach(true); } catch (e) {
+        if (e.status !== 404 || !e.said) reach(false); else if (!swapping && asked === code) return lost(e);
+      }
+    }
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(look, up ? POLL_LIVE : POLL);
+  }
+
+  let probe = () => {};
+  function join(wait = 1000) {
+    if (over || !first.live) return;
+    const mine = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rallies/b/${code}/live`);
+    let heard = Date.now(), beat;
+    // Phones can take minutes to notice a dead connection, so it's dropped as soon as it stops answering.
+    const gone = () => {
+      if (ws !== mine) return;
+      ws = null; clearInterval(beat); mine.close();
+      if (over) return;
+      if (up) { up = false; onchange(); look(); }
+      setTimeout(() => join(Math.min(15000, wait * 2)), wait);
+    };
+    const ping = () => { const asked = Date.now(); if (mine.readyState === 1) { mine.send('ping'); setTimeout(() => { if (heard < asked) gone(); }, 5000); } };
+    mine.onopen = () => { up = true; wait = 1000; onchange(); look(); beat = setInterval(ping, BEAT); };     // look: something may have changed while we were joining
+    mine.onmessage = (e) => {
+      heard = Date.now();
+      if (e.data === 'rejoin') return gone();               // a link was replaced; ours may be the one that no longer works
+      if (e.data !== 'pong') try { take(JSON.parse(e.data)); } catch { /* the next look will catch up */ }
+    };
+    mine.onclose = gone;
+    probe = ping;
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) { look(); probe(); checkClock(3); } });
+  window.addEventListener('online', () => { if (!over) look(); });
+  setInterval(() => { if (!document.hidden && !over) checkClock(1); }, 120e3);
+  await checkClock(4);
+  pollTimer = setTimeout(look, POLL); join();
+  return store;
+}
+
+/* ---------- an example board, for trying things out ---------- */
+
+export function example({ onchange }) {
+  let n = 0;
+  const now = clock(), id = () => `x${++n}`;
+  let state = { title: 'Example board', towers: false, groups: [{ id: 'g1', name: 'Main' }, { id: 'g2', name: 'Second wave' }], allies: [], enemies: [], rallies: [] };
+  const run = (op) => { state = apply(state, op, clock()); };
+  for (const [name, castle, north, group] of [['Ashford', 38, 52, 'g1'], ['Brannoc', 45, 41, 'g1'], ['Celeste', 31, 47, 'g1'], ['Dunmore', 52, 36, 'g1'], ['Elowen', 29, 44, 'g2'], ['Fenwick', 41, 39, 'g2'], ['Gideon', 36, 58, null]])
+    run({ type: 'leader', side: 'ally', id: id(), name, march: { castle, north }, group });
+  for (const [name, castle, north] of [['Garrick', 34, 48], ['Hollis', 47, 33], ['Ironwood', 40, 55], ['Jarrah', 58, 37]]) run({ type: 'leader', side: 'enemy', id: id(), name, march: { castle, north } });
+  const [a, b, c, d] = state.allies.map((l) => l.id);
+  run({ type: 'call', id: id(), target: 'castle', group: 'g1', leaders: [a, b, c, d], mode: 'open', at: now + 5000 });
+  state.rallies.forEach((r) => { r.open -= 180e3; });       // called three minutes ago
+  run({ type: 'track', id: id(), target: 'castle', leader: state.enemies[0].id, leaves: Math.round(now + 41e3) });
+  run({ type: 'track', id: id(), target: 'castle', leader: state.enemies[1].id, leaves: Math.round(now + 172e3) });
+  const store = {
+    code: null, role: 'edit', links: null, status: 'example', unsent: 0, state,
+    send(op) { state = apply(state, op, clock()); store.state = state; onchange(); },
+  };
+  return store;
+}
+export { OpError };

@@ -1,11 +1,11 @@
 {
   "name": "kingshot-bear-trap",
   "private": true,
-  "description": "Tools for Kingshot: Bear Trap March Planner and KvK Buffs Planner",
+  "description": "Tools for Kingshot: Bear Trap March Planner, KvK Buffs Planner and KvK Rally Command",
   "scripts": {
     "test": "playwright test",
-    "build": "rm -rf public && mkdir public && cp -r index.html _redirects bear-trap buffs public/",
-    "dev": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --local && wrangler pages dev",
+    "build": "rm -rf public && mkdir public && cp -r index.html _redirects bear-trap buffs rallies public/",
+    "dev": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --local && wrangler pages dev -c wrangler.jsonc -c live/wrangler.jsonc --do LIVE=RallyLive@kingshot-live",
     "deploy": "npm run build && wrangler d1 migrations apply kingshot-bear-trap --remote && wrangler pages deploy"
   },
   "devDependencies": {

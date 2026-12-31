@@ -12,9 +12,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  // WITH_LIVE "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "RallyLive", "script_name": "kingshot-live" }] },
   "vars": {
     "DISCORD_CLIENT_ID": "REPLACE_WITH_DISCORD_CLIENT_ID"
   }
+  // The deploy workflow turns on the WITH_LIVE line once the Worker in live/ is published; without it, Rally Command boards
+  // refresh every few seconds instead.
   // The deploy workflow fills in database_id and DISCORD_CLIENT_ID from the repository's secrets, so neither is committed.
   // Secrets on the Pages project (set by the workflow): DISCORD_CLIENT_SECRET, SESSION_SECRET, ADMIN_DISCORD_IDS
 }

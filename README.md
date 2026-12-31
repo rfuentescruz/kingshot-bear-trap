@@ -5,8 +5,9 @@
 | `/` | Home page |
 | `/bear-trap/` | [Bear Trap March Planner](#bear-trap-march-planner) |
 | `/buffs/` | [KvK Buffs Planner](#kvk-buffs-planner) |
+| `/rallies/` | [KvK Rally Command](#kvk-rally-command) |
 
-Hosting and tests are at the end. They cover both tools.
+Hosting and tests are at the end. They cover every tool.
 
 # KvK Buffs Planner
 
@@ -59,6 +60,46 @@ When the King moves or cancels players after publishing, they see the change on 
 **Data.** The kingdom keeps its King, officers and roster. Links, PINs, answers, notes and schedules belong to one KvK, so the next one starts clean. Passwords, PINs, one-time codes and visitors' IP addresses are only stored as keyed hashes.
 
 Code: `buffs/` (pages), `lib/buffs.js` (API), `lib/schedule.js` (matching), `migrations/0002_buffs.sql` to `0004_schedule_changes.sql`.
+
+# KvK Rally Command
+
+Rally leaders in the Castle Battle hit hardest when they all land in the same second. This tool works out when each one has to open, tracks enemy rallies the same way, and shows everything that's on its way on one shared board. It lives at `/rallies/`.
+
+**Boards and links.** Anyone can make a board. There's no sign-in. A board has two links, both `/r/CODE`:
+
+| Link | What it can do |
+|---|---|
+| Commander | Call rallies, track enemies, edit leaders, groups and settings, and replace either link |
+| Watch | See the clock and the incoming rallies |
+
+Whoever has a link is trusted with it. If one leaks, replace it under **Settings**; the old one stops working at once. Boards nobody has changed for 90 days are deleted.
+
+**In a battle.** Everything happens on the board. Nothing sends you to another page.
+
+- **Enemy opened** shows two timers, one for the rally and one for the march after it. The rally timer starts at 5:00 with that tap. Match it to the game with −10, −1, +1 and +10 or by typing over it, then tap **Put on the board**. Nobody else sees the rally before that. The name can wait, and an enemy you've named before is one tap in the same panel.
+- **March times come later.** The game only shows how long an enemy marches once they've set off. Until someone enters it, the march timer starts from 0:17 (`USUAL` in `rallies/core.js`). That's a guess, so the board marks the time with `~` and asks for the real one. When the guess runs out, the row says **Enter march time**, never that they've hit. The time is kept for that enemy's next rally on the same target.
+- **Call a rally** opens with the group you called last already picked, leaving out anyone whose rally is out. **Call and copy** puts it on the board and copies the opening times for chat. The same panel ticks people one by one, and opens or lands at a set time. Settings decides which delays it offers: 15 and 30 seconds to begin with, and 20, 45 and 60 if you want them.
+- **Waiting or On the way.** A rally that's still waiting is hollow and can be called off. One on its way is filled in.
+- **Tap a rally** to correct it, take someone out of a call, or cancel it. Corrections reach the team when you save them.
+- **Copy enemy ETAs** copies when they hit. People with the watch link can use it too.
+
+**Towers** are off until you turn them on under Settings. Each target then gets a tab on the board that shows its next hit. You launch on the target you're looking at, and march times are kept for each target.
+
+**Leaders** holds our leaders with their groups, and the enemy leaders seen so far. Tap leaders, then tap the group they move to, or drag them with a mouse. A leader is in one group at a time. **Settings** holds the links, the towers, the delays and the board's name. Phones have a tab for the board and for each of these. On a computer, they sit beside the board.
+
+**The sums** (`rallies/core.js`)
+- `lands = opens + 5:00 + march time`. The leader with the longest march opens first, at the time you picked. Everyone else opens later by the difference.
+- Relative times round up to the next whole second, so every opening time can be read off the UTC clock.
+- **All land** works the other way round, from the landing time back.
+- An enemy rally lands when the timer on it runs out, plus that leader's march time. Until someone enters that, the board shows a guess and when they set off. Once they have, typing the time left on their march gives the march time, and it's kept for their next rally. That also covers a leader who has teleported since.
+- A leader has one rally per target at a time. Calling or tracking them again replaces the last one. Calls leave out anyone who already has a rally out. Two commanders who spot the same enemy rally don't add it twice.
+- If you correct a march time, rallies already on their way move with it.
+
+**Typing times.** Phone number pads have no colon, so times fill in from the right as you type: `37` becomes 0:37, `120` becomes 1:20 and `437` becomes 4:37. A time of day fills in from the left, so `140530` becomes 14:05:30.
+
+**The clock** follows the server, not the phone. The page asks the server for the time a few times, trusts the quickest answer, and checks again every two minutes.
+
+**Live updates.** The board is one JSON row in D1 with a version number, and each change is made to the newest version. A small Worker in `live/` passes each new version on to everyone who has the board open, over WebSockets. If the Worker isn't there or the connection drops, pages ask for the board every 3 seconds instead. Workers' free plan allows 100,000 requests a day. Over a 5-hour battle, that's about 16 people the slow way and about 200 with live updates. Changes made offline are sent when the connection is back.
 
 # Bear Trap March Planner
 
@@ -170,7 +211,7 @@ Once these repository secrets exist, the `Test and deploy` workflow sets up the 
 
 **2. Cloudflare API token**
 1. In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token → Create Custom Token**.
-2. Permissions: **Account · Cloudflare Pages · Edit** and **Account · D1 · Edit**. Account resources: your account.
+2. Permissions: **Account · Cloudflare Pages · Edit**, **Account · D1 · Edit** and **Account · Workers Scripts · Edit**. The last one is for KvK Rally Command's live updates. Without it, everything still deploys, and boards refresh every 3 seconds. Account resources: your account.
 3. Copy the token, and your **Account ID** (shown on the account's home page, or under **Workers & Pages** in the right-hand column).
 
 **3. Repository secrets** (**Settings → Secrets and variables → Actions → New repository secret**)
@@ -184,7 +225,7 @@ Once these repository secrets exist, the `Test and deploy` workflow sets up the 
 | `SESSION_SECRET` | any long random string, e.g. from `openssl rand -base64 32`. Changing it signs everyone out and voids every password, player PIN and unused King link. |
 | `ADMIN_DISCORD_IDS` | optional: Discord user IDs, separated by commas, that may set up kingdoms in the KvK Buffs Planner. Sign in at `/buffs/` to see yours. |
 
-Then run the workflow again (**Actions → Test and deploy → Run workflow**). It runs on every push to `main` after the tests pass. It creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, sets the secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
+Then run the workflow again (**Actions → Test and deploy → Run workflow**). It runs on every push to `main` after the tests pass. It creates the `kingshot-bear-trap` D1 database and Pages project if they don't exist, applies `migrations/`, publishes the live-updates Worker (`kingshot-live`), sets the secrets on the project and deploys. The site appears at `https://kingshot-bear-trap.pages.dev`.
 
 **4. Move kingshot.auberon.ph over (DNS stays where it is)**
 1. In **Workers & Pages → kingshot-bear-trap → Custom domains**, add `kingshot.auberon.ph`. Do this first: a CNAME added before this step won't resolve.
@@ -224,6 +265,14 @@ KvK Buffs Planner:
 - player links: alliance and name check, PIN, lockout (including many tries at once), resets, guessing limits, expiry, and never naming the player
 - every request with 300 players staying within the free plan's 50 database queries
 - the pages, end to end against the real server code, on desktop and phone: now and next on the day, runs of free slots, sheets (focus, Escape, notes saved on the way out), picking times by tapping and sliding, and no sideways scrolling at 320px with long names
+
+KvK Rally Command:
+
+- timing: 500 random groups always land in the same second, landing at a set time, midnight, and times typed the way number pads allow
+- changes: tracking twice, calling again, correcting a march time, undo, towers, and sending every change twice without harm
+- boards: commander and watch links, changes made at the same moment, replaced links, guessing limits, and old boards being deleted
+- live updates on Cloudflare's local runtime (`wrangler pages dev`): a call shows up for someone else without their page asking for it, and replacing a link doesn't lock out whoever replaced it
+- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
 
 Bear Trap planner, both the optimizer and the page:
 

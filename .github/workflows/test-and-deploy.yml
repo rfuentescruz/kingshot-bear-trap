@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Collect the site files
-        run: mkdir _site && cp -r index.html bear-trap buffs CNAME .nojekyll _site/
+        run: mkdir _site && cp -r index.html bear-trap buffs rallies CNAME .nojekyll _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -107,6 +107,16 @@ jobs:
       - name: Apply database migrations
         if: steps.check.outputs.ok == 'true'
         run: npx wrangler d1 migrations apply "$PROJECT" --remote
+      # Live updates for KvK Rally Command. The site still works if this fails; boards just refresh every few seconds.
+      - name: Publish the live-updates Worker
+        id: live
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          if npx wrangler deploy --config live/wrangler.jsonc; then
+            sed -i 's#// WITH_LIVE ##' wrangler.jsonc
+          else
+            echo "::warning::Couldn't publish the live-updates Worker. The API token may need Workers Scripts: Edit. Rally Command boards will refresh every few seconds instead."
+          fi
       - name: Set the project's secrets
         if: steps.check.outputs.ok == 'true'
         run: |
