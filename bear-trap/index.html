@@ -202,6 +202,8 @@ button.danger{border-color:var(--warn);color:var(--warn)}
   .profiles>div.f{grid-column:1/3}
   .profiles .seg{display:flex}
   .profiles #guideBtn{min-width:88px}
+  .profiles .acct select{min-width:0;width:100%}
+  .profiles #miniOn{padding-inline:12px}
   .profiles .sync{grid-column:1/-1;margin-left:0}
   .profiles #saveAsBtn{padding-inline:12px}
   .layout,.col{gap:10px}
@@ -1950,16 +1952,20 @@ if(window.__plannerTest)window.__plannerTest.ocr={OCR,parseHistory,parseTroops,p
 var Mini=(()=>{   // var: the plan can redraw before this line runs
 
   const SIZE='kingshot-bear-size',android=/Android/i.test(navigator.userAgent);
-  // A floating window is short for how wide it is. On Android it's also clearly shorter than the screen.
-  const isSmall=()=>innerWidth<300||(innerWidth<=480&&(innerHeight<=480||(android&&window===top&&innerHeight<screen.height*.74)));
-  let small=isSmall(),tab='troops',open=null,timer=0,chosen=null;
-  try{chosen=JSON.parse(localStorage.getItem(SIZE)||'null')}catch(e){}
-  const on=()=>chosen&&chosen.small===small?chosen.mini:small;
-  function choose(yes){chosen={small,mini:yes};try{localStorage.setItem(SIZE,JSON.stringify(chosen))}catch(e){}apply();scrollTo(0,0)}
+  const app=()=>matchMedia('(display-mode: standalone)').matches;
+  // A floating window is short for how wide it is. On Android it's also clearly shorter than the screen:
+  // a full-screen app fills about 90% of it, a browser tab about 80%. Some pop-up windows report their own size
+  // as the screen, so those count as 'phone' and get a Mini view button instead.
+  const kind=()=>innerWidth<300||(innerWidth<=480&&(innerHeight<=480||(android&&window===top&&innerHeight<screen.height*(app()?.84:.76))))?'small':innerWidth<=480?'phone':'big';
+  let size=kind(),tab='troops',open=null,timer=0,chosen={};
+  try{chosen=JSON.parse(localStorage.getItem(SIZE)||'{}')||{};if('mini' in chosen)chosen={}}catch(e){}
+  // the choice is kept for each kind of window: a phone screen and a floating window can differ
+  const on=()=>size in chosen?chosen[size]:size==='small';
+  function choose(yes){chosen[size]=yes;try{localStorage.setItem(SIZE,JSON.stringify(chosen))}catch(e){}apply();scrollTo(0,0)}
   function apply(){
     const m=on();document.body.classList.toggle('mini',m);document.body.dataset.mtab=tab;
     document.querySelectorAll('.minitabs [role=tab]').forEach(b=>{const sel=b.dataset.mtab===tab;b.setAttribute('aria-selected',sel);b.tabIndex=sel?0:-1});
-    $('miniOn').hidden=m||!small;
+    $('miniOn').hidden=m||size==='big';
     fold();
   }
   // formation cards fold open one at a time, so the counts being copied stay in view
@@ -1985,7 +1991,7 @@ var Mini=(()=>{   // var: the plan can redraw before this line runs
   // the keyboard makes the window short too: only switch once the new size has settled, and never while typing
   addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{
     const busy=$('ocrDlg').open||!$('guide').hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.nodeName);
-    if(busy||isSmall()===small)return;small=!small;apply()},600)});
+    if(busy||kind()===size)return;size=kind();apply()},600)});
   $('shareHint').hidden=!android;
   apply();
   return {on,show,fold,android};
@@ -2067,8 +2073,10 @@ $('rOut').addEventListener('click',e=>{
     else if(t.mark)t.mark[0].classList.add(t.mark[1]);
     const into=t.into!==undefined&&[...host.querySelectorAll(`.rrow[data-slot="${t.into}"] .rname`)].map(e=>e.textContent).filter(n=>n!==d.name);
     d.hint.textContent=t.off?'no set time':into?(into.length?'with '+into.join(', '):'stays put'):'own time';}
-  function frame(){if(!d)return;const m=70,v=d.y<m?-(m-d.y)/4:d.y>innerHeight-m-d.bottom?(d.y-(innerHeight-m-d.bottom))/4:0;
-    if(v&&d.on){scrollBy(0,v);d.t=target(d.y);show(d.t)}d.raf=requestAnimationFrame(frame)}
+  // speed goes by time, not frames, so a slow or busy phone scrolls just as fast
+  function frame(now){if(!d)return;const dt=Math.min(100,d.ts?now-d.ts:16.7)/16.7;d.ts=now;
+    const m=70,v=d.y<m?-(m-d.y)/4:d.y>innerHeight-m-d.bottom?(d.y-(innerHeight-m-d.bottom))/4:0;
+    if(v&&d.on){scrollBy(0,v*dt);d.t=target(d.y);show(d.t)}d.raf=requestAnimationFrame(frame)}
   function end(drop){if(!d)return;cancelAnimationFrame(d.raf);const {id,t,on,row,ghost}=d;d=null;clear();ghost.remove();row.classList.remove('dragging');document.body.classList.remove('rdragging');
     if(!drop||!on||!t)return;readInputs();if(!dropRally(id,t))return;orderChanged();
     const r=rallyRows().rows.find(x=>x.id===id);

@@ -67,6 +67,39 @@ test('Full planner leaves the mini view for windows this size, and Mini view com
   await expect(p.locator('#miniOn')).toBeHidden();
 });
 
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+async function androidPage(browser, viewport, screen) {
+  const ctx = await browser.newContext({ userAgent: ANDROID, viewport, screen, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 });
+  return ctx.newPage();
+}
+
+test('an Android pop-up window well short of the screen opens the mini view', async ({ browser }) => {
+  const page = await androidPage(browser, { width: 384, height: 672 }, { width: 411, height: 914 });
+  await open(page, guild());
+  await expect(page.locator('body')).toHaveClass(/mini/);
+});
+
+test('a pop-up window that reports itself as the screen gets a Mini view button, and the choice stays', async ({ browser }) => {
+  const page = await androidPage(browser, { width: 384, height: 672 }, { width: 384, height: 672 });
+  const errors = await open(page, guild());
+  await expect(page.locator('body')).not.toHaveClass(/mini/);
+  await expect(page.locator('#miniOn')).toBeVisible();
+  const [sel, guide, mini] = await Promise.all(['#profileSel', '#guideBtn', '#miniOn'].map((q) => page.locator(q).boundingBox()));
+  expect(mini.y).toBeLessThan(sel.y + sel.height);            // it fits on the header row
+  await page.click('#miniOn');
+  await expect(page.locator('body')).toHaveClass(/mini/);
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/mini/);
+  expect(errors).toEqual([]);
+});
+
+test('a phone browser tab at full height stays in the full planner, with a Mini view button', async ({ browser }) => {
+  const page = await androidPage(browser, { width: 411, height: 780 }, { width: 411, height: 914 });
+  await open(page, guild());
+  await expect(page.locator('body')).not.toHaveClass(/mini/);
+  await expect(page.locator('#miniOn')).toBeVisible();
+});
+
 test('the home screen app: a manifest with icons and a share target for screenshots', async ({ page, request }) => {
   await open(page, guild());
   const href = await page.locator('link[rel=manifest]').getAttribute('href');

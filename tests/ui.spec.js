@@ -78,8 +78,8 @@ test('holding a drag near the edge of the screen scrolls the page', async ({ pag
   await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'end' }));
   const sy = await page.evaluate(() => scrollY), g = await rallyRow(page, 'Rahell').locator('.rgrip').boundingBox();
   await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x + 5, 60, { steps: 6 });
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(() => scrollY)).toBeLessThan(sy - 40);
+  // the page scrolls frame by frame, so a busy machine takes longer
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBeLessThan(sy - 40);
   await page.keyboard.press('Escape'); await page.mouse.up();
 });
 
