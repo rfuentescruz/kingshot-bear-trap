@@ -387,4 +387,6 @@ p.empty{display:block}
   .boards a:hover b{text-decoration:underline}
 }
 @media (forced-colors:active){.mark,.run::after,.leg,.field::after{forced-color-adjust:none}}
-[data-act=when][data-id=at]{flex-grow:1.7}      /* its words are longer than the others' */
+/* up to six choices in a row, so each is as wide as its words need. On a very narrow phone, "At a time" takes two lines. */
+.seg [data-act=when]{flex:1 1 auto;padding-inline:4px}
+.seg [data-act=when][data-id=at]{white-space:normal;line-height:1.1}
