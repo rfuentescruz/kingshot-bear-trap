@@ -28,6 +28,7 @@ export const icon = (name) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">$
 const keyOf = (n) => (n.dataset && n.dataset.part) || n.id || '';
 function sync(live, next) {
   if (live.nodeType !== 1) { if (live.data !== next.data) live.data = next.data; return; }
+  if (next.hasAttribute('data-keep')) return;                // a page that isn't showing: it's left alone, with whatever was typed in it
   const kind = live.nodeName, was = kind === 'INPUT' ? live.defaultValue : null, ticked = live.defaultChecked;
   for (const { name } of [...live.attributes]) if (!next.hasAttribute(name) && !(name === 'open' && kind === 'DETAILS')) live.removeAttribute(name);
   for (const { name, value } of next.attributes) if (live.getAttribute(name) !== value) live.setAttribute(name, value);

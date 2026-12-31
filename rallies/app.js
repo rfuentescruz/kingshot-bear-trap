@@ -2,8 +2,8 @@
 //   /rallies/   make a board, or go back to one you've opened here
 //   /r/CODE     a board. The code decides whether you can change it or only watch.
 //   /rallies/?app   where the home screen icon starts: the board you had open last
-import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, USUAL, WAIT } from './core.js';
-import { api, checkClock, clock, example, remote } from './store.js';
+import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, thisSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, USUAL, WAIT } from './core.js';
+import { api, checkClock, clock, example, remote, watchClock, whenClockMoves } from './store.js';
 import { closeSheet, copyText, drawSheet, h, hideToast, icon, openSheet, paint, raw, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -76,6 +76,9 @@ const until = (t, cls = '') => h`<span class="n ${cls}" data-until="${t}">${coun
 // How far from the wall, 0 to 1. The last minute gets the most room. With reduced motion the marks move once every ten seconds.
 const place = (ms) => Math.sqrt(Math.min(1, Math.max(0, (still.matches ? Math.ceil(ms / 10e3) * 10e3 : ms) / 480e3))).toFixed(4);
 
+// A mark on its way glides, so it's sent to where it will be a second from now. The others move a pixel or so a second, which needs no gliding.
+const far = (ms, moving) => place(moving && !still.matches ? Math.max(0, ms - 1000) : ms);
+
 const phase = (r, now) => (now < r.open ? 'soon' : now < leavesAt(r) ? 'waits' : now < goneAt(r) ? 'marches' : 'landed');
 const HOLD = 8e3, NEAR = 15e3;                              // a landed rally stays on the board this long; one this close stands out
 const near = (lands, now) => lands > now && lands - now <= NEAR;
@@ -89,10 +92,22 @@ function tick() {
   for (const el of document.querySelectorAll('[data-clock]')) { const t = fmtClock(now); if (el.textContent !== t) el.textContent = t; }
   for (const el of document.querySelectorAll('[data-until]')) { const t = countdown(el.dataset.until - now), box = el.tagName === 'INPUT'; if ((box ? el.placeholder : el.textContent) !== t) el[box ? 'placeholder' : 'textContent'] = t; }
   for (const el of document.querySelectorAll('[data-since]')) { const t = fmtSpan(Math.max(0, Math.floor((now - el.dataset.since) / 1000))); if (el.textContent !== t) el.textContent = t; }
-  for (const el of document.querySelectorAll('[data-lands]')) el.style.setProperty('--far', place(el.dataset.lands - now));
+  for (const el of document.querySelectorAll('[data-lands]')) el.style.setProperty('--far', far(el.dataset.lands - now, el.classList.contains('moving')));
   for (const el of document.querySelectorAll('[data-from-now]')) { const t = fmtClock(nextSecond(now + Number(el.dataset.fromNow))); if (el.textContent !== t) el.textContent = t; }
 }
-setInterval(tick, 200);
+// Once a second, right after each UTC second begins, so the times change on the beat on every phone. It's quicker only while a typed
+// time or a new window size is settling, and it stops while nobody can see the page.
+let next = 0;
+const beat = () => { watchClock(); try { tick(); } finally { schedule(); } };
+function schedule() {
+  clearTimeout(next);
+  const rest = 1005 - (clock() % 1000);
+  if (!document.hidden) next = setTimeout(beat, ui.typing || changed ? Math.min(200, rest) : rest);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S) draw(); beat(); } });
+addEventListener('resize', () => { if (S) checkSize(); schedule(); });
+whenClockMoves(() => { if (S) draw(); beat(); });
+beat();
 
 /* ---------- what's on its way: one row for each call of ours and each enemy rally, soonest first ---------- */
 
@@ -145,13 +160,14 @@ function draw() {
   document.body.classList.toggle('king', canEdit());
   drawBar();
   paint($app, tiny ? miniView() : h`<div class="war ${!canEdit() && 'solo'}" data-part="war">
-    <section class="board-col" aria-label="Incoming rallies" data-part="board">${boardView()}</section>
-    ${canEdit() && h`<section class="side-col" aria-label="Leaders" data-part="side"><div class="pane">${leadersView()}</div></section>`}
+    ${wide.matches || !canEdit() || ui.tab === 'board' ? h`<section class="board-col" aria-label="Incoming rallies" data-part="board">${boardView()}</section>` : h`<section data-part="board" data-keep></section>`}
+    ${canEdit() && (wide.matches || ui.tab !== 'board' ? h`<section class="side-col" aria-label="Leaders" data-part="side"><div class="pane">${leadersView()}</div></section>` : h`<section class="side-col" data-part="side" data-keep></section>`)}
   </div>
   ${canEdit() && h`<nav id="nav" aria-label="Pages">${[['board', 'castle', 'Board'], ['leaders', 'people', 'Leaders'], ['settings', 'gear', 'Settings']].map(([id, glyph, label]) => h`<button type="button" data-act="tab" data-id="${id}" ${on(ui.tab === id, 'aria-current="page"')}>${icon(glyph)}${label}</button>`)}</nav>`}`);
   const dock = document.querySelector('.quick');
   document.documentElement.style.setProperty('--dock', `${dock ? dock.offsetHeight : 0}px`);      // messages sit just above it on phones
   drawSheetIfOpen();
+  if (ui.typing) schedule();
   drawn = true;
 }
 const drawSheetIfOpen = () => { if ($('sheet').open) { settleTyping(); drawSheet(); } };
@@ -223,7 +239,7 @@ function emptyField() {
 
 // The solid part of the line is the march itself. Until the mark reaches it, the rally is still waiting for people to join.
 const track = (row, now) => !row.lost &&
-  h`<span class="track ${row.off && 'moving'} ${now >= row.lands && row.sure && 'hit'}" aria-hidden="true" data-lands="${row.lands}" style="--far:${place(row.lands - now)};--leg:${place(Math.max(...row.rs.map((r) => r.march || USUAL)) * 1000)}"><i class="leg"></i><i class="run"></i></span>`;
+  h`<span class="track ${row.off && 'moving'} ${now >= row.lands && row.sure && 'hit'}" aria-hidden="true" data-lands="${row.lands}" style="--far:${far(row.lands - now, row.off)};--leg:${place(Math.max(...row.rs.map((r) => r.march || USUAL)) * 1000)}"><i class="leg"></i><i class="run"></i></span>`;
 const WORDS = { soon: 'Opens in', waits: 'Marches in', marches: 'On the way', landed: 'Landed' };
 const say = (r, now) => { const p = phase(r, now); return h`${WORDS[p]}${p === 'soon' ? h` ${until(r.open)}` : p === 'waits' && h` ${until(leavesAt(r))}`}`; };
 function sayCall(rs, now) {
@@ -523,11 +539,11 @@ const ACTS = {
   undo: () => { hideToast(); if (undone) undone(); undone = null; },
 
   // The timer runs from this tap. Nothing goes on the board until it's confirmed.
-  spot: () => { hideToast(); ui.typing = null; ui.odd = ''; ui.edit = { id: null, side: 'enemy', target: quickTarget(), leader: null, name: '', march: null, open: clock() }; openSheet(rallySheet); ui.focus = mouse.matches ? '#left-rally' : ''; },
+  spot: () => { hideToast(); ui.typing = null; ui.odd = ''; ui.edit = { id: null, side: 'enemy', target: quickTarget(), leader: null, name: '', march: null, open: thisSecond(clock()) }; openSheet(rallySheet); ui.focus = mouse.matches ? '#left-rally' : ''; },
   adjust: (d) => {
     const r = board().rallies.find((x) => x.id === d.id);
     if (!r) return;
-    hideToast(); ui.typing = null; ui.odd = ''; ui.edit = { ...r, march: r.march || null }; openSheet(rallySheet);
+    hideToast(); ui.typing = null; ui.odd = ''; ui.edit = { ...r, open: thisSecond(r.open), march: r.march || null }; openSheet(rallySheet);
     if (!known(r) && clock() >= leavesAt(r)) ui.focus = '#left-march';                       // the one thing that's missing
   },
   who: (d) => { const e = ui.edit; e.leader = e.leader === d.id ? null : d.id; e.name = ''; $('foe-name').value = ''; },
@@ -536,13 +552,13 @@ const ACTS = {
     ui.typing = null; ui.odd = '';
     for (const el of document.querySelectorAll('[data-type=left]')) el.value = '';
     if (d.box === 'march') e.march = Math.max(1, (lined().march || USUAL) + by);
-    else e.open = foe ? Math.min(now, e.open + by * 1000) : e.open + by * 1000;              // an enemy's rally can't have more than five minutes left
+    else e.open = foe ? Math.min(thisSecond(now), e.open + by * 1000) : e.open + by * 1000;              // an enemy's rally can't have more than five minutes left
   },
   saveRally: () => {
     const e = ui.edit, was = board().rallies.find((x) => x.id === e.id), name = e.name.trim();
     const t = clock(), gone = t >= leavesAt(e);
-    if ($('left-rally').value === '0') e.open = t - WAIT * 1000;                            // confirmed as it is, so it's a real 0: they've just set off
-    if ($('left-march').value === '0' && gone) e.march = Math.max(1, Math.round((t - leavesAt(e)) / 1000));      // or they've just hit
+    if ($('left-rally').value === '0') e.open = thisSecond(t) - WAIT * 1000;                            // confirmed as it is, so it's a real 0: they've just set off
+    if ($('left-march').value === '0' && gone) e.march = Math.max(1, Math.floor((t - leavesAt(e)) / 1000));      // or they've just hit
     if (e.id && gone && !known(lined()) && t < due(e)) e.march = USUAL;                      // you had the running march in front of you and saved it, so the guess was right
     ui.typing = null;                                        // so a time that makes no sense says so right away
     if (ui.odd) { ui.focus = `#left-${ui.odd}`; return; }
@@ -680,8 +696,8 @@ document.addEventListener('input', (e) => {
     const s = v === '0' ? null : spanLeft(v, box === 'rally' ? WAIT : 1800);                              // a lone 0 is the start of 0:37, not no time left
     ui.odd = v && v !== '0' && s === null ? box : '';
     if (!v) Object.assign(it, t.was);                       // emptied again: back to how it was
-    else if (s !== null && box === 'rally') it.open = Math.round(now + (s - WAIT) * 1000);
-    else if (s !== null) it.march = Math.max(1, t.off ? Math.round((now - leavesAt(it)) / 1000 + s) : s);       // on the way, it's how long they've been going plus what's left
+    else if (s !== null && box === 'rally') it.open = thisSecond(now) + (s - WAIT) * 1000;
+    else if (s !== null) it.march = Math.max(1, t.off ? Math.floor((now - leavesAt(it)) / 1000) + s : s);       // on the way, it's how long they've been going plus what's left
     draw();
   }
 });

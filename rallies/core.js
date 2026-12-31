@@ -57,6 +57,9 @@ export function parseClock(text, now) {
 }
 
 export const nextSecond = (t) => Math.ceil(t / SEC) * SEC;
+// Every rally opens on a whole second, so all the timers change together with the UTC clock. A tap comes a moment after what it's
+// about, so it counts for the second it's in, not the next one.
+export const thisSecond = (t) => Math.floor(t / SEC) * SEC;
 
 /* ---------- the timing ---------- */
 
@@ -184,7 +187,7 @@ const OPS = {
   // An enemy rally, given when it stops waiting and marches. Nobody knows beforehand who will open one, so this also puts a
   // new leader on the list. The name and the march time can both come later.
   track(s, op, now) {
-    const id = anId(op.id), target = aTarget(s, op.target), leaves = aTime(op.leaves), name = clean(op.name, MAX.name);
+    const id = anId(op.id), target = aTarget(s, op.target), leaves = thisSecond(aTime(op.leaves)), name = clean(op.name, MAX.name);
     if (s.rallies.some((r) => r.id === id)) return;                        // the same tap, sent twice
     if (leaves > now + (WAIT + 15) * SEC) stop('A rally waits 5:00 at most.');
     let l = s.enemies.find((x) => x.id === op.leader) || (name && byName(s.enemies, name));
@@ -222,7 +225,7 @@ const OPS = {
   // Moves a rally that turned out to open earlier or later. Takes the new time, not a step, so sending it twice does no harm.
   retime(s, op, now) {
     const r = s.rallies.find((x) => x.id === op.id) || stop('That rally isn\u2019t on the board any more.');
-    const open = aTime(op.open);
+    const open = thisSecond(aTime(op.open));
     if (Math.abs(open - now) > 12 * HOUR) stop('Pick a time in the next 12 hours.');
     r.open = open;
   },

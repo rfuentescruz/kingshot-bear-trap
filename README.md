@@ -101,7 +101,11 @@ A small window switches to the **mini view** by itself. It shows the clock, the 
 
 **Typing times.** Phone number pads have no colon, so times fill in from the right as you type: `37` becomes 0:37, `120` becomes 1:20 and `437` becomes 4:37. A time of day fills in from the left, so `140530` becomes 14:05:30.
 
-**The clock** follows the server, not the phone. The page asks the server for the time a few times, trusts the quickest answer, and checks again every two minutes.
+**The clock** follows the server, not the phone. Every answer from the server carries its time, and the page trusts the quickest one. It checks again every two minutes, and right away if the phone's clock is changed or the phone wakes up. No timer counts down by itself. Each one is worked out from that clock every second, so small errors never add up.
+
+**Timers tick together.** Every rally opens on a whole second, so all the timers change with the UTC clock. An enemy rally counts from the second you tapped in, so it can run up to a second ahead of your tap and never behind it.
+
+**Idle pages.** The page works once a second, only redraws what you can see, and stops while nobody can see it, as when its bubble is closed.
 
 **Live updates.** The board is one JSON row in D1 with a version number, and each change is made to the newest version. A small Worker in `live/` passes each new version on to everyone who has the board open, over WebSockets. If the Worker isn't there or the connection drops, pages ask for the board every 3 seconds instead. Workers' free plan allows 100,000 requests a day. Over a 5-hour battle, that's about 16 people the slow way and about 200 with live updates. Changes made offline are sent when the connection is back.
 
@@ -278,7 +282,7 @@ KvK Rally Command:
 - changes: tracking twice, calling again, correcting a march time, undo, towers, and sending every change twice without harm
 - boards: commander and watch links, changes made at the same moment, replaced links, guessing limits, and old boards being deleted
 - live updates on Cloudflare's local runtime (`wrangler pages dev`): a call shows up for someone else without their page asking for it, and replacing a link doesn't lock out whoever replaced it
-- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, the mini view at three window sizes, the home screen icon, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
+- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, the mini view at three window sizes, the home screen icon, the clock when the phone's own is wrong or gets changed, every timer ticking together, a hidden page doing nothing, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
 
 Bear Trap planner, both the optimizer and the page:
 

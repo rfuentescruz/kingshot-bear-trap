@@ -83,7 +83,7 @@ test('an enemy opens: line up the timer, and nobody else sees it until you put i
   await expect(w.locator('.rows')).toContainText('Vex', { timeout: 8000 });
   await expect(w.locator('.rows .eta')).toContainText('~');                                      // a guess until somebody knows how far they are
   const r = (await stateOf(edit)).rallies[0];
-  expect(Math.abs(r.open + 300e3 - (typed + 276e3))).toBeLessThan(500);                          // 4:37, less the one second
+  expect(Math.abs(r.open + 300e3 - (typed + 276e3))).toBeLessThan(1200);                          // 4:37, less the one second
   await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toHaveCount(0);
   // cancelling leaves nothing behind
   await p.click('[data-act=spot]'); await p.locator('.acts [data-act=close]').click(); await done(p);
@@ -184,7 +184,7 @@ test('typing a rally\u2019s time slowly never turns into a march time', async ({
   await left(p, 'rally').pressSequentially('0:14', { delay: 700 }); const typed = Date.now() - 700;      // it waits after the last one too
   await expect(p.locator('[data-part=t-rally]')).toContainText('running now');
   await save(p); await done(p);
-  await expect.poll(async () => { const r = (await stateOf(edit)).rallies[0]; return r && r.march === null && Math.abs(r.open + 300e3 - (typed + 14e3)) < 500; }).toBe(true);
+  await expect.poll(async () => { const r = (await stateOf(edit)).rallies[0]; return r && r.march === null && Math.abs(r.open + 300e3 - (typed + 14e3)) < 1200; }).toBe(true);
   // emptying the box puts it back to how it was
   await p.click('[data-act=spot]'); await left(p, 'rally').fill('12'); await shows(p, 'rally', /0:1\d/);
   await left(p, 'rally').fill(''); await shows(p, 'rally', /5:00|4:5\d/);
@@ -215,7 +215,7 @@ test('correcting a rally on the board: nothing changes until you save, and Remov
   await p.waitForTimeout(500); expect(await landing(edit)).toBe(was);
   await p.keyboard.press('Escape'); await done(p); expect(await landing(edit)).toBe(was);          // closing it changes nothing
   await open(); await left(p, 'rally').fill('437'); const typed = Date.now(); await save(p); await done(p);
-  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (277 + 52) * 1000))).toBeLessThan(500);
+  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (277 + 52) * 1000))).toBeLessThan(1200);
   await open(); await p.locator('.acts [data-act=cancel]').click(); await done(p);
   await expect(p.locator('.rows')).toHaveCount(0);
   await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toContainText('Vex');
@@ -374,7 +374,7 @@ test('a time that makes no sense says so and can’t be saved', async ({ browser
   expect(await landing(edit)).toBe(was);
   await left(p, 'rally').fill(''); await left(p, 'rally').pressSequentially('215', { delay: 60 }); const typed = Date.now();
   await shows(p, 'rally', /2:1\d/); await save(p); await done(p);
-  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (135 + 52) * 1000))).toBeLessThan(500);
+  await expect.poll(async () => Math.abs(await landing(edit) - (typed + (135 + 52) * 1000))).toBeLessThan(1200);
   expect(p.errors).toEqual([]);
 });
 
@@ -682,4 +682,75 @@ test('the home screen icon opens the last board, and the browser accepts it as a
   const i = await visitor(browser, { viewport: { width: 390, height: 660 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1' });
   await i.goto(`/r/${a.edit}`); await settings(i); await expect(i.locator('link[rel=manifest]')).toHaveCount(0); await expect(i.locator('[data-part=s-float]')).toContainText('tap Share');
   expect(p.errors).toEqual([]);
+});
+
+test('every timer changes on the same beat as the UTC clock, whenever the enemy was added', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 600 })), { edit } = await board(ally('Ashford', 40), foe('Vex', 52), foe('Orm', 30));
+  await p.goto(`/r/${edit}`); await isMini(p);
+  for (const [name, part] of [['Vex', 350], ['Orm', 780]]) {                                     // tapped at two different points within a second
+    await p.waitForFunction((x) => Math.abs((Date.now() % 1000) - x) < 60, part, { polling: 20 });
+    await p.click('[data-act=spot]'); await p.locator('.names button', { hasText: name }).click(); await save(p); await done(p);
+  }
+  await call(p, '30'); await done(p);
+  // an older copy of the page may still send fractions, and those are dropped too
+  await change(edit, { type: 'track', id: 't9', target: 'castle', leader: 'x9', name: 'Late', leaves: Date.now() + 100123 });
+  await expect(p.locator('.rows')).toContainText('Late', { timeout: 8000 });
+  expect((await stateOf(edit)).rallies.map((r) => r.open % 1000)).toEqual([0, 0, 0, 0]);
+  const beats = await p.evaluate(() => new Promise((done) => {
+    const at = {}, watch = new MutationObserver((list) => { for (const m of list) { const el = (m.target.nodeType === 3 ? m.target.parentElement : m.target).closest('[data-clock],[data-until]'); if (el) (at[el.dataset.until || 'utc'] ||= []).push(performance.now()); } });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    setTimeout(() => { watch.disconnect(); done(at); }, 4300);
+  }));
+  const utc = beats.utc; delete beats.utc;
+  expect(utc.length).toBeGreaterThanOrEqual(4); expect(Object.keys(beats).length).toBeGreaterThanOrEqual(5);
+  for (const times of Object.values(beats)) for (const t of times) expect(Math.min(...utc.map((u) => Math.abs(u - t)))).toBeLessThan(40);
+  expect(p.errors).toEqual([]);
+});
+
+/* ---------- the clock stays right, and an idle page does next to nothing ---------- */
+
+// The test server and this test share a clock, so that's the real time. The page's own can be set wrong with window.shift.
+const wrongClock = (p, ms) => p.addInitScript((off) => { const real = Date.now.bind(Date); window.realNow = real; window.shift = off; Date.now = () => real() + window.shift; }, ms);
+// How far into a real second the UTC clock changes, and whether it says the right one, over a few seconds
+const ticks = (p) => p.evaluate(() => new Promise((done) => {
+  const out = [], el = document.querySelector('[data-clock]'), watch = new MutationObserver(() => { const t = window.realNow(), [h, m, s] = el.textContent.split(':').map(Number), day = Math.floor(t / 1000) % 86400; out.push({ late: t % 1000, off: h * 3600 + m * 60 + s - day }); });
+  watch.observe(el, { childList: true, characterData: true, subtree: true });
+  setTimeout(() => { watch.disconnect(); done(out); }, 3300);
+}));
+
+test('the clock is right whatever the phone thinks, and stays right when the phone’s clock is changed', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 780 })), { edit } = await board(foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 200e3 });
+  await wrongClock(p, 187654); await p.goto(`/r/${edit}`); await p.waitForTimeout(800);          // three minutes fast
+  const right = async () => { const seen = await ticks(p); expect(seen.length).toBeGreaterThanOrEqual(3); for (const x of seen) { expect(x.off).toBe(0); expect(x.late).toBeLessThan(150); } };
+  await right();
+  for (const jump of [-4321, 65432]) {                                                           // corrected backwards, then forwards
+    await p.evaluate((ms) => { window.shift += ms; }, jump); await p.waitForTimeout(1800);
+    await right();
+    const left = await p.evaluate(() => { const [m, s] = document.querySelector('.rows .eta .n').textContent.split(':').map(Number); return m * 60 + s; });
+    expect(Math.abs(left - (await landing(edit) - Date.now()) / 1000)).toBeLessThan(1.3);        // and so are the countdowns
+  }
+  expect(p.errors).toEqual([]);
+});
+
+test('a board nobody can see stops working, and is up to date the moment it’s back', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 600 })), { edit } = await board(foe('Vex', 52)), show = (yes) => p.evaluate((on) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !on }); document.dispatchEvent(new Event('visibilitychange')); }, yes);
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 200e3 });
+  await p.goto(`/r/${edit}`); await isMini(p); await show(false);
+  const read = () => p.locator('[data-clock]').textContent(), was = await read(); await p.waitForTimeout(2500); expect(await read()).toBe(was);
+  await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() + 100e3 });
+  await show(true); expect(await read()).not.toBe(was); await expect(p.locator('.rows')).toContainText('Orm', { timeout: 1500 });
+  expect(p.errors).toEqual([]);
+});
+
+test('opening a board asks for it once, and shows it before the clock checks are done', async ({ browser }) => {
+  const p = await visitor(browser), { edit } = await board(ally('Ashford', 40)), asked = [];
+  p.on('request', (q) => { if (/\/api\/rallies\/b\//.test(q.url())) asked.push(q.url()); });
+  await p.route('**/api/rallies/time', async (r) => { await new Promise((x) => setTimeout(x, 4000)); r.continue().catch(() => {}); });
+  await p.goto(`/r/${edit.toLowerCase()}`); await expect(p.locator('.roll')).toContainText('Ashford', { timeout: 2500 });
+  expect(asked.length).toBe(1);
+  // half-typed text is still there after a look at another page
+  const q = await visitor(browser, { viewport: phone }); await q.goto(`/r/${edit}`); await leaders(q, true); await q.fill('#ally-name', 'Brann'); await tab(q, 'board'); await expect(q.locator('.quick')).toBeVisible(); await tab(q, 'leaders');
+  await expect(q.locator('#ally-name')).toHaveValue('Brann');
+  for (const x of [p, q]) expect(x.errors).toEqual([]);
 });

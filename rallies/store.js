@@ -5,14 +5,20 @@ import { apply, OpError } from './core.js';
 
 /* ---------- the clock: this device's, corrected to the server's ---------- */
 
-let skew = 0, samples = [];
+// Every answer from the server carries its time, which was right at some point between asking and hearing back. So a check is off by
+// half its round trip at most, and the quickest one is the closest to the truth.
+const KEEP = 10 * 60e3, JUMP = 150;
+let skew = 0, samples = [], moved = () => {};
 export const clock = () => Math.round(Date.now() + skew);
-export const clockOff = () => skew;
+export const whenClockMoves = (f) => { moved = f; };
 function sample(sent, now) {
   const back = Date.now(), trip = back - sent;
-  if (trip < 0 || trip > 5000) return;                      // the device's own clock was just changed
-  samples = [...samples, { trip, off: now - (sent + trip / 2), at: back }].filter((s) => back - s.at < 10 * 60e3).slice(-12);
-  skew = samples.reduce((a, b) => (b.trip < a.trip ? b : a)).off;       // the quickest answer is the closest to the truth
+  if (!now || trip < 0 || trip > 5000) return;              // the device's own clock was just changed
+  const s = { trip, off: now - (sent + trip / 2), at: back }, was = skew;
+  // An older check that can't be true alongside this one is from before the device's clock was changed
+  samples = [...samples.filter((x) => Math.abs(back - x.at) < KEEP && Math.abs(x.off - s.off) <= (x.trip + trip) / 2 + 20), s].slice(-12);
+  skew = samples.reduce((a, b) => (b.trip < a.trip ? b : a)).off;
+  if (Math.abs(skew - was) > 20) moved();
 }
 export async function checkClock(times) {
   for (let i = 0; i < times; i++) {
@@ -20,16 +26,30 @@ export async function checkClock(times) {
     try { const r = await fetch('/api/rallies/time', { cache: 'no-store' }); if (r.ok) sample(sent, (await r.json()).now); } catch { return; }
   }
 }
+// The page's stopwatch and the device's clock run side by side. If they part, someone or something set the clock, or the phone
+// slept. Either way it's time to ask again, not in two minutes.
+const apart = () => Date.now() - performance.now();
+let gap = apart();
+export function watchClock() {
+  if (Math.abs(apart() - gap) < JUMP) return;
+  gap = apart();
+  if (!window.RALLY_EXAMPLE) checkClock(3);
+}
 
 /* ---------- asking the server ---------- */
 
 export async function api(method, path, body) {
-  let r, j = null;
+  let r, j = null, sent = Date.now();
+  // the page itself asks for the board before this code has even arrived, see index.html
+  const early = window.early && window.early.path === path && method === 'GET' ? window.early : null;
+  window.early = null;
   try {
-    r = await fetch(`/api/rallies/${path}`, { method, cache: 'no-store', credentials: 'same-origin', headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+    r = early && await early.answer;
+    if (r) sent = early.sent;
+    else r = await fetch(`/api/rallies/${path}`, { method, cache: 'no-store', credentials: 'same-origin', headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
     j = await r.json();
   } catch { /* offline, or no server behind this page */ }
-  if (r && r.ok && j) return j;
+  if (r && r.ok && j) { sample(sent, j.now); return j; }
   throw Object.assign(new Error((j && j.message) || (r ? 'The server didn\u2019t answer properly. Try again in a minute.' : 'You seem to be offline. Check your connection.')), { status: r ? r.status : 0, said: !!(j && j.message) });
 }
 
@@ -133,7 +153,7 @@ export async function remote(code, { onchange, onlost }) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) { look(); probe(); checkClock(3); } });
   window.addEventListener('online', () => { if (!over) look(); });
   setInterval(() => { if (!document.hidden && !over) checkClock(1); }, 120e3);
-  await checkClock(4);
+  checkClock(4);                                            // the board is already on screen with the time from its own answer, and this makes it exact
   pollTimer = setTimeout(look, POLL); join();
   return store;
 }

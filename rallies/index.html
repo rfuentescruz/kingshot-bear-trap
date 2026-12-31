@@ -12,9 +12,14 @@
 <meta name="apple-mobile-web-app-title" content="KvK Rally">
 <link rel="icon" href="/rallies/icon-192.png">
 <link rel="apple-touch-icon" href="/rallies/icon-180.png">
+<script>
+// Asks for the board while the rest of the page is still on its way
+(function () { var c = /^\/r\/([^/]+)/.exec(location.pathname), path = c && 'b/' + c[1].toUpperCase(); if (c) window.early = { path: path, sent: Date.now(), answer: fetch('/api/rallies/' + path, { cache: 'no-store', credentials: 'same-origin' }).catch(function () { return null; }) }; })();
+</script>
+<link rel="modulepreload" href="/rallies/app.js"><link rel="modulepreload" href="/rallies/core.js"><link rel="modulepreload" href="/rallies/store.js"><link rel="modulepreload" href="/rallies/ui.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/buffs/style.css">
 <link rel="stylesheet" href="/rallies/style.css">
 </head>

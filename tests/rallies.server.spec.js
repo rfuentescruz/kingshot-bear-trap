@@ -154,6 +154,12 @@ test.describe('changes to a board', () => {
     expect(core.apply(gone, { type: 'restore', rallies: s.rallies }, NOW).rallies).toEqual(s.rallies);
   });
 
+  test('rallies always open on a whole second, so the timers tick together', () => {
+    let s = board([]); s = core.apply(s, { type: 'track', id: 'f1', target: 'castle', leader: 'x', name: 'Vex', leaves: NOW + 100789 }, NOW);
+    expect(core.leavesAt(s.rallies[0])).toBe(core.thisSecond(NOW + 100789)); expect(s.rallies[0].open % 1000).toBe(0);
+    s = core.apply(s, { type: 'retime', id: 'f1', open: NOW - 20333 }, NOW); expect(s.rallies[0].open).toBe(core.thisSecond(NOW - 20333));
+  });
+
   test('a board offers 15 and 30 seconds until someone picks others, and always keeps one', () => {
     let s = board([]); const flip = (secs, on) => { s = core.apply(s, { type: 'delay', secs, on }, NOW); };
     expect(core.delaysOf(s)).toEqual([15, 30]);
