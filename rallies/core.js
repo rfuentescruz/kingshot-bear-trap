@@ -66,7 +66,6 @@ export const thisSecond = (t) => Math.floor(t / SEC) * SEC;
 export const leavesAt = (r) => r.open + WAIT * SEC;
 // An enemy's march time may not be known yet. Until it is, landsAt gives the earliest they could hit: when they set off.
 export const known = (r) => Number.isInteger(r.march);
-export const USUAL = 17;                // what to show for a march nobody has timed yet. It's a guess, so it never counts as a hit.
 export const landsAt = (r) => r.open + (WAIT + (r.march || 0)) * SEC;
 export const goneAt = (r) => landsAt(r) + (known(r) ? 0 : LOST);
 
@@ -97,7 +96,7 @@ export function etaText(rallies) {
   const list = [...rallies].sort((a, b) => landsAt(a) - landsAt(b)), many = new Set(list.map((r) => r.target)).size > 1, all = list.every(known);
   const on = (r) => (many ? `, ${inText(r.target)}` : '');
   return [`Enemy rallies${many ? '' : ` on the ${inText(list[0].target)}`}. ${all ? 'They hit at (UTC):' : 'Times are UTC:'}`,
-    ...list.map((r) => (all ? `${fmtClock(landsAt(r))} ${r.name}${on(r)}` : `${fmtClock(landsAt(r))} ${r.name} ${known(r) ? 'hits' : 'marches'}${on(r)}`))].join('\n');
+    ...list.map((r) => (all ? `${fmtClock(landsAt(r))} ${r.name}${on(r)}` : `${fmtClock(landsAt(r))} ${r.name} ${known(r) ? 'hits' : 'marches'}${on(r)}${known(r) ? '' : ', hit time unknown'}`))].join('\n');
 }
 
 /* ---------- changes ---------- */

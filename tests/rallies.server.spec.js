@@ -84,7 +84,7 @@ test.describe('changes to a board', () => {
     op({ type: 'track', id: 'a', target: 'castle', leader: 'x1', name: '', leaves: NOW + 300 * SEC });
     op({ type: 'track', id: 'b', target: 'castle', leader: 'x2', name: '', leaves: NOW + 310 * SEC });
     expect(s.rallies.map((r) => [r.name, r.march])).toEqual([['Enemy 1', null], ['Enemy 2', null]]);
-    expect(core.etaText(s.rallies)).toBe('Enemy rallies on the castle. Times are UTC:\n14:10:00 Enemy 1 marches\n14:10:10 Enemy 2 marches');
+    expect(core.etaText(s.rallies)).toBe('Enemy rallies on the castle. Times are UTC:\n14:10:00 Enemy 1 marches, hit time unknown\n14:10:10 Enemy 2 marches, hit time unknown');
     op({ type: 'identify', id: 'a', name: 'Vex' }); op({ type: 'leader', side: 'enemy', id: 'x1', march: { castle: 34 } });
     expect(core.fmtClock(core.landsAt(s.rallies[0]))).toBe('14:10:34');
     op({ type: 'identify', id: 'b', name: ' vex ' });                                  // the same rally, tracked twice: the first one stays

@@ -73,7 +73,7 @@ test('an enemy opens: line up the timer, and nobody else sees it until you put i
   const p = await visitor(browser, { viewport: phone }), w = await visitor(browser, { viewport: phone }), { edit, view } = await board();
   await p.goto(`/r/${edit}`); await w.goto(`/r/${view}`);
   await p.click('[data-act=spot]');
-  await expect(p.locator('[data-part=t-rally]')).toContainText('running now'); await expect(p.locator('[data-part=t-march]')).toContainText('starts after the rally');
+  await expect(p.locator('[data-part=t-rally]')).toContainText('running now'); await expect(p.locator('[data-part=t-march]')).toContainText('unknown');
   await left(p, 'rally').pressSequentially('437', { delay: 60 }); const typed = Date.now();
   await expect(left(p, 'rally')).toHaveValue('', { timeout: 4000 }); await shows(p, 'rally', /4:3\d/);      // once you stop typing, it runs
   for (const by of ['-1', '-1', '1']) await nudge(p, 'rally', by);
@@ -81,7 +81,7 @@ test('an enemy opens: line up the timer, and nobody else sees it until you put i
   expect((await stateOf(edit)).rallies).toEqual([]); await expect(w.locator('.rows')).toHaveCount(0);
   await p.fill('#foe-name', 'Vex'); await save(p); await done(p);
   await expect(w.locator('.rows')).toContainText('Vex', { timeout: 8000 });
-  await expect(w.locator('.rows .eta')).toContainText('~');                                      // a guess until somebody knows how far they are
+  await expect(w.locator('.rows .eta')).toContainText('march unknown');                         // posted without it, and everybody can see that
   const r = (await stateOf(edit)).rallies[0];
   expect(Math.abs(r.open + 300e3 - (typed + 276e3))).toBeLessThan(1200);                          // 4:37, less the one second
   await p.click('[data-act=undo]'); await expect(p.locator('.rows')).toHaveCount(0);
@@ -91,44 +91,72 @@ test('an enemy opens: line up the timer, and nobody else sees it until you put i
   for (const x of [p, w]) expect(x.errors).toEqual([]);
 });
 
-test('no march time: it starts from a guess, never says hit or landed, and asks for the real one', async ({ browser }) => {
-  const p = await visitor(browser, { viewport: phone }), { edit } = await board(), wrong = /landed|\bhit\b/i, row = p.locator('.rows .foe').first();
+test('no march time: it says so, never says hit or landed, and is synced once they march', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit } = await board(), wrong = /landed|\bhit\b|0:17|guess/i, row = p.locator('.rows .foe').first(), march = p.locator('[data-part=t-march]');
   await p.goto(`/r/${edit}`);
-  // both timers are there from the start, and the march's takes over when the rally's runs out
-  await p.click('[data-act=spot]'); await shows(p, 'march', '0:17'); await expect(p.locator('[data-part=t-march]')).toContainText('0:17 is a guess');
-  await left(p, 'rally').fill('3');
-  await expect(p.locator('[data-part=t-march]')).toContainText('running now', { timeout: 6000 }); await expect(p.locator('[data-part=t-rally]')).toContainText('set off');
-  await shows(p, 'rally', '0:00'); await shows(p, 'march', /0:1\d/);
+  await p.click('[data-act=spot]'); await shows(p, 'march', '–:––'); await expect(march).toContainText('You can put the rally on the board now'); await expect(march.locator('button:enabled')).toHaveText(['+1', '+10']);
+  await expect(p.locator('.lands')).toContainText('Marches at');
+  await save(p); await done(p);                                                                  // and that's all it takes
+  await expect(row).toContainText('march unknown'); await expect(row).toContainText('+'); await expect(row).toContainText('marches in'); await expect(row).not.toContainText(wrong);
+  expect((await stateOf(edit)).rallies[0].march).toBe(null);
+  await row.locator('button').click(); await expect(march).toContainText('Sync this once they’re marching');
+  // it runs out while the panel is open
+  await left(p, 'rally').fill('3'); await expect(march).toContainText('Tap the timer and type the time left', { timeout: 6000 }); await expect(p.locator('[data-part=t-rally]')).toContainText('set off');
+  await shows(p, 'rally', '0:00'); await shows(p, 'march', '–:––'); await expect(p.locator('#sheet')).not.toContainText(/landed|0:17|guess/i); await expect(p.locator('.lands')).toHaveText('Sync the march timer to see when they hit.');
   await save(p); await done(p);
-  await expect(row).toContainText('Enter march time'); await expect(row).toContainText('~');
-  expect((await stateOf(edit)).rallies[0].march).toBe(null);                                     // nobody has said so, so it stays a guess
-  // the guess runs out
-  await change(edit, { type: 'retime', id: (await stateOf(edit)).rallies[0].id, open: Date.now() - 330e3 });
-  await expect(row).not.toContainText('~', { timeout: 8000 }); await expect(row).toContainText('Enter march time'); await expect(row).not.toContainText(wrong);
-  await row.locator('button').click(); await expect(left(p, 'march')).toBeFocused(); await shows(p, 'march', '?');
-  await expect(p.locator('#sheet')).toContainText('Type the time left on their march');
+  await expect(row).toContainText('Enter march time'); await expect(row).toContainText('set off'); await expect(row).not.toContainText(wrong);
+  expect((await stateOf(edit)).rallies[0].march).toBe(null);                                     // saving doesn't make one up
+  await row.locator('button').click(); await expect(left(p, 'march')).toBeFocused();
   for (const [key, says] of [['0', '0'], [':', '0'], ['3', '0:03'], ['7', '0:37']]) {            // one digit at a time, 0:37 is never zero
-    await p.keyboard.type(key); await expect(left(p, 'march')).toHaveValue(says); await expect(p.locator('#sheet')).not.toContainText(wrong);
+    await p.keyboard.type(key); await expect(left(p, 'march')).toHaveValue(says); await expect(march).not.toContainText(/landed|\bhit\b/);
   }
-  const typed = Date.now();
+  const typed = Date.now(); await expect(march.locator('button:enabled')).toHaveCount(4);
   await save(p); await done(p);
   await expect.poll(async () => Math.abs(await landing(edit) - (typed + 37e3))).toBeLessThan(1600);
   await expect(row).toContainText('On the way'); await expect(row).toContainText('0:3'); await expect(p.locator('.askfor')).toHaveCount(0);
   expect(p.errors).toEqual([]);
 });
 
-test('the march time can go in before they set off, and a guess that turns out right is saved with one tap', async ({ browser }) => {
+test('the march time can also go in before they set off', async ({ browser }) => {
   const p = await visitor(browser, { viewport: phone }), { edit } = await board();
   await p.goto(`/r/${edit}`);
-  await p.click('[data-act=spot]'); await left(p, 'march').fill('24'); await nudge(p, 'march', '1');
-  await shows(p, 'march', '0:25'); await expect(p.locator('.lands')).not.toContainText('about');
+  await p.click('[data-act=spot]'); for (const [by, says] of [['10', '0:10'], ['10', '0:20'], ['1', '0:21']]) { await nudge(p, 'march', by); await shows(p, 'march', says); }      // the buttons work from empty
+  await left(p, 'march').fill('24'); await nudge(p, 'march', '1'); await shows(p, 'march', '0:25'); await expect(p.locator('.lands')).toContainText('Hits at');
   await p.fill('#foe-name', 'Vex'); await save(p); await done(p);
   await expect.poll(async () => { const s = await stateOf(edit); return [s.rallies[0].march, s.enemies[0].march.castle]; }).toEqual([25, 25]);
-  await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() - 3000 });
-  const row = p.locator('[data-part=r-t2]'); await expect(row).toContainText('Enter march time', { timeout: 8000 });
-  await row.locator('button').click(); await save(p); await done(p);
-  await expect.poll(async () => (await stateOf(edit)).enemies.find((l) => l.name === 'Orm').march).toEqual({ castle: 17 });
+  // and once they're on the way, +10 means ten seconds left
+  await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() - 20e3 });
+  await p.locator('[data-part=r-t2] button').click(); await nudge(p, 'march', '10'); await shows(p, 'march', /0:(10|09)/); await p.keyboard.press('Escape'); await done(p);
   expect(p.errors).toEqual([]);
+});
+
+test('enemy names are red, and a color blind mode changes the colors on this device only', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), w = await visitor(browser, { viewport: phone }), { edit, view } = await board(ally('Ashford', 40), foe('Vex', 52));
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 200e3 });
+  const color = (x, sel) => x.locator(sel).first().evaluate((el) => getComputedStyle(el).color), name = '.rows .foe .name';
+  await p.goto(`/r/${edit}`); await w.goto(`/r/${view}`); await expect(p.locator(name)).toBeVisible(); await expect(w.locator(name)).toBeVisible();
+  const red = await color(p, name); expect(red).toBe('rgb(255, 154, 125)'); expect(red).toBe(await color(p, '.rows .foe .eta .n'));
+  await settings(p); await p.click('[data-act=sight][data-id=rg]'); await expect(p.locator('[data-act=sight][data-id=rg]')).toHaveAttribute('aria-pressed', 'true'); await tab(p, 'board');
+  expect(await color(p, name)).toBe('rgb(255, 145, 34)'); expect(await color(w, name)).toBe(red);
+  await p.reload(); await expect(p.locator(name)).toBeVisible(); expect(await color(p, name)).toBe('rgb(255, 145, 34)');       // remembered
+  await w.click('.extras [data-act=colors]'); await w.click('#sheet [data-act=sight][data-id=by]'); await w.keyboard.press('Escape'); await done(w);       // people who only watch can pick one too
+  expect(await color(w, name)).toBe('rgb(255, 107, 124)'); await flat(w);
+  for (const x of [p, w]) expect(x.errors).toEqual([]);
+});
+
+test('light and dark: it follows the device until you pick one, and it is set before the page draws', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone, colorScheme: 'dark' }), { edit } = await board(ally('Ashford', 40));
+  const back = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor), dark = 'rgb(16, 21, 28)', light = 'rgb(243, 245, 249)', pick = (id) => p.click(`[data-act=theme][data-id="${id}"]`);
+  await p.goto(`/r/${edit}`); await settings(p); expect(await back()).toBe(dark);
+  await pick('light'); expect(await back()).toBe(light);
+  await p.route('**/rallies/app.js', (r) => r.abort()); await p.reload({ waitUntil: 'domcontentloaded' }); expect(await back()).toBe(light); await p.unroute('**/rallies/app.js');       // no flash of the other one
+  await p.goto(`/r/${edit}`); await settings(p); await p.emulateMedia({ colorScheme: 'light' }); await pick('dark'); expect(await back()).toBe(dark);
+  await pick(''); expect(await back()).toBe(light); await p.emulateMedia({ colorScheme: 'dark' }); await expect.poll(back).toBe(dark);
+});
+
+test('the shared stylesheet has the same dark colors whether the device or the page asks for them', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../buffs/style.css'), 'utf8'), lists = [...css.matchAll(/:root(?::not\(\[data-theme=light\]\)|\[data-theme=dark\])\{([^}]*)\}/g)].map((m) => m[1].trim());
+  expect(lists).toHaveLength(2); expect(lists[0]).toBe(lists[1]);
 });
 
 test('times need no colon: they fill in from the right, and tapping one replaces it', async ({ browser }) => {
@@ -644,7 +672,8 @@ test('with towers on, the mini view says which target each rally is for and laun
   const p = await visitor(browser, onAndroid({ width: 320, height: 520 })), { edit } = await board({ type: 'towers', on: true }, ally('Ashford', 40, { march: { castle: 40, north: 31 } }), foe('Vex', 52));
   await change(edit, { type: 'track', id: 't1', target: 'south', leader: 'Vex', leaves: Date.now() + 90e3 });
   await p.goto(`/r/${edit}`); await isMini(p);
-  await expect(p.locator('.glance .enemy')).toContainText('hits South Tower'); await expect(p.locator('.rows')).toContainText('South Tower');
+  await expect(p.locator('.glance .enemy')).toContainText('South Tower, march ?'); await expect(p.locator('.rows')).toContainText('South Tower');
+  await change(edit, { type: 'track', id: 't2', target: 'south', leader: 'Vex', leaves: Date.now() + 90e3, march: 20 }); await expect(p.locator('.glance .enemy')).toContainText('hits South Tower', { timeout: 8000 });
   await p.locator('.dock select').selectOption({ label: 'North Tower' });
   await p.click('[data-act=spot]'); await expect(p.locator('#sheet')).toContainText('North Tower'); await save(p); await done(p);
   await expect.poll(async () => (await stateOf(edit)).rallies.map((x) => x.target).sort()).toEqual(['north', 'south']);
@@ -753,4 +782,53 @@ test('opening a board asks for it once, and shows it before the clock checks are
   const q = await visitor(browser, { viewport: phone }); await q.goto(`/r/${edit}`); await leaders(q, true); await q.fill('#ally-name', 'Brann'); await tab(q, 'board'); await expect(q.locator('.quick')).toBeVisible(); await tab(q, 'leaders');
   await expect(q.locator('#ally-name')).toHaveValue('Brann');
   for (const x of [p, q]) expect(x.errors).toEqual([]);
+});
+
+/* ---------- "Join FAE!" now and then ---------- */
+
+const eager = (p) => p.addInitScript(() => { Math.random = () => 0; });                          // always greets you, as soon as it may
+const places = (p) => p.evaluate(() => [...document.querySelectorAll('.rows > li, .quick, .glance, .full, .field')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }));
+
+test('the sprite says his line in empty space, moves nothing, lets taps through and leaves again', async ({ browser }) => {
+  for (const viewport of [{ width: 412, height: 600 }, { width: 412, height: 780 }]) {
+    const p = await visitor(browser, onAndroid(viewport)), { edit } = await board(foe('Vex', 52)), sprite = p.locator('.adspace .sprite'), says = p.locator('.says');
+    await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 200e3 });
+    await eager(p); await p.goto(`/r/${edit}`); await expect(p.locator('.rows')).toContainText('Vex'); await expect(sprite).toBeHidden();
+    const was = await places(p);
+    await expect(says).toBeVisible({ timeout: 6000 }); await expect(says).toHaveText('Love the tools? Want more? Join FAE!'); await p.waitForTimeout(1500);
+    expect(await places(p)).toEqual(was);
+    const at = await sprite.boundingBox(), rows = await p.locator('.field').boundingBox(), dock = await p.locator('.quick').boundingBox();
+    expect(at.y).toBeGreaterThanOrEqual(rows.y + rows.height); expect(at.y + at.height).toBeLessThanOrEqual(dock.y + 1); expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(await p.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('.adspace'), [at.x + at.width - 30, at.y + 40])).toBe(true);
+    await expect(sprite).toBeHidden({ timeout: 12000 });
+    expect(p.errors).toEqual([]);
+  }
+});
+
+test('he’s gone the moment a form opens, and doesn’t come while one is open or a rally is about to land', async ({ browser }) => {
+  const p = await visitor(browser, onAndroid({ width: 412, height: 600 })), { edit } = await board(ally('Ashford', 40), foe('Vex', 52)), space = p.locator('.adspace');
+  await eager(p); await p.goto(`/r/${edit}`); await expect(p.locator('.sprite')).toBeVisible({ timeout: 6000 });
+  await p.click('[data-act=plan]'); await expect(p.locator('.sprite')).toBeHidden({ timeout: 200 }); await p.keyboard.press('Escape'); await done(p);
+  // on a fresh page, with the form open before he would have come
+  const q = await visitor(browser, onAndroid({ width: 412, height: 600 })); await eager(q); await q.goto(`/r/${edit}`); await q.click('[data-act=spot]');
+  await q.waitForTimeout(5000); await expect(q.locator('.adspace')).not.toHaveClass(/big|small/); await q.keyboard.press('Escape');
+  await expect(q.locator('.adspace')).toHaveClass(/big/, { timeout: 4000 });
+  // an enemy lands within 20 seconds, so this is no time for it
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() - 36e3 });
+  await expect(q.locator('.adspace')).not.toHaveClass(/big|small/, { timeout: 5000 });
+  const w = await visitor(browser, onAndroid({ width: 412, height: 600 })); await eager(w); await w.goto(`/r/${edit}`); await expect(w.locator('.rows')).toContainText('Vex');
+  await w.waitForTimeout(4000); await expect(w.locator('.adspace')).not.toHaveClass(/big|small/);
+  for (const x of [p, q, w]) expect(x.errors).toEqual([]);
+});
+
+test('with no room for him it’s a small label: in the bar of the mini view, under the list otherwise', async ({ browser }) => {
+  const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+  for (const [viewport, where] of [[{ width: 360, height: 430 }, '.bar .ad'], [{ width: 412, height: 780 }, '.adspace .ad']]) {
+    const p = await visitor(browser, onAndroid(viewport)), { edit } = await board(...names.map((n, i) => foe(n, 30 + i)));
+    await change(edit, ...names.map((n, i) => ({ type: 'track', id: `t${n}`, target: 'castle', leader: n, leaves: Date.now() + 150e3 + i * 9e3 })));
+    await eager(p); await p.goto(`/r/${edit}`); await expect(p.locator('.rows > li')).toHaveCount(9); const was = await places(p);
+    await expect(p.locator(where)).toBeVisible({ timeout: 6000 }); await expect(p.locator('.sprite')).toBeHidden(); expect(await places(p)).toEqual(was);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    expect(p.errors).toEqual([]);
+  }
 });

@@ -76,8 +76,8 @@ Whoever has a link is trusted with it. If one leaks, replace it under **Settings
 
 **In a battle.** Everything happens on the board. Nothing sends you to another page.
 
-- **Enemy opened** shows two timers, one for the rally and one for the march after it. The rally timer starts at 5:00 with that tap. Match it to the game with −10, −1, +1 and +10 or by typing over it, then tap **Put on the board**. Nobody else sees the rally before that. The name can wait, and an enemy you've named before is one tap in the same panel.
-- **March times come later.** The game only shows how long an enemy marches once they've set off. Until someone enters it, the march timer starts from 0:17 (`USUAL` in `rallies/core.js`). That's a guess, so the board marks the time with `~` and asks for the real one. When the guess runs out, the row says **Enter march time**, never that they've hit. The time is kept for that enemy's next rally on the same target.
+- **Enemy opened** shows two timers, one for the rally and one for the march after it. The rally timer starts at 5:00 with that tap. Match it to the game with −10, −1, +1 and +10 or by typing over it, then tap **Put on the board**. Nobody else sees the rally before that. The name and the march time can wait, and an enemy you've named before is one tap in the same panel.
+- **March times come later.** The game only shows how long an enemy marches once they've set off. Until someone enters it, the march timer is empty and the board says it's unknown. A rally that's still waiting shows the time until they march with a `+`, because they can't hit sooner than that. Once they set off, the row asks commanders to **Enter march time** and shows everyone else a `?`. It never says they've hit. The time is kept for that enemy's next rally on the same target.
 - **Call a rally** opens with the group you called last already picked, leaving out anyone whose rally is out. **Call and copy** puts it on the board and copies the opening times for chat. The same panel ticks people one by one, and opens or lands at a set time. Settings decides which delays it offers: 15 and 30 seconds to begin with, and 20, 45 and 60 if you want them.
 - **Waiting or On the way.** A rally that's still waiting is hollow and can be called off. One on its way is filled in.
 - **Tap a rally** to correct it, take someone out of a call, or cancel it. Corrections reach the team when you save them.
@@ -95,15 +95,19 @@ A small window switches to the **mini view** by itself. It shows the clock, the 
 - `lands = opens + 5:00 + march time`. The leader with the longest march opens first, at the time you picked. Everyone else opens later by the difference.
 - Relative times round up to the next whole second, so every opening time can be read off the UTC clock.
 - **All land** works the other way round, from the landing time back.
-- An enemy rally lands when the timer on it runs out, plus that leader's march time. Until someone enters that, the board shows a guess and when they set off. Once they have, typing the time left on their march gives the march time, and it's kept for their next rally. That also covers a leader who has teleported since.
+- An enemy rally lands when the timer on it runs out, plus that leader's march time. Until someone enters that, the board only says when they march or how long ago they set off. Once they have, typing the time left on their march gives the march time, and it's kept for their next rally. That also covers a leader who has teleported since.
 - A leader has one rally per target at a time. Calling or tracking them again replaces the last one. Calls leave out anyone who already has a rally out. Two commanders who spot the same enemy rally don't add it twice.
 - If you correct a march time, rallies already on their way move with it.
+
+**Colors.** Enemies are red and ours are blue, in names and timers alike. Shapes say it too: theirs are diamonds and ours are circles. Settings has **Auto**, **Light** and **Dark**, and two color blind modes. **Red-green** makes enemies orange and ours sky blue. **Blue-yellow** makes them pink-red and teal. Each choice stays on the device that made it, and people with the watch link find them under the board. The colors were checked with a simulation of each kind of color blindness (Machado 2009). Check again if you change them.
 
 **Typing times.** Phone number pads have no colon, so times fill in from the right as you type: `37` becomes 0:37, `120` becomes 1:20 and `437` becomes 4:37. A time of day fills in from the left, so `140530` becomes 14:05:30.
 
 **The clock** follows the server, not the phone. Every answer from the server carries its time, and the page trusts the quickest one. It checks again every two minutes, and right away if the phone's clock is changed or the phone wakes up. No timer counts down by itself. Each one is worked out from that clock every second, so small errors never add up.
 
 **Timers tick together.** Every rally opens on a whole second, so all the timers change with the UTC clock. An enemy rally counts from the second you tapped in, so it can run up to a second ahead of your tap and never behind it.
+
+**Join FAE!** Every few minutes, or when you come back to a board, a small acorn knight flies in for eight seconds and asks people to join. He only uses empty space between the rallies and the buttons; when there isn't any, a small label says **Join FAE!** instead. He never comes while a form is open, or while a rally opens or lands within 20 seconds. Change `AD` in `rallies/app.js` to say something else, or empty its `lines` to turn it off. Don't load an ad network's script on a board: it would see the board's link.
 
 **Idle pages.** The page works once a second, only redraws what you can see, and stops while nobody can see it, as when its bubble is closed.
 
@@ -282,7 +286,7 @@ KvK Rally Command:
 - changes: tracking twice, calling again, correcting a march time, undo, towers, and sending every change twice without harm
 - boards: commander and watch links, changes made at the same moment, replaced links, guessing limits, and old boards being deleted
 - live updates on Cloudflare's local runtime (`wrangler pages dev`): a call shows up for someone else without their page asking for it, and replacing a link doesn't lock out whoever replaced it
-- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers and the guess running out, picking the delays, the mini view at three window sizes, the home screen icon, the clock when the phone's own is wrong or gets changed, every timer ticking together, a hidden page doing nothing, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
+- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers, a march time nobody knows yet, light and dark, the color blind modes, picking the delays, the mini view at three window sizes, the home screen icon, the clock when the phone's own is wrong or gets changed, every timer ticking together, a hidden page doing nothing, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
 
 Bear Trap planner, both the optimizer and the page:
 

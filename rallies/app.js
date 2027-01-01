@@ -2,7 +2,7 @@
 //   /rallies/   make a board, or go back to one you've opened here
 //   /r/CODE     a board. The code decides whether you can change it or only watch.
 //   /rallies/?app   where the home screen icon starts: the board you had open last
-import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, thisSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, USUAL, WAIT } from './core.js';
+import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, thisSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, WAIT } from './core.js';
 import { api, checkClock, clock, example, remote, watchClock, whenClockMoves } from './store.js';
 import { closeSheet, copyText, drawSheet, h, hideToast, icon, openSheet, paint, raw, toast } from './ui.js';
 
@@ -45,7 +45,7 @@ const keepPrefs = () => { prefs.when = ui.when; save(PREFS, prefs); };
 const board = () => S.state;
 const canEdit = () => S.role === 'edit';
 const targets = () => (board().towers ? TARGETS : TARGETS.slice(0, 1)).map(([id]) => id);
-const due = (r) => (known(r) ? landsAt(r) : leavesAt(r) + USUAL * 1000);       // when it lands, or our guess
+// Nobody knows how long an enemy marches until they set off. Until someone enters it, landsAt() is when they set off: the earliest they could hit.
 const mouse = matchMedia('(hover:hover) and (pointer:fine)'), still = matchMedia('(prefers-reduced-motion:reduce)'), wide = matchMedia('(min-width:760px)');
 wide.addEventListener('change', () => { if (S) draw(); });
 
@@ -84,7 +84,7 @@ const HOLD = 8e3, NEAR = 15e3;                              // a landed rally st
 const near = (lands, now) => lands > now && lands - now <= NEAR;
 const justNow = (r, now) => now >= r.open && now - r.open < 5e3;       // the seconds in which "open now" still makes sense
 const shown = (now) => board().rallies.filter((r) => goneAt(r) + (known(r) ? HOLD : 0) > now);
-const moment = () => { const now = clock(); return S ? `${shown(now).map((r) => r.id + phase(r, now) + (known(r) ? near(landsAt(r), now) : now >= due(r)) + (mini() ? near(r.open, now) + '' + justNow(r, now) : '')).join()}|${ui.edit ? phase(lined(), now) + !!typing(now) + (now >= due(lined())) : ''}` : ''; };
+const moment = () => { const now = clock(); return S ? `${shown(now).map((r) => r.id + phase(r, now) + (known(r) && near(landsAt(r), now)) + (mini() ? near(r.open, now) + '' + justNow(r, now) : '')).join()}|${ui.edit ? phase(lined(), now) + !!typing(now) : ''}` : ''; };
 let was = '';
 function tick() {
   const now = clock();
@@ -98,16 +98,68 @@ function tick() {
 // Once a second, right after each UTC second begins, so the times change on the beat on every phone. It's quicker only while a typed
 // time or a new window size is settling, and it stops while nobody can see the page.
 let next = 0;
-const beat = () => { watchClock(); try { tick(); } finally { schedule(); } };
+const beat = () => { watchClock(); try { tick(); adBeat(); } finally { schedule(); } };
 function schedule() {
   clearTimeout(next);
   const rest = 1005 - (clock() % 1000);
   if (!document.hidden) next = setTimeout(beat, ui.typing || changed ? Math.min(200, rest) : rest);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S) draw(); beat(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return clearTimeout(next);
+  if (S) draw();
+  adOnReturn(); beat();
+});
 addEventListener('resize', () => { if (S) checkSize(); schedule(); });
 whenClockMoves(() => { if (S) draw(); beat(); });
-beat();
+
+/* ---------- a line of our own, now and then ---------- */
+
+// A sprite flies in to say it where the board has empty space, and otherwise it's a small label. Both have a place of their own, so
+// nothing moves or gets covered when they come and go, and they can't be tapped. Each line has the words for his bubble and a short
+// version for the label.
+const AD = { lines: [['Love the tools?\nWant more? Join FAE!', 'Join FAE!']], show: 8e3, every: [120e3, 300e3], onReturn: 0.3, apart: 60e3, quiet: 20e3 };     // onReturn: how often it greets you when you come back
+const nextAd = () => performance.now() + AD.every[0] + Math.random() * (AD.every[1] - AD.every[0]);
+let ad = { on: false, big: false, line: AD.lines[0] || [], next: nextAd(), ends: 0, last: -AD.apart, rolled: -AD.apart };
+// Not while anything is about to open or land or needs its march time, and never while a form is open or you're typing
+const calm = (now) => document.hasFocus() && $('toast').hidden && !$('sheet').open && S.status !== 'offline' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.nodeName)
+  && (mini() || wide.matches || !canEdit() || ui.tab === 'board')
+  && !active(board(), now).some((x) => justNow(x, now) || (!known(x) && now >= leavesAt(x)) || [x.open, landsAt(x)].some((t) => t > now && t - now < AD.quiet));
+function adBeat() {
+  if (!S || !AD.lines.length) return;
+  const t = performance.now(), ok = calm(clock());
+  if (ad.on ? ok && t < ad.ends : !ok || t < ad.next) return;
+  ad.on = !ad.on;
+  if (ad.on) {
+    const space = document.querySelector('.adspace');
+    Object.assign(ad, { ends: t + AD.show, line: AD.lines[Math.floor(Math.random() * AD.lines.length)], big: !!space && space.clientHeight >= 92 });
+  } else { ad.last = t; ad.next = nextAd(); }
+  for (const el of document.querySelectorAll('.ad,.says')) el.textContent = ad.line[el.matches('.ad') ? 1 : 0];
+  for (const el of document.querySelectorAll('.adspace,.bar .ad')) { el.classList.toggle('big', ad.on && ad.big); el.classList.toggle('small', ad.on && !ad.big); }
+}
+function adOnReturn() {
+  const t = performance.now();
+  if (ad.on || t - ad.last < AD.apart || t - ad.rolled < 5e3) return;      // coming back sends two events, which is still one return
+  ad.rolled = t;
+  if (Math.random() < AD.onReturn) ad.next = Math.min(ad.next, t + 2e3);
+}
+addEventListener('focus', adOnReturn);
+const adNow = () => (ad.on ? (ad.big ? 'big' : 'small') : '');
+const adLabel = () => h`<p class="ad ${adNow()}" data-part="ad" aria-hidden="true">${ad.line[1]}</p>`;
+// An acorn in a knight's helmet, with wings, a shield and a flag
+const SPRITE = `<svg viewBox="122 205 830 800" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+<g class="wings" fill="#DCEFF8" stroke="#8FB6C8" stroke-width="9"><path d="M320 690C260 625 195 600 158 616c-40 22-16 90 40 134l122 10z"/><path d="M620 700c55-62 128-100 172-82 42 28 4 102-60 138l-112 14z"/><path d="M600 800c20 62 92 92 134 70 30-28-2-72-44-82z"/></g>
+<g fill="#9B9EA3" stroke="#45464B" stroke-width="13"><path d="m356 895 10 70c6 20 18 27 34 25s26-16 28-35l8-45z"/><path d="m584 895-8 70c-6 20-18 27-34 25s-26-16-27-35l-9-45z"/><path d="M600 800c70-4 150-22 153-64 0-28-18-42-40-35l-80 32z"/></g>
+<path d="M283 535l2 40c3 95 30 160 68 215l2 82c30 45 70 64 115 73 48-9 100-28 132-73l23-90c22-60 34-130 31-207l2-40z" fill="#E3AE57"/><path d="M602 540l2 40c12 90-2 150-34 205l-20 130c24-10 40-24 52-43l23-90c22-60 34-130 31-207l2-35z" fill="#CD9643"/><path d="M283 535l2 40c3 95 30 160 68 215l2 82c30 45 70 64 115 73 48-9 100-28 132-73l23-90c22-60 34-130 31-207l2-40z" fill="none" stroke="#5E3D20" stroke-width="13"/>
+<path d="M330 733c48 26 95 37 140 37s90-10 125-33l30 52-22 73c-42 22-88 32-133 34-45-4-90-14-128-34z" fill="#A6A9AE" stroke="#45464B" stroke-width="13"/><path d="M470 798v66" stroke="#5F6166" stroke-width="9"/>
+<path d="M263 550c-6-118 96-184 207-184s216 66 210 184z" fill="#99693F" stroke="#4A301C" stroke-width="13"/><path d="m300 482 62-66 50 46 58-62 58 62 50-46 62 66M362 416l34-34M578 416l-34-34" fill="none" stroke="#75492A" stroke-width="8"/>
+<path d="M425 305c14-20 32-26 42-14 18 24 24 48 23 74h-36c0-26-10-44-29-60z" fill="#8E603A" stroke="#4A301C" stroke-width="12"/>
+<path d="M498 350c6-38 8-66 22-88 12-17 30-14 42 6 4-28 26-52 46-44 14 5 22 12 24 22 18-26 58-20 53 9-3 20-22 30-40 35 24 10 22 35 4 40-18 4-34-4-48-12 14 24 2 44-22 44-30 0-54-6-81-12z" fill="#86BC5A" stroke="#3E6934" stroke-width="12"/><path d="M512 340c30-34 60-54 98-68" fill="none" stroke="#3E6934" stroke-width="8"/>
+<path d="M259 541c2-8 10-12 21-16l190-73 194 76c14 4 22 8 22 17l-6 52c-4 12-18 10-30 4-58-26-118-38-180-38s-124 14-184 40c-12 6-20 6-23-6z" fill="#5D88D3" stroke="#26365F" stroke-width="13"/><path d="M470 474v54" stroke="#26365F" stroke-width="10"/>
+<g class="eyes" fill="#553114"><ellipse cx="385" cy="636" rx="22" ry="27"/><ellipse cx="557" cy="636" rx="22" ry="27"/></g><path d="M438 660c18 30 46 30 64 0" fill="none" stroke="#553114" stroke-width="12"/>
+<path d="m790 450 148 92-172 38z" fill="#E2664B" stroke="#5A2A1E" stroke-width="12"/><path d="m775 434-80 376" stroke="#4A301C" stroke-width="44"/><path d="m775 434-80 376" stroke="#AD7F4B" stroke-width="22"/><path d="M590 745c0-24 24-40 46-34 22 8 24 28 8 44-12 20-34 24-48 12-4-4-6-12-6-22z" fill="#A6A9AE" stroke="#45464B" stroke-width="12"/>
+<path d="M152 742c38-4 70-14 98-28 32 12 64 16 101 16l1 130c-16 46-46 80-88 105-46-24-78-58-96-105z" fill="#C3C7CD" stroke="#3C3D42" stroke-width="14"/><path d="M182 768c26-4 48-12 68-22 24 8 50 12 78 12v94c-12 34-34 60-64 80-32-18-56-44-69-80z" fill="#5D88D3"/><path d="M212 792c16-2 30-5 42-10 14 2 28 3 44 2l-1 66c-6 18-18 32-35 44-22-10-38-26-46-46z" fill="#fff"/><path d="M256 782c14 2 26 3 42 2l-1 66c-6 18-18 32-35 44z" fill="#DDE1E8"/></svg>`;
+const adSpace = () => h`<div class="adspace ${adNow()}" data-part="adspace" aria-hidden="true">${!mini() && h`<p class="ad">${ad.line[1]}</p>`}<div class="sprite"><span class="says">${ad.line[0]}</span>${raw(SPRITE)}</div></div>`;
+adOnReturn(); beat();
 
 /* ---------- what's on its way: one row for each call of ours and each enemy rally, soonest first ---------- */
 
@@ -115,14 +167,14 @@ function rowsOf(list, now) {
   const calls = new Map();
   for (const r of list) { const k = r.side === 'ally' ? r.call : r.id; calls.set(k, [...(calls.get(k) || []), r]); }
   return [...calls.entries()].map(([id, all]) => {
-    const rs = all.sort((a, b) => a.open - b.open), left = rs.filter((r) => due(r) > now), sure = rs.every(known), lands = Math.min(...(left.length ? left : rs).map(due));
-    return { id, rs, side: rs[0].side, target: rs[0].target, name: rs.length > 1 ? rs[0].group || (rs.length === 2 ? `${rs[0].name}, ${rs[1].name}` : `${rs[0].name} +${rs.length - 1}`) : rs[0].name, lands, sure, lost: !sure && now >= lands, off: rs.every((r) => now >= leavesAt(r)) };      // off: on the way, so it can't be a bluff any more. lost: our guess has run out, so nobody knows when it lands
+    const rs = all.sort((a, b) => a.open - b.open), left = rs.filter((r) => landsAt(r) > now), sure = rs.every(known), lands = Math.min(...(left.length ? left : rs).map(landsAt)), off = rs.every((r) => now >= leavesAt(r));
+    return { id, rs, side: rs[0].side, target: rs[0].target, name: rs.length > 1 ? rs[0].group || (rs.length === 2 ? `${rs[0].name}, ${rs[1].name}` : `${rs[0].name} +${rs.length - 1}`) : rs[0].name, lands, sure, off, lost: off && !sure };      // off: on the way, so it can't be a bluff any more. lost: nobody has said when it lands
   }).sort((a, b) => a.lands - b.lands);
 }
 
 // The next one with a time on it. One we've lost track of only counts when there's nothing else to show.
 const soonest = (rows) => rows.find((r) => !r.lost) || rows[0];
-const eta = (row) => (row.lost ? h`<span class="n">?</span>` : row.sure ? until(row.lands) : h`<span class="n guess"><span class="sr">about </span><span aria-hidden="true">~</span>${until(row.lands)}</span>`);
+const eta = (row) => (row.lost ? h`<span class="n">?</span>` : row.sure ? until(row.lands) : h`<span class="n plus">${until(row.lands)}<span aria-hidden="true">+</span><span class="sr"> or more</span></span>`);
 
 /* ---------- the bar: the UTC clock and who hits next are always in sight ---------- */
 
@@ -131,10 +183,10 @@ const homeLink = h`<a class="tools" href="${window.RALLY_EXAMPLE ? 'https://king
 const utc = () => h`<div class="utc"><span class="n" data-clock role="timer" aria-label="UTC clock">${fmtClock(clock())}</span><small>UTC</small></div>`;
 const cutoff = () => S.status === 'offline' && h`<p class="cutoff" role="status">You’re offline, so this board may be out of date.${S.unsent > 0 && ` We’ll send your ${plural(S.unsent, 'change')} when you’re back.`}</p>`;
 function drawBar() {
-  if (mini()) return paint($bar, h`<div class="bar">${utc()}<button type="button" class="full" data-act="full">${icon('grow')}Full board</button></div>${cutoff()}`);
+  if (mini()) return paint($bar, h`<div class="bar">${utc()}${adLabel()}<button type="button" class="full" data-act="full">${icon('grow')}Full board</button></div>${cutoff()}`);
   const [cls, state] = STATUS[S.status], label = canEdit() || S.status === 'offline' ? state : 'Watch only', now = clock(), rows = rowsOf(active(board(), now), now), away = canEdit() && ui.tab !== 'board';
   const cells = [['enemy', 'hits', 'No enemy rally'], ['ally', 'lands', 'No rally of ours']].map(([side, verb, none]) => {
-    const mine = rows.filter((x) => x.side === side), r = soonest(mine), where = r && [board().towers ? targetName(r.target) : r.off ? 'on the way' : 'waiting', mine.length > 1 && `+${mine.length - 1}`].filter(Boolean);
+    const mine = rows.filter((x) => x.side === side), r = soonest(mine), where = r && [board().towers ? targetName(r.target) : !r.sure ? 'march unknown' : r.off ? 'on the way' : 'waiting', mine.length > 1 && `+${mine.length - 1}`].filter(Boolean);
     return h`<span class="cell ${side} ${r && r.sure && near(r.lands, now) && 'near'}"><small><i class="mark ${r && r.off && 'solid'}"></i>${r ? h`<b>${r.name}</b><span>${r.lost ? '' : `${verb} in`}</span>` : h`<span>${none}</span>`}</small><span class="num">${r ? eta(r) : h`<span class="n">–</span>`}${where && h`<small class="where">${where.map((w) => h`<span>${w} </span>`)}</small>`}</span></span>`;
   });
   paint($bar, h`<div class="bar">
@@ -179,7 +231,8 @@ function boardView() {
     return h`<button type="button" class="${x ? x.side : ''} ${e && e.sure && near(e.lands, now) && 'near'}" data-act="watch" data-id="${t}" ${pressed(target === t)}><span>${targetName(t)}</span><small>${x ? h`<i class="mark ${x.off && 'solid'}"></i>${eta(x)}<span class="sr">${x === e ? 'until an enemy hits' : 'until we land'}</span>${rows.length > 1 && h`<span class="more">+${rows.length - 1}</span>`}` : '–'}</small></button>`;
   })}</div>`}
   ${field(target, rowsOf(list.filter((r) => r.target === target), now), now)}
-  ${!canEdit() && canFloat && h`<div><button type="button" class="quiet flush" data-act="floatHelp">${icon('float')}Keep this over the game</button></div>`}`;
+  ${!canEdit() && h`<div class="extras">${canFloat && h`<button type="button" class="quiet flush" data-act="floatHelp">${icon('float')}Keep this over the game</button>`}<button type="button" class="quiet flush" data-act="colors">${icon('eye')}Colors</button></div>`}
+  ${adSpace()}`;
 }
 
 // Who hits next and when your next rally opens, then a line for each rally. It has the same rows, buttons and panels as the board.
@@ -188,11 +241,12 @@ function miniView() {
   const to = incoming(all, now);
   return h`<div class="war solo" data-part="mini">
     <div class="glance">
-      <div class="cell enemy ${foe && foe.sure && near(foe.lands, now) && 'near'}"><small><i class="mark ${foe && foe.off && 'solid'}"></i><b>${foe ? foe.name : 'Enemy'}</b></small>${foe ? eta(foe) : h`<span class="n">–</span>`}<small>${foe ? (foe.lost ? 'on the way' : many ? `hits ${targetName(foe.target)}` : 'until they hit') : 'no rally'}</small></div>
+      <div class="cell enemy ${foe && foe.sure && near(foe.lands, now) && 'near'}"><small><i class="mark ${foe && foe.off && 'solid'}"></i><b>${foe ? foe.name : 'Enemy'}</b></small>${foe ? eta(foe) : h`<span class="n">–</span>`}<small>${foe ? (!foe.sure ? (many ? `${targetName(foe.target)}, march ?` : 'march unknown') : many ? `hits ${targetName(foe.target)}` : 'until they hit') : 'no rally'}</small></div>
       ${ourNext(me, live, now)}
     </div>
     ${rows.length > 0 && h`<article class="field"><ol class="rows">${rows.map((x) => (x.side === 'ally' ? callRow(x, now) : enemyRow(x, now)))}</ol></article>`}
     ${to.length > 0 && h`<div><button type="button" data-act="copyEta" data-targets="${all.join()}">${icon('copy')}Copy enemy ETAs</button></div>`}
+    ${adSpace()}
     ${canEdit() && h`<div class="dock">${many && h`<label>On<select data-type="watch" aria-label="Target">${all.map((t) => h`<option value="${t}" ${on(t === quickTarget(), 'selected')}>${targetName(t)}</option>`)}</select></label>`}${quickView()}</div>`}
   </div>`;
 }
@@ -239,7 +293,7 @@ function emptyField() {
 
 // The solid part of the line is the march itself. Until the mark reaches it, the rally is still waiting for people to join.
 const track = (row, now) => !row.lost &&
-  h`<span class="track ${row.off && 'moving'} ${now >= row.lands && row.sure && 'hit'}" aria-hidden="true" data-lands="${row.lands}" style="--far:${far(row.lands - now, row.off)};--leg:${place(Math.max(...row.rs.map((r) => r.march || USUAL)) * 1000)}"><i class="leg"></i><i class="run"></i></span>`;
+  h`<span class="track ${row.off && 'moving'} ${now >= row.lands && row.sure && 'hit'}" aria-hidden="true" data-lands="${row.lands}" style="--far:${far(row.lands - now, row.off)};--leg:${place(Math.max(...row.rs.map((r) => r.march || 0)) * 1000)}"><i class="leg"></i><i class="run"></i></span>`;
 const WORDS = { soon: 'Opens in', waits: 'Marches in', marches: 'On the way', landed: 'Landed' };
 const say = (r, now) => { const p = phase(r, now); return h`${WORDS[p]}${p === 'soon' ? h` ${until(r.open)}` : p === 'waits' && h` ${until(leavesAt(r))}`}`; };
 function sayCall(rs, now) {
@@ -251,7 +305,7 @@ function sayCall(rs, now) {
 // Waiting rallies can still be called off, so they look hollow. Ones on their way are filled in and say so.
 const state = (row, now) => (now >= row.lands && row.sure ? '' : h`<b class="state ${row.off && 'off'}">${row.off ? 'On the way' : 'Waiting'}</b>`);
 const line = (row, now, words, glyph) => h`<span class="who"><span class="name"><i class="mark"></i><span class="sr">${row.side === 'enemy' ? 'Enemy rally:' : 'Our rally:'} </span>${row.name}</span><small>${mini() && board().towers && h`<span>${targetName(row.target)}</span>`}${state(row, now)}<span>${words}</span></small></span>
-  <span class="eta"><span class="sr">${row.side === 'enemy' ? 'Hits in' : 'Lands in'} </span>${!row.sure ? h`${!(row.lost && canEdit()) && eta(row)}${row.off && canEdit() ? h`<span class="askfor">Enter march time</span>` : h`<small>${row.lost ? 'no march time' : `~${fmtClock(row.lands)}`}</small>`}` : h`${row.lands > now ? until(row.lands) : h`<span class="n">${row.side === 'enemy' ? 'Hit' : 'Landed'}</span>`}<small>${fmtClock(row.lands)}</small>`}</span>
+  <span class="eta"><span class="sr">${row.side === 'enemy' ? 'Hits in' : 'Lands in'} </span>${!row.sure ? h`${!(row.lost && canEdit()) && eta(row)}${row.off && canEdit() ? h`<span class="askfor">Enter march time</span>` : h`<small class="unknown">march unknown</small>`}` : h`${row.lands > now ? until(row.lands) : h`<span class="n">${row.side === 'enemy' ? 'Hit' : 'Landed'}</span>`}<small>${fmtClock(row.lands)}</small>`}</span>
   <span class="glyph">${glyph && icon(glyph)}</span>${track(row, now)}`;
 const born = new Map();                                     // when each row first showed up, so only new ones slide in
 const fresh = (row) => { const t = performance.now(); if (!born.has(row.id)) born.set(row.id, drawn ? t : -1e3); return t - born.get(row.id) < 400; };
@@ -319,27 +373,27 @@ const setOff = (r, now) => { const t = typing(now); return t ? t.box === 'march'
 // The rally as it would be if you confirmed now. The march time is the one you just gave, or their last one to this target.
 const lined = () => { const e = ui.edit, l = e.side === 'enemy' && foeOf(e); return { ...e, march: e.march || (l && l.march[e.target]) || null }; };
 
-const stepper = (box, label, value, until_, wrong, stuck) => h`<div class="step" role="group" aria-label="${label}">${[[-10, '−10'], [-1, '−1'], 0, [1, '+1'], [10, '+10']].map((x) => (x
-  ? h`<button type="button" data-act="nudge" data-box="${box}" data-by="${x[0]}" ${on(stuck, 'disabled')} aria-label="${x[0] > 0 ? 'Add' : 'Take off'} ${plural(Math.abs(x[0]), 'second')}">${x[1]}</button>`
+const stepper = (box, label, value, until_, wrong, unknown) => h`<div class="step" role="group" aria-label="${label}">${[[-10, '−10'], [-1, '−1'], 0, [1, '+1'], [10, '+10']].map((x) => (x
+  ? h`<button type="button" data-act="nudge" data-box="${box}" data-by="${x[0]}" ${on(unknown && x[0] < 0, 'disabled')} aria-label="${x[0] > 0 ? 'Add' : 'Take off'} ${plural(Math.abs(x[0]), 'second')}">${x[1]}</button>`
   : h`<input id="left-${box}" data-type="left" data-box="${box}" data-fill="span" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="${label}" placeholder="${value}" ${until_ ? raw(`data-until="${until_}"`) : ''} ${on(wrong, 'aria-invalid="true"')}>`))}</div>`;
 const rallySheet = () => {
   const e = ui.edit, now = clock(), mine = e && e.id && board().rallies.find((x) => x.id === e.id);
   if (!e || (e.id && !mine)) return null;
-  const r = lined(), foe = r.side === 'enemy', off = setOff(r, now), sure = known(r), ends = due(r), over = off && now >= ends && !typing(now), lost = over && !sure, wrong = !typing(now) && ui.odd, where = inText(r.target), hits = foe ? 'hits' : 'lands';
+  const r = lined(), foe = r.side === 'enemy', off = setOff(r, now), sure = known(r), ends = landsAt(r), over = off && sure && now >= ends && !typing(now), lost = off && !sure, wrong = !typing(now) && ui.odd, where = inText(r.target), hits = foe ? 'hits' : 'lands';
   const nameless = mine && foe && (foeOf(mine) || {}).auto, mates = foe || !mine ? [] : board().rallies.filter((x) => x.call === mine.call);
   const regulars = foe && !mine ? board().enemies.filter((l) => !l.auto && !active(board(), now).some((x) => x.side === 'enemy' && x.target === r.target && x.leader === l.id)).sort((a, b) => (b.seen || 0) - (a.seen || 0)) : [];
-  const march = r.march || USUAL, about = !sure && !lost && 'about ';
+  const help = !sure && (off ? 'Tap the timer and type the time left in the game. They’re marching now.' : mine ? 'Sync this once they’re marching. The game shows the time left then.' : 'You can put the rally on the board now. Sync the march timer once they’re marching.');
   return { id: `rally-${e.id || 'new'}`, title: !mine ? 'Enemy opened a rally' : nameless ? 'Enemy rally' : mine.name, sub: `${foe ? 'Aimed at' : 'Our rally on'} the ${where}`, body: h`<form class="stack" data-act="saveRally" autocomplete="off">
     <div class="legs">
       <section class="${off ? 'past' : 'now'}" data-part="t-rally"><header><h3>Rally timer</h3><span>${off ? h`set off <span class="n" data-since="${leavesAt(r)}">${fmtSpan(Math.max(0, Math.floor((now - leavesAt(r)) / 1000)))}</span> ago` : now < r.open ? h`opens in ${until(r.open)}` : 'running now'}</span></header>
         ${stepper('rally', 'Time left on the rally', countdown(leavesAt(r) - now), leavesAt(r), wrong === 'rally')}
         ${wrong === 'rally' && h`<p class="flag">Enter a time up to 5:00. Type 437 for 4:37.</p>`}</section>
-      <section class="${off ? 'now' : 'later'} ${lost && 'lost'}" data-part="t-march"><header><h3>March timer</h3><span>${over ? (lost ? 'on the way' : foe ? 'hit' : 'landed') : off ? 'running now' : 'starts after the rally'}</span></header>
-        ${stepper('march', off ? 'Time left on the march' : 'March time', lost ? '?' : off ? countdown(ends - now) : fmtSpan(march), off && !lost && ends, wrong === 'march', lost)}
-        ${wrong === 'march' ? h`<p class="flag">Enter a time like 0:37. Type 37 for that.</p>` : lost ? h`<p>Type the time left on their march.</p>` : !sure && h`<p>${off ? `We guessed ${fmtSpan(USUAL)}. Match it to the game now.` : `${fmtSpan(USUAL)} is a guess. The game shows the real time once they march.`}</p>`}
-        ${off && sure && h`<p class="full">Full march: <b class="n">${fmtSpan(march)}</b></p>`}</section>
+      <section class="${off ? 'now' : 'later'} ${lost && 'lost'}" data-part="t-march"><header><h3>March timer</h3><span>${over ? (foe ? 'hit' : 'landed') : !sure ? 'unknown' : off ? 'running now' : 'starts after the rally'}</span></header>
+        ${stepper('march', off ? 'Time left on the march' : 'March time', !sure ? '–:––' : off ? countdown(ends - now) : fmtSpan(r.march), off && sure && ends, wrong === 'march', !sure)}
+        ${wrong === 'march' ? h`<p class="flag">Enter a time like 0:37. Type 37 for that.</p>` : help && h`<p>${help}</p>`}
+        ${off && sure && h`<p class="full">Full march: <b class="n">${fmtSpan(r.march)}</b></p>`}</section>
     </div>
-    <p class="lands">${lost ? 'Enter the march time to see when they hit.' : h`${hits[0].toUpperCase() + hits.slice(1)} at ${about}<b class="n">${fmtClock(ends)}</b>`}</p>
+    <p class="lands">${lost ? 'Sync the march timer to see when they hit.' : h`${sure ? hits[0].toUpperCase() + hits.slice(1) : 'Marches'} at <b class="n">${fmtClock(ends)}</b>`}</p>
     ${foe && h`<fieldset data-part="who"><legend>Who is it?</legend>${regulars.length > 0 && h`<div class="into names">${regulars.map((l) => h`<button type="button" data-act="who" data-id="${l.id}" ${pressed(e.leader === l.id)}>${l.name}</button>`)}</div>`}
       <input id="foe-name" name="name" maxlength="24" autocapitalize="off" autocomplete="off" enterkeyhint="done" aria-label="Name" placeholder="${regulars.length ? 'Someone new' : nameless ? mine.name : 'Name, if you know it'}" value="${mine && !nameless ? mine.name : ''}" data-type="foeName"></fieldset>`}
     <div class="acts">${!mine ? h`<button type="button" data-act="close">Cancel</button>` : foe ? h`<button type="button" class="danger" data-act="cancel" data-ids="${e.id}">Remove</button>` : mates.length > 1 ? h`<button type="button" class="danger" data-act="drop" data-id="${e.id}">Take out</button>` : h`<button type="button" class="danger" data-act="cancel" data-ids="${e.id}">Cancel call</button>`}
@@ -423,6 +477,17 @@ const floatView = () => h`<div class="float">
     <ul class="muted small"><li>On a Pixel with Android 17, hold the KvK Rally icon and tap <b>Bubble</b>.</li><li>On a Samsung, open KvK Rally and go to your recent apps. Tap its icon there, then <b>Open in pop-up view</b>.</li></ul></div>`}
   <div><b>Mini view</b><p class="muted small">It shows the next enemy hit, your next rally and the buttons you need. Small windows switch to it by themselves.</p><button type="button" data-act="mini">${icon('float')}Show the mini view</button></div></div>`;
 const floatSheet = () => ({ id: 'float', title: 'Keep the board over the game', body: floatView() });
+
+/* ---------- colors: light or dark, and color blind modes. Only for this device ---------- */
+
+const THEMES = [['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], SIGHTS = [['', 'Off'], ['rg', 'Red-green'], ['by', 'Blue-yellow']], darkOut = matchMedia('(prefers-color-scheme:dark)');
+const showColors = () => Object.assign(document.documentElement.dataset, { theme: prefs.theme || (darkOut.matches ? 'dark' : 'light'), sight: prefs.sight || '' });
+showColors(); darkOut.addEventListener('change', showColors);
+const pickOne = (act, label, list) => h`<div class="seg" role="group" aria-label="${label}">${list.map(([id, name]) => h`<button type="button" data-act="${act}" data-id="${id}" ${pressed((prefs[act] || '') === id)}>${name}</button>`)}</div>`;
+const colorView = () => h`<div class="choice"><h4>Light or dark</h4>${pickOne('theme', 'Light or dark', THEMES)}<p class="muted small">Auto matches your device.</p></div>
+  <div class="choice"><h4>Color blind mode</h4>${pickOne('sight', 'Color blind mode', SIGHTS)}<p class="swatch" aria-hidden="true"><span class="enemy"><i class="mark solid"></i>Enemy</span><span class="ally"><i class="mark solid"></i>Ours</span><span class="clock">12:34</span></p>
+    <p class="muted small">Pick the one where these three look different to you.</p></div>`;
+const colorSheet = () => ({ id: 'colors', title: 'Colors', sub: 'This only changes your device.', body: h`<div class="stack">${colorView()}</div>` });
 const settingsView = () => h`
   ${[['view', 'Watch link', 'Send this to everyone. They see the clock and the board, and can’t change anything.'], ['edit', 'Commander link', 'Send this only to people who call rallies. Anyone with it can change everything here.']].map(([which, title, hint]) => h`<section class="people" data-part="s-${which}"><div><h3>${title}</h3><p class="muted small">${hint}</p></div>
     <div class="linkbox"><code>${S.links ? linkOf(S.links[which]) : 'kingshot.auberon.ph/r/…'}</code><button type="button" data-act="copyLink" data-id="${which}">${icon('copy')}Copy</button></div>
@@ -431,6 +496,7 @@ const settingsView = () => h`
   <section class="people" data-part="delays"><div><h3>When you call a rally, it can open in</h3><p class="muted small">Pick the ones you want as buttons. A set time is always there too.</p></div>
     <div class="into" role="group" aria-label="Seconds until the first rally opens">${DELAYS.map((x) => h`<button type="button" data-act="delay" data-secs="${x}" ${pressed(delaysOf(board()).includes(x))}>${x} s</button>`)}</div></section>
   ${!wide.matches && canFloat && h`<section class="people" data-part="s-float"><h3>Keep the board over the game</h3>${floatView()}</section>`}
+  <section class="people" data-part="s-colors"><div><h3>Colors</h3><p class="muted small">This only changes your device.</p></div>${colorView()}</section>
   <section class="people" data-part="s-name"><form class="stack" data-act="title" autocomplete="off"><label class="f">Board name<input id="title" name="title" maxlength="40" required value="${board().title}"></label><div><button>Save name</button></div></form>
   ${!window.RALLY_EXAMPLE && h`<p><a href="/rallies/">All your boards</a></p>`}</section>`;
 
@@ -491,6 +557,9 @@ const ACTS = {
   mini: () => { hideToast(); closeSheet(); ui.tab = 'board'; setMini(true); toTop(); },
   full: () => { hideToast(); ui.tab = 'board'; setMini(false); toTop(); },
   floatHelp: () => openSheet(floatSheet),
+  colors: () => openSheet(colorSheet),
+  theme: (d) => { prefs.theme = d.id; keepPrefs(); showColors(); },
+  sight: (d) => { prefs.sight = d.id; keepPrefs(); showColors(); },
   install: async () => { const ask = install; install = null; await ask.prompt(); },
   fold: (d) => { ui.open[d.id] = d.open !== 'true'; },
   // Starts with the group you called last, so calling it again is one more tap
@@ -551,7 +620,7 @@ const ACTS = {
     const e = ui.edit, now = clock(), by = Number(d.by), foe = e.side === 'enemy';
     ui.typing = null; ui.odd = '';
     for (const el of document.querySelectorAll('[data-type=left]')) el.value = '';
-    if (d.box === 'march') e.march = Math.max(1, (lined().march || USUAL) + by);
+    if (d.box === 'march') e.march = Math.max(1, (lined().march || Math.max(0, Math.floor((now - leavesAt(e)) / 1000))) + by);      // with nothing there yet, +10 means ten seconds left
     else e.open = foe ? Math.min(thisSecond(now), e.open + by * 1000) : e.open + by * 1000;              // an enemy's rally can't have more than five minutes left
   },
   saveRally: () => {
@@ -559,7 +628,6 @@ const ACTS = {
     const t = clock(), gone = t >= leavesAt(e);
     if ($('left-rally').value === '0') e.open = thisSecond(t) - WAIT * 1000;                            // confirmed as it is, so it's a real 0: they've just set off
     if ($('left-march').value === '0' && gone) e.march = Math.max(1, Math.floor((t - leavesAt(e)) / 1000));      // or they've just hit
-    if (e.id && gone && !known(lined()) && t < due(e)) e.march = USUAL;                      // you had the running march in front of you and saved it, so the guess was right
     ui.typing = null;                                        // so a time that makes no sense says so right away
     if (ui.odd) { ui.focus = `#left-${ui.odd}`; return; }
     if (!e.id) {

@@ -10,12 +10,19 @@
   --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --side:16px; --nav:0px;
 }
-@media (prefers-color-scheme:dark){:root{
+/* Dark follows the device, unless a page sets data-theme. Keep the two lists below the same; a test checks that. */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   color-scheme:dark;
   --bg:#10151C; --surface:#1A222D; --sunk:#232D3A; --ink:#E8EDF4; --muted:#A0ACBC; --line:#2A3441; --edge:#6B7a8F;
   --accent:#8FADF5; --accent-ink:#10182A; --accent-soft:#223154; --good:#76CB98; --warn:#F2A084; --warn-soft:#38231C;
   --navy:#20325C; --navy-line:#47598A; --navy-muted:#B9C5DF; --gold:#F0CB6B; --gold-soft:#332C19; --gold-ink:#EBC563;
 }}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#10151C; --surface:#1A222D; --sunk:#232D3A; --ink:#E8EDF4; --muted:#A0ACBC; --line:#2A3441; --edge:#6B7a8F;
+  --accent:#8FADF5; --accent-ink:#10182A; --accent-soft:#223154; --good:#76CB98; --warn:#F2A084; --warn-soft:#38231C;
+  --navy:#20325C; --navy-line:#47598A; --navy-muted:#B9C5DF; --gold:#F0CB6B; --gold-soft:#332C19; --gold-ink:#EBC563;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
