@@ -37,9 +37,9 @@ test('Set up my planner from the example: a new account, troops required, everyo
   await expect(page.locator('#gBody img')).toHaveCount(2);
   await skip(page);
 
-  await page.fill('#g-l-0', 'Jorgen');
+  await page.fill('#g-l-0', 'Torvald');
   await page.click('[data-act="add:1"]');
-  await page.fill('#g-l-1', 'Winza');
+  await page.fill('#g-l-1', 'Pella');
   await page.click('[data-act="add:1"]');
   await page.fill('#g-l-2', 'Kitex');
   await next(page);
@@ -57,7 +57,7 @@ test('Set up my planner from the example: a new account, troops required, everyo
   await next(page);
   await expect(heading(page)).toHaveText('What order do rallies open in?');
   const rows = (await rallyRows(page, '#gOrderHost')).filter(r => !r.startsWith('–'));
-  expect(rows).toEqual(['30:00: You', '29:15: Jorgen', '28:30: Winza']);
+  expect(rows).toEqual(['30:00: You', '29:15: Torvald', '28:30: Pella']);
   await next(page);
   await page.fill('#g-c-' + (await profile(page)).leaders[0].id, '110,000');
   await next(page);
@@ -75,7 +75,7 @@ test('Set up my planner from the example: a new account, troops required, everyo
   expect(p.troops.arc[8]).toBe(253000);
   expect(p.marches).toBe(6);
   expect(p.leadCap).toBe('120310');
-  expect(p.leaders.map(l => [l.name, l.k, l.on, l.cap])).toEqual([['Jorgen', 1, true, '110000'], ['Winza', 1, true, ''], ['Kitex', 1, false, '']]);
+  expect(p.leaders.map(l => [l.name, l.k, l.on, l.cap])).toEqual([['Torvald', 1, true, '110000'], ['Pella', 1, true, ''], ['Kitex', 1, false, '']]);
   expect(p.joinCap).toBe('45000');
   expect(p.buffA).toBe(10);
   expect(s.advanced).toBe(true);
@@ -130,16 +130,16 @@ test('guessing without leading compares everyone with a baseline leader', async 
   await page.click('[data-act="str:guess"]');
   await next(page);
   await expect(page.locator('#gBody')).toContainText('pick one leader as the baseline');
-  await page.selectOption('#g-base', { label: 'Jorgen' });
-  await expect(page.locator('#gBody label:has-text("Jorgen") select')).toHaveCount(1);   // only the baseline picker
+  await page.selectOption('#g-base', { label: 'Torvald' });
+  await expect(page.locator('#gBody label:has-text("Torvald") select')).toHaveCount(1);   // only the baseline picker
   const id = n => page.evaluate(n => window.__plannerTest.S.leaders.find(l => l.name === n).id, n);
-  await page.selectOption('#g-g-' + await id('Winza'), '0.6');
-  await page.selectOption('#g-g-' + await id('Raistlin'), '1.2');
+  await page.selectOption('#g-g-' + await id('Pella'), '0.6');
+  await page.selectOption('#g-g-' + await id('Tamsin'), '1.2');
   await next(page);
   const ls = (await profile(page)).leaders;
-  expect(ls.find(l => l.name === 'Jorgen').k).toBe(1);
-  expect(ls.find(l => l.name === 'Winza').k).toBe(0.6);
-  expect(ls.find(l => l.name === 'Raistlin').k).toBe(1.2);
+  expect(ls.find(l => l.name === 'Torvald').k).toBe(1);
+  expect(ls.find(l => l.name === 'Pella').k).toBe(0.6);
+  expect(ls.find(l => l.name === 'Tamsin').k).toBe(1.2);
 });
 
 test('After a bear: presets come from the plan, buffs then are kept apart, and Use these strengths updates leaders', async ({ page }) => {
@@ -162,10 +162,10 @@ test('After a bear: presets come from the plan, buffs then are kept apart, and U
   await expect(page.locator('#gBody img')).toHaveCount(3);
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   for (const [k, v] of ['10m', '10.4m', '9.8m'].entries()) await page.fill(`#g-h-me-${k}`, v);
-  for (const [k, v] of ['3,000,000', '3.1m', '2.9m'].entries()) await page.fill(`#g-h-${ids.Winza}-${k}`, v);
+  for (const [k, v] of ['3,000,000', '3.1m', '2.9m'].entries()) await page.fill(`#g-h-${ids.Pella}-${k}`, v);
   await next(page);
   await expect(heading(page)).toHaveText("Here's how strong each rally is");
-  await expect(page.locator('.gres')).toContainText('Winza');
+  await expect(page.locator('.gres')).toContainText('Pella');
   await expect(page.locator('#gNext')).toHaveText('Use these strengths');
   await next(page);
   await expect(heading(page)).toHaveText('Strengths updated');
@@ -173,7 +173,7 @@ test('After a bear: presets come from the plan, buffs then are kept apart, and U
   const p = await profile(page);
   expect(p.mBuffA).toBe(0);
   expect(p.buffA).toBe(10);                                   // planning buffs untouched
-  expect(p.leaders.find(l => l.name === 'Winza').k).not.toBe(0.34);
+  expect(p.leaders.find(l => l.name === 'Pella').k).not.toBe(0.34);
   expect(p.calScale).toBeGreaterThan(0);
   // the same hits measured as if buffs had been running give a lower calibration
   const cal0 = p.calScale;
@@ -192,10 +192,10 @@ test('Before a bear: troops can be skipped, Joining and caps carry into the plan
   await page.click('[data-act="path:before"]');
   await expect(page.locator('#gNote')).toHaveText('Skip keeps your current troop counts.');
   await skip(page);
-  await page.click('.gpill:has-text("Winza")');
+  await page.click('.gpill:has-text("Pella")');
   await next(page);
   const timed = (await rallyRows(page, '#gOrderHost')).filter(r => !r.startsWith('–')).flatMap(r => r.replace(/^[\d:]+: /, '').split(', '));
-  expect(timed).not.toContain('Winza');
+  expect(timed).not.toContain('Pella');
   expect(timed).toContain('You');
   await next(page);
   await expect(heading(page)).toHaveText('Any caps this run?');
@@ -204,7 +204,7 @@ test('Before a bear: troops can be skipped, Joining and caps carry into the plan
   await next(page);
   await expect(heading(page)).toHaveText('Ready for this bear');
   const p = await profile(page);
-  expect(p.leaders.find(l => l.name === 'Winza').on).toBe(false);
+  expect(p.leaders.find(l => l.name === 'Pella').on).toBe(false);
   expect(p.runPresets).toBeTruthy();
   await page.click('#gBody [data-act="path:measure"]');
   await expect(heading(page)).toHaveText('Which presets did you use?');
@@ -244,12 +244,12 @@ test('on a phone the guide fills the screen and its step list is hidden', async 
 
 test('switching a leader off in the rallies list takes them off the timer', async ({ page }) => {
   await open(page, guild());
-  const t = rallyRow(page, 'Winza').locator('.jtog');
+  const t = rallyRow(page, 'Pella').locator('.jtog');
   await expect(t).toHaveAttribute('aria-pressed', 'true');
   await t.click();
-  await expect(rallyRow(page, 'Winza')).toHaveCount(0);
-  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Winza']);
-  expect((await profile(page)).leaders.find(l => l.name === 'Winza').on).toBe(false);
+  await expect(rallyRow(page, 'Pella')).toHaveCount(0);
+  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Pella']);
+  expect((await profile(page)).leaders.find(l => l.name === 'Pella').on).toBe(false);
 });
 
 test('After a bear warns when the presets are likely stale', async ({ page }) => {

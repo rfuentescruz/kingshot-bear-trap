@@ -1194,8 +1194,8 @@ function sharePairs(rows){
   return out.sort((p,q)=>q.score-p.score).slice(0,10);
 }
 
-// plain-words summary of a plan for the Plans card, e.g. "Kohljupp ↔ Jorgen share a march · Pin Raistlin · 3 rotating"
-// or "Pin Jorgen + Pin Raistlin on one preset · 2 rotating"
+// plain-words summary of a plan for the Plans card, e.g. "Halvard ↔ Torvald share a march · Pin Tamsin · 3 rotating"
+// or "Pin Torvald + Pin Tamsin on one preset · 2 rotating"
 function planDesc(p){
   const skip=g=>g.avoid&&g.avoid.length?` (skip ${g.avoid.join(', ')})`:'';
   const short=g=>g.role==='rot'?`${g.m} rotating`:g.role==='share'?`${g.label.replace(' + ',' ↔ ')} shared`:`Pin ${partName(g)}`;
@@ -1617,7 +1617,9 @@ function renderMeasure(){
     const d=r.d.slice().sort((a,b)=>a-b),med=d.length%2?d[(d.length-1)/2]:(d[d.length/2-1]+d[d.length/2])/2;
     // leave out hits far from the typical one, unless that would leave out half or more (hits in two clusters, e.g. two
     // presets): then use them all and say so
-    const near=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d,mixed=near.length*2<=d.length&&d.length>=3;
+    // a jump of 25% or more between neighbouring hits also means two clusters
+    const jump=d.some((x,i)=>i&&x/d[i-1]>=1.25);
+    const near=d.length>=3?d.filter(x=>Math.abs(x/med-1)<=0.35):d,mixed=d.length>=3&&(near.length*2<=d.length||jump);
     const used=mixed?d:near;
     const avg=used.reduce((a,b)=>a+b,0)/used.length,f=preset?presetDmg(preset.troops,isMe?M.lead:M.other):0;
     rows.push({id:r.id,name:r.name,isMe,n:d.length,used:used.length,mixed,avg,perF:f?avg/f:0,preset:preset?preset.name+(preset.m>1?` ×${preset.m}`:''):'',oneOff:d.length===1&&!isMe});
@@ -1712,6 +1714,8 @@ const ocrNear=(t,list)=>{t=String(t).toLowerCase().replace(/[^a-z]/g,'');if(t.le
 // front; fixed says a digit had to be dropped.
 function ocrNum(t){const parts=String(t).replace(/[^\d,. ]/g,' ').trim().split(/[,. ]+/).filter(Boolean);if(!parts.length)return null;
   if(parts.length===1)return parts[0].length<=9?{n:+parts[0],fixed:false}:null;
+  // a group of six digits is two groups whose separator wasn't read
+  for(let i=parts.length-1;i>0;i--)if(parts[i].length===6)parts.splice(i,1,parts[i].slice(0,3),parts[i].slice(3));
   if(parts.slice(1).some(p=>p.length!==3))return null;return {n:+(parts[0].slice(-3)+parts.slice(1).join('')),fixed:parts[0].length>3}}
 const ocrWords=d=>(d.words||[]).filter(w=>w.text&&w.text.trim());
 const ocrLines=d=>(d.lines||[]).map(l=>({text:l.text.trim(),bbox:l.bbox,conf:l.confidence,words:(l.words||[])}));
@@ -1757,7 +1761,7 @@ function parseHistory(a,b){
   for(const l of ocrLines(b)){
     if(l.bbox.y0<top||/total/i.test(l.text))continue;
     // the number is the run of three-digit groups at the start; an avatar next to it can add stray characters
-    const m=l.text.match(/^[^\d]{0,3}(\d{1,3}(?:[,. ]\d{3})+)(?!\d)/)||l.text.match(/^[^\d]{0,3}(\d[\d,. ]{6,})/);if(!m)continue;const r=ocrNum(m[1]);if(!r||r.n<100000||seen.has(r.n))continue;seen.add(r.n);
+    const m=l.text.match(/^[^\d]{0,3}(\d{1,3}(?:[,. ](?:\d{6}|\d{3}))+)(?!\d)/)||l.text.match(/^[^\d]{0,3}(\d[\d,. ]{6,})/);if(!m)continue;const r=ocrNum(m[1]);if(!r||r.n<100000||seen.has(r.n))continue;seen.add(r.n);
     const dw=l.words.filter(w=>/\d/.test(w.text)),h=dw.length?Math.max(...dw.map(w=>w.bbox.y1-w.bbox.y0)):l.bbox.y1-l.bbox.y0,cy=dw.length?(Math.min(...dw.map(w=>w.bbox.y0))+Math.max(...dw.map(w=>w.bbox.y1)))/2:(l.bbox.y0+l.bbox.y1)/2;
     const numEnd=dw.length?Math.max(...dw.map(w=>w.bbox.x1)):l.bbox.x0+(l.bbox.x1-l.bbox.x0)*(m[0].length/Math.max(1,l.text.length));
     const btn=l.words.filter(w=>!/\d/.test(w.text)&&w.bbox.x0>numEnd+h*3).map(w=>w.bbox.x0),right=btn.length?Math.max(...btn):l.bbox.x1;
@@ -1778,7 +1782,8 @@ function matchLeader(name,withScore){
   const own=[S.meName,(Object.keys(store.profiles).find(k=>store.profiles[k]===S)||'').replace(/\(.*\)/,'')].map(norm).filter(x=>x.length>1);
   const cands=[...(S.leading?own.map(n=>({id:'me',n})):[]),...S.leaders.map(l=>({id:l.id,n:norm(l.name)}))].filter(c=>c.n);
   let best=null,bs=0;
-  for(const c of cands){const s=t.includes(c.n)||c.n.includes(t)?Math.min(t.length,c.n.length)/Math.max(t.length,c.n.length)*.3+.7:1-lev(t,c.n)/Math.max(t.length,c.n.length);if(s>bs){bs=s;best=c.id}}
+  // a name inside another counts only with 4 letters or more, so a scrap like "or" doesn't match a name like Norben
+  for(const c of cands){const sh=Math.min(t.length,c.n.length),s=t===c.n?1:sh>=4&&(t.includes(c.n)||c.n.includes(t))?sh/Math.max(t.length,c.n.length)*.3+.7:1-lev(t,c.n)/Math.max(t.length,c.n.length);if(s>bs){bs=s;best=c.id}}
   return withScore?{id:bs>=.6?best:null,score:bs}:bs>=.6?best:null;
 }
 // the best match among runs of 1 to 3 words read from a name strip (a stray symbol from the avatar can't spoil it)
@@ -1934,6 +1939,7 @@ const OcrUI=(()=>{
     reads.forEach((r,fi)=>r.rows.forEach(x=>{x.id=matchLeader(x.name);
       const o=rows.find(y=>y.fi!==fi&&(y.n===x.n||oneOff(y.n,x.n)&&(y.id===x.id||!y.id||!x.id)));
       if(!o){rows.push({...x,r,fi});return}
+      if(!o.id&&x.id){o.id=x.id;o.name=x.name}
       if(o.n!==x.n){const keep=x.conf>o.conf?x:o,drop=keep===x?o:x;Object.assign(o,{...keep,r:keep===x?r:o.r,fi:keep===x?fi:o.fi,alt:drop.n,id:o.id||x.id})}}));
     if(!rows.length)return {ok:false,html:CROP+'Keep each damage number together with the leader\'s name, or use the full screen. Also check it\'s the My Damage History screen.</p>'};
     // A doubtful number gets two more readings of just that number. The two white-text readings (the page and the
@@ -2036,7 +2042,7 @@ if(!e.value)return;const n=hitNum(body.querySelector(`[data-k=n][data-i="${e.dat
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ocr]');if(b)open(b.dataset.ocr)});
   return {open,run};
 })();
-if(window.__plannerTest)window.__plannerTest.ocr={OCR,parseHistory,parseTroops,parseBonus,matchLeader};
+if(window.__plannerTest)window.__plannerTest.ocr={OCR,ocrNum,parseHistory,parseTroops,parseBonus,matchLeader};
 
 /* ---------- the mini view: a small window floating over the game ----------
    It turns on by itself in a small window, as Rally Command's does: an Android pop-up window, or a window only a few

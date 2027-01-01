@@ -21,7 +21,7 @@ test('a small window opens the mini view: Troops, then Leaders, then Presets', a
   await expect(page.locator('#h-buffs')).toBeHidden();
   // a new leader can be added here, opened with the name ready to type
   await page.click('#addLeader');
-  expect((await rallyRows(page)).slice(-2)).toEqual(['24:45: Leader 9', '–: Rahell']);
+  expect((await rallyRows(page)).slice(-2)).toEqual(['24:45: Leader 9', '–: Ysolde']);
   await expect(page.locator('#ln-8')).toBeFocused();
   await page.locator('#ralliesCard .mininext').click();
   await expect(page.locator('#marchCards')).toBeVisible();

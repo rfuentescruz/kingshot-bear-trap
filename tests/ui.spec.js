@@ -1,28 +1,28 @@
 const { test, expect } = require('@playwright/test');
 const { open, guild, saved, tab, rallyRows: rows, rallyRow, moveRally } = require('./helpers');
 
-const START = ['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Jorgen', '27:45: Winza', '27:00: Ferox', '26:15: Dipa', '25:30: Kohljupp', '–: Rahell'];
+const START = ['30:00: Tamsin, OSRIC', '29:15: You', '28:30: Torvald', '27:45: Pella', '27:00: Quill', '26:15: Nessa', '25:30: Halvard', '–: Ysolde'];
 
 for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
   test.describe(`rallies this bear at ${viewport.width}px`, () => {
     test('one list in launch order; Give a time, Same time as above, Own time, Earlier and No set time move a leader', async ({ page }) => {
       const errors = await open(page, guild(), { viewport });
       expect(await rows(page)).toEqual(START);
-      await expect(rallyRow(page, 'Jorgen').locator('.rsub')).toHaveText(/joins at open · cap 70k/);
-      await moveRally(page, 'Rahell', 'time');
-      expect((await rows(page)).at(-1)).toBe('24:45: Rahell');
-      await moveRally(page, 'Rahell', 'with');
-      expect((await rows(page)).at(-1)).toBe('25:30: Kohljupp, Rahell');
-      await moveRally(page, 'Rahell', 'own');
-      expect((await rows(page)).slice(-2)).toEqual(['25:30: Kohljupp', '24:45: Rahell']);
-      await moveRally(page, 'Rahell', 'up');
-      expect((await rows(page)).slice(-2)).toEqual(['25:30: Rahell', '24:45: Kohljupp']);
-      await moveRally(page, 'Rahell', 'any');
-      expect((await rows(page)).slice(-2)).toEqual(['25:30: Kohljupp', '–: Rahell']);
+      await expect(rallyRow(page, 'Torvald').locator('.rsub')).toHaveText(/joins at open · cap 70k/);
+      await moveRally(page, 'Ysolde', 'time');
+      expect((await rows(page)).at(-1)).toBe('24:45: Ysolde');
+      await moveRally(page, 'Ysolde', 'with');
+      expect((await rows(page)).at(-1)).toBe('25:30: Halvard, Ysolde');
+      await moveRally(page, 'Ysolde', 'own');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Halvard', '24:45: Ysolde']);
+      await moveRally(page, 'Ysolde', 'up');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Ysolde', '24:45: Halvard']);
+      await moveRally(page, 'Ysolde', 'any');
+      expect((await rows(page)).slice(-2)).toEqual(['25:30: Halvard', '–: Ysolde']);
       // the order is saved and drives the leaders' times
       const s = await saved(page);
       expect(s.profiles.T.order.filter(o => o.sched).length).toBe(8);
-      expect(s.profiles.T.leaders.find(l => l.name === 'Jorgen').at).toBe('28:30');
+      expect(s.profiles.T.leaders.find(l => l.name === 'Torvald').at).toBe('28:30');
       expect(errors).toEqual([]);
     });
   });
@@ -42,30 +42,30 @@ async function drag(page, name, onto, where = 'mid') {
 for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
   test(`drag ⠿ to reorder at ${viewport.width}px: onto a row, between rows, and to No set time`, async ({ page }) => {
     const errors = await open(page, guild(), { viewport });
-    await drag(page, 'Kohljupp', 'You', 'top');                 // a slot of its own before You
-    expect((await rows(page)).slice(0, 3)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: Kohljupp', '28:30: You']);
-    await expect(page.locator('#rLive')).toHaveText('Kohljupp: opens at 29:15');
-    await drag(page, 'Dipa', 'Jorgen');                        // opens together with Jorgen
-    expect(await rows(page)).toContain('27:45: Jorgen, Dipa');
-    await drag(page, 'Rahell', 'Ferox', 'bottom');               // from no set time to a slot right after Ferox
-    expect((await rows(page)).slice(-1)).toEqual(['25:30: Rahell']);
-    await rallyRow(page, 'Ferox').locator('.rmain').click();
-    await rallyRow(page, 'Ferox').locator('[data-mv=any]').click();
-    await drag(page, 'Jorgen', 'Ferox');                         // onto a row with no set time
-    expect((await rows(page)).filter(r => r.startsWith('–'))).toEqual(['–: Ferox', '–: Jorgen']);
+    await drag(page, 'Halvard', 'You', 'top');                 // a slot of its own before You
+    expect((await rows(page)).slice(0, 3)).toEqual(['30:00: Tamsin, OSRIC', '29:15: Halvard', '28:30: You']);
+    await expect(page.locator('#rLive')).toHaveText('Halvard: opens at 29:15');
+    await drag(page, 'Nessa', 'Torvald');                        // opens together with Torvald
+    expect(await rows(page)).toContain('27:45: Torvald, Nessa');
+    await drag(page, 'Ysolde', 'Quill', 'bottom');               // from no set time to a slot right after Quill
+    expect((await rows(page)).slice(-1)).toEqual(['25:30: Ysolde']);
+    await rallyRow(page, 'Quill').locator('.rmain').click();
+    await rallyRow(page, 'Quill').locator('[data-mv=any]').click();
+    await drag(page, 'Torvald', 'Quill');                         // onto a row with no set time
+    expect((await rows(page)).filter(r => r.startsWith('–'))).toEqual(['–: Quill', '–: Torvald']);
     const s = await saved(page);
-    expect(s.profiles.T.leaders.find(l => l.name === 'Kohljupp').at).toBe('29:15');
-    expect(s.profiles.T.leaders.find(l => l.name === 'Jorgen').at).toBe('');
+    expect(s.profiles.T.leaders.find(l => l.name === 'Halvard').at).toBe('29:15');
+    expect(s.profiles.T.leaders.find(l => l.name === 'Torvald').at).toBe('');
     expect(errors).toEqual([]);
   });
 }
 
 test('a drag that ends where it started, or a plain click on ⠿, changes nothing; Escape cancels a drag', async ({ page }) => {
   await open(page, guild());
-  await drag(page, 'Winza', 'Winza');
-  await rallyRow(page, 'Ferox').locator('.rgrip').click();
+  await drag(page, 'Pella', 'Pella');
+  await rallyRow(page, 'Quill').locator('.rgrip').click();
   expect(await rows(page)).toEqual(START);
-  const g = await rallyRow(page, 'Dipa').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'Jorgen').boundingBox();
+  const g = await rallyRow(page, 'Nessa').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'Torvald').boundingBox();
   await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x + 5, t.y + t.height / 2, { steps: 5 });
   await expect(page.locator('.rrow.drop-into')).toHaveCount(1);
   await page.keyboard.press('Escape'); await page.mouse.up();
@@ -76,7 +76,7 @@ test('a drag that ends where it started, or a plain click on ⠿, changes nothin
 test('holding a drag near the edge of the screen scrolls the page', async ({ page }) => {
   await open(page, guild(), { viewport: { width: 390, height: 600 } });
   await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'end' }));
-  const sy = await page.evaluate(() => scrollY), g = await rallyRow(page, 'Rahell').locator('.rgrip').boundingBox();
+  const sy = await page.evaluate(() => scrollY), g = await rallyRow(page, 'Ysolde').locator('.rgrip').boundingBox();
   await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x + 5, 60, { steps: 6 });
   // the page scrolls frame by frame, so a busy machine takes longer
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBeLessThan(sy - 40);
@@ -88,31 +88,31 @@ test('on a touch screen, dragging ⠿ moves a rally and doesn\'t scroll the page
   const page = await ctx.newPage();
   await open(page, guild());
   await page.evaluate(() => document.getElementById('rallies').scrollIntoView({ block: 'center' }));
-  const g = await rallyRow(page, 'Kohljupp').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'You').boundingBox();
+  const g = await rallyRow(page, 'Halvard').locator('.rgrip').boundingBox(), t = await rallyRow(page, 'You').boundingBox();
   const x = g.x + g.width / 2, y0 = g.y + g.height / 2, y1 = t.y + 4, sy = await page.evaluate(() => scrollY);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
   for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (y1 - y0) * i / 10 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(async () => (await rows(page))[1]).toBe('29:15: Kohljupp');
+  await expect.poll(async () => (await rows(page))[1]).toBe('29:15: Halvard');
   expect(Math.abs(await page.evaluate(() => scrollY) - sy)).toBeLessThan(80);
   await ctx.close();
 });
 
 test('Earlier and Later swap a leader with the slot next to it, and focus stays on the button', async ({ page }) => {
   await open(page, guild());
-  await moveRally(page, 'Dipa', 'up');
-  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Dipa', '26:15: Ferox']);
-  await expect(rallyRow(page, 'Dipa').locator('[data-mv=up]')).toBeFocused();
+  await moveRally(page, 'Nessa', 'up');
+  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Nessa', '26:15: Quill']);
+  await expect(rallyRow(page, 'Nessa').locator('[data-mv=up]')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');                       // Later
-  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Ferox', '26:15: Dipa']);
-  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Dipa').at).toBe('26:15');
+  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Quill', '26:15: Nessa']);
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Nessa').at).toBe('26:15');
 });
 
 test('the order survives a reload', async ({ page }) => {
   await open(page, guild());
-  await moveRally(page, 'Kohljupp', 'up');
+  await moveRally(page, 'Halvard', 'up');
   const before = await rows(page);
   await page.reload();
   expect(await rows(page)).toEqual(before);
@@ -120,52 +120,52 @@ test('the order survives a reload', async ({ page }) => {
 
 test('a row opens to edit name, strength, cap and min; typing updates its summary without closing it', async ({ page }) => {
   await open(page, guild());
-  const r = rallyRow(page, 'Winza');
+  const r = rallyRow(page, 'Pella');
   await r.locator('.rmain').click();
   await expect(r.locator('.rmain')).toHaveAttribute('aria-expanded', 'true');
-  const i = await page.evaluate(() => window.__plannerTest.S.leaders.findIndex(l => l.name === 'Winza'));
+  const i = await page.evaluate(() => window.__plannerTest.S.leaders.findIndex(l => l.name === 'Pella'));
   await page.fill(`#lp-${i}`, '60000');
   await page.fill(`#lk-${i}`, '0.5');
   await expect(r.locator('.rsub')).toContainText('cap 60k');
   await expect(r.locator('.rk')).toHaveText('0.50');
   await expect(page.locator(`#lk-${i}`)).toBeFocused();
-  await expect.poll(async () => (await saved(page)).profiles.T.leaders.find(l => l.name === 'Winza').cap).toBe('60000');
+  await expect.poll(async () => (await saved(page)).profiles.T.leaders.find(l => l.name === 'Pella').cap).toBe('60000');
 });
 
 test('switching a leader off takes them off the timer and later slots move up; their chip brings them back at the end', async ({ page }) => {
   await open(page, guild());
-  await rallyRow(page, 'Jorgen').locator('.jtog').click();
-  expect(await rows(page)).toEqual(['30:00: Raistlin, MAGVAI', '29:15: You', '28:30: Winza', '27:45: Ferox', '27:00: Dipa', '26:15: Kohljupp', '–: Rahell']);
-  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Jorgen']);
+  await rallyRow(page, 'Torvald').locator('.jtog').click();
+  expect(await rows(page)).toEqual(['30:00: Tamsin, OSRIC', '29:15: You', '28:30: Pella', '27:45: Quill', '27:00: Nessa', '26:15: Halvard', '–: Ysolde']);
+  await expect(page.locator('#rOut .rchip')).toHaveText(['＋ Torvald']);
   await expect(page.locator('#rCount')).toHaveText('7 of 8 leaders joining');
   let s = await saved(page);
-  expect(s.profiles.T.leaders.find(l => l.name === 'Jorgen').on).toBe(false);
-  expect(s.profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('28:30');
+  expect(s.profiles.T.leaders.find(l => l.name === 'Torvald').on).toBe(false);
+  expect(s.profiles.T.leaders.find(l => l.name === 'Pella').at).toBe('28:30');
   expect(s.profiles.T.order.some(o => o.empty)).toBe(false);
   // a leader sharing a slot leaves, the slot stays for the other
-  await rallyRow(page, 'MAGVAI').locator('.jtog').click();
-  expect((await rows(page))[0]).toBe('30:00: Raistlin');
-  await page.locator('#rOut .rchip', { hasText: 'Jorgen' }).click();
-  expect((await rows(page)).slice(-2)).toEqual(['25:30: Jorgen', '–: Rahell']);
-  await expect(rallyRow(page, 'Jorgen').locator('.jtog')).toBeFocused();
+  await rallyRow(page, 'OSRIC').locator('.jtog').click();
+  expect((await rows(page))[0]).toBe('30:00: Tamsin');
+  await page.locator('#rOut .rchip', { hasText: 'Torvald' }).click();
+  expect((await rows(page)).slice(-2)).toEqual(['25:30: Torvald', '–: Ysolde']);
+  await expect(rallyRow(page, 'Torvald').locator('.jtog')).toBeFocused();
 });
 
 test('Remove takes a leader out, with Undo to put them back where they were', async ({ page }) => {
   await open(page, guild());
-  await rallyRow(page, 'Winza').locator('.rmain').click();
-  await rallyRow(page, 'Winza').locator('[data-del]').click();
-  expect(await rows(page)).not.toContain('27:45: Winza');
+  await rallyRow(page, 'Pella').locator('.rmain').click();
+  await rallyRow(page, 'Pella').locator('[data-del]').click();
+  expect(await rows(page)).not.toContain('27:45: Pella');
   await expect(page.locator('#rUndo')).toBeFocused();
-  expect((await saved(page)).profiles.T.leaders.some(l => l.name === 'Winza')).toBe(false);
+  expect((await saved(page)).profiles.T.leaders.some(l => l.name === 'Pella')).toBe(false);
   await page.click('#rUndo');
   expect(await rows(page)).toEqual(START);
-  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Winza').at).toBe('27:45');
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Pella').at).toBe('27:45');
 });
 
 test('Add leader adds an open row at the end of the order with its name ready to type', async ({ page }) => {
   await open(page, guild());
   await page.click('#addLeader');
-  expect((await rows(page)).slice(-2)).toEqual(['24:45: Leader 9', '–: Rahell']);
+  expect((await rows(page)).slice(-2)).toEqual(['24:45: Leader 9', '–: Ysolde']);
   await expect(page.locator('#ln-8')).toBeFocused();
   await page.keyboard.type('Nova');
   await expect(rallyRow(page, 'Nova').locator('.rname')).toHaveText('Nova');
@@ -175,7 +175,7 @@ test('an old save with an empty slot loads with the slot closed up', async ({ pa
   const g = guild();
   await open(page, { ...g, order: [{ id: 'x1', sched: true, withPrev: false }, { empty: true, was: 'x2', sched: true }, { id: 'x3', sched: true, withPrev: false }],
     leaders: [{ ...g.leaders[0], id: 'x1' }, { ...g.leaders[1], id: 'x2', on: false }, { ...g.leaders[2], id: 'x3' }], leading: false });
-  expect((await rows(page)).slice(0, 2)).toEqual(['30:00: Raistlin', '29:15: Jorgen']);
+  expect((await rows(page)).slice(0, 2)).toEqual(['30:00: Tamsin', '29:15: Torvald']);
 });
 
 test('tabs by moment: Setup holds the set-once settings, the tab is kept in the address, arrow keys move between tabs', async ({ page }) => {
@@ -254,10 +254,10 @@ test('formation cards: tap a count to copy it, tick each once saved in the game,
   await f2.locator('[data-set]').check();
   await expect(f2).toHaveClass(/done/);
   await expect(page.locator('#setCount')).toHaveText('1 of 4 saved in the game');
-  await expect(page.locator('#bearSteps li').first()).toContainText('Join Raistlin\'s rally with F2');
+  await expect(page.locator('#bearSteps li').first()).toContainText('Join Tamsin\'s rally with F2');
   await expect(page.locator('#bearSteps li').last()).toContainText('Send all 3 F4 marches to whichever rally leaves next and still has room. Each time one comes back, send it to the next one.');
   const plan = await page.evaluate(() => window.__plannerTest.S.runPresets);
-  expect(plan).toContain('Raistlin (70,000)');
+  expect(plan).toContain('Tamsin (70,000)');
   // marks are kept for these presets, and cleared once the presets change
   await page.reload();
   await expect(page.locator('#marchCards .fcard[data-f="2"]')).toHaveClass(/done/);
@@ -278,7 +278,7 @@ test('at 360px nothing sticks out sideways, inputs are 16px and controls are big
   st.mPresets = 'Lead (119,350)\n  T9 Archers: 119,350';
   st.mGrid = { me: ['10,415,137', '10,200,000', '', '', ''] };
   await open(page, st, { viewport: PHONE });
-  await rallyRow(page, 'Winza').locator('.rmain').click();
+  await rallyRow(page, 'Pella').locator('.rmain').click();
   for (const t of ['bear', 'presets', 'after', 'setup']) {
     await tab(page, t);
     const r = await page.evaluate(() => {
@@ -330,11 +330,11 @@ test('on a touch screen a tap opens a rally and Earlier moves it', async ({ brow
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await open(page, guild());
-  await rallyRow(page, 'Dipa').locator('.rmain').tap();
-  await expect(rallyRow(page, 'Dipa').locator('.rmain')).toHaveAttribute('aria-expanded', 'true');
-  await rallyRow(page, 'Dipa').locator('[data-mv=up]').tap();
-  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Dipa', '26:15: Ferox']);
-  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Dipa').at).toBe('27:00');
+  await rallyRow(page, 'Nessa').locator('.rmain').tap();
+  await expect(rallyRow(page, 'Nessa').locator('.rmain')).toHaveAttribute('aria-expanded', 'true');
+  await rallyRow(page, 'Nessa').locator('[data-mv=up]').tap();
+  expect((await rows(page)).slice(4, 6)).toEqual(['27:00: Nessa', '26:15: Quill']);
+  expect((await saved(page)).profiles.T.leaders.find(l => l.name === 'Nessa').at).toBe('27:00');
   await ctx.close();
 });
 

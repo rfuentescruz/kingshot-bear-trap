@@ -33,7 +33,7 @@ async function kingdom(browser) {
   await king.fill('[name=start]', start.toISOString().slice(0, 10));
   await king.click('[data-act=start] button');
   await king.click('[data-act=asList]');
-  await king.fill('[name=text]', 'ABC, Nines\nABC, Raistlin\nXYZ, <b>Jorgen</b>');
+  await king.fill('[name=text]', 'ABC, Nines\nABC, Tamsin\nXYZ, <b>Torvald</b>');
   await king.click('[data-act=addPlayers] button.primary');
   await king.click('[data-act=links] button');
   await expect(king.locator('#roster [data-act=copy]')).toHaveCount(3);
@@ -64,7 +64,7 @@ const itIs = (p, hhmm) => p.route('**/api/buffs/**', async (route) => {
 
 test('from the King link to a published slot, with a conflict the King settles', async ({ browser }) => {
   const { king, player } = await kingdom(browser);
-  await expect(king.locator('#roster')).toContainText('<b>Jorgen</b>');          // names are text, never markup
+  await expect(king.locator('#roster')).toContainText('<b>Torvald</b>');          // names are text, never markup
   const a = await player('Nines', 'abc', { viewport: phone, hasTouch: true, isMobile: true, timezoneId: 'Asia/Manila' });
   await expect(a.locator('[data-slot="32"]')).toContainText('00:00');            // 16:00 UTC Monday is Tuesday in Manila
   await expect(a.locator('.block', { has: a.locator('[data-slot="32"]') }).locator('header')).toContainText('20:00 to Tue 02:00 your time');
@@ -74,22 +74,22 @@ test('from the King link to a published slot, with a conflict the King settles',
   await a.click('[data-act=save]');
   await expect(a.locator('[data-day="1"]').first()).toContainText('1 time');
   await expect(a.locator('.dock')).toContainText('Saved');
-  const b = await player('Raistlin', 'ABC');
+  const b = await player('Tamsin', 'ABC');
   await b.click('text=Add a range');
   await b.selectOption('[name=from]', '20'); await b.selectOption('[name=to]', '21');
   await b.click('[data-act=range] button:has-text("Add")'); await b.click('[data-act=save]');
   await expect(b.locator('#toast')).toHaveText('Saved Monday');
 
-  await king.click('[data-act=player]:has-text("Raistlin")');
-  await king.fill('[aria-label="Private note about Raistlin"]', 'Saving 200 days');
+  await king.click('[data-act=player]:has-text("Tamsin")');
+  await king.fill('[aria-label="Private note about Tamsin"]', 'Saving 200 days');
   await king.click('#sheet [data-act=close]');                                   // leaving the note and tapping something does both
   await king.click('[data-tab=schedule]');
   await king.click('[data-act=generate]');
   await expect(king.locator('.clash h3')).toHaveText('2 players want 10:00');
   await expect(king.locator('.clash')).toContainText('Saving 200 days');
-  await king.locator('.clash li', { hasText: 'Raistlin' }).getByText('Choose').click();
+  await king.locator('.clash li', { hasText: 'Tamsin' }).getByText('Choose').click();
   await expect(king.locator('.clash h3')).toHaveText('Settled: Chief Minister');
-  await expect(rowOf(king)('10:00')).toContainText('Raistlin');
+  await expect(rowOf(king)('10:00')).toContainText('Tamsin');
   await publish(king);
   await b.reload(); await expect(b.locator('.slot-mine')).toContainText('10:00 UTC');
   await a.reload(); await a.click('[data-day="1"]'); await expect(a.locator('body')).toContainText('You don\u2019t have a slot on Monday');
@@ -196,8 +196,8 @@ test('on the day: now and next, earlier slots folded away, and one tap to tick s
   await itIs(king, '00:48'); await king.setViewportSize(phone); await king.goto(`/buffs/king?k=${k}`); await king.reload();
   const ticket = king.locator('.ticket');
   await expect(ticket).toContainText('00:30 Now, 12 minutes left');
-  await expect(ticket.locator('.name')).toHaveText('Raistlin ABC');
-  await expect(ticket.locator('.next').first()).toContainText('Next01:00<b>Jorgen</b>');
+  await expect(ticket.locator('.name')).toHaveText('Tamsin ABC');
+  await expect(ticket.locator('.next').first()).toContainText('Next01:00<b>Torvald</b>');
   let sent = 0; king.on('request', (r) => { if (r.url().endsWith('/appointed')) sent++; });
   await ticket.getByText('Mark as appointed').dblclick();                                                            // a double tap counts once
   await expect(ticket.locator('[data-act=appointed]')).toHaveAttribute('aria-pressed', 'true');
@@ -224,11 +224,11 @@ test('on the day: now and next, earlier slots folded away, and one tap to tick s
 
 test('what takes a published day back to a draft asks first', async ({ browser }) => {
   const { king, player } = await kingdom(browser);
-  for (const n of ['Nines', 'Raistlin']) { const p = await player(n, 'ABC'); await p.click('[data-slot="20"]'); await p.click('[data-act=save]'); await expect(p.locator('#toast')).toHaveText('Saved Monday'); }
+  for (const n of ['Nines', 'Tamsin']) { const p = await player(n, 'ABC'); await p.click('[data-slot="20"]'); await p.click('[data-act=save]'); await expect(p.locator('#toast')).toHaveText('Saved Monday'); }
   await king.click('[data-tab=schedule]'); await king.reload(); await king.click('[data-act=generate]');
   await king.click('[data-act=preview]'); await expect(king.locator('.callout')).toContainText('whoever answered first keeps the slot');
   await king.click('[data-act=publish]'); const title = king.locator('h2').first();
-  const second = king.locator('.clash li', { hasText: 'Raistlin' }).locator('button');
+  const second = king.locator('.clash li', { hasText: 'Tamsin' }).locator('button');
   await second.click(); await expect(second).toContainText('Tap again: back to a draft'); await expect(title).toHaveText('Monday is published');
   await more(king, 'generate'); await expect(king.locator('#sheet [data-act=generate]')).toContainText('Tap again: Monday becomes a draft');
   await expect(title).toHaveText('Monday is published');
@@ -265,12 +265,12 @@ test('finding players, and seeing whose link was already copied', async ({ brows
   const a = await player('Nines', 'ABC'); await a.click('[data-slot="20"]'); await a.click('[data-act=save]'); await expect(a.locator('#toast')).toHaveText('Saved Monday');
   await king.reload();
   await king.click('[data-act=only][data-to=unopened]'); await expect(king.locator('#roster li')).toHaveCount(2);
-  await king.locator('#find').pressSequentially('rai'); await expect(king.locator('#roster li')).toHaveCount(1);
+  await king.locator('#find').pressSequentially('tam'); await expect(king.locator('#roster li')).toHaveCount(1);
   await expect(king.locator('#find')).toBeFocused();
   await king.fill('#find', 'zzz'); await king.click('text=Show everyone'); await expect(king.locator('#roster li')).toHaveCount(3);
   await king.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const button = king.locator('#roster li', { hasText: 'Raistlin' }).locator('[data-act=copy]');
-  await button.click(); await expect(king.locator('#toast')).toHaveText('Copied Raistlin\u2019s link');
+  const button = king.locator('#roster li', { hasText: 'Tamsin' }).locator('[data-act=copy]');
+  await button.click(); await expect(king.locator('#toast')).toHaveText('Copied Tamsin\u2019s link');
   expect(await king.evaluate(() => navigator.clipboard.readText())).toMatch(/^127\.0\.0\.1:4174\/b\/[2-9A-Z]{8}$/);
   await king.reload(); await expect(button).toHaveText('Copied');
   await king.click('[data-act=copyLinks][data-alliance=ABC]'); await expect(king.locator('#toast')).toHaveText('Copied 2 links for ABC');
@@ -441,7 +441,7 @@ test('no sideways scrolling, with long and unusual names, on any page', async ({
   expect(await king.evaluate(() => { const b = document.querySelector('.sheetbody'); return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
   await king.keyboard.press('Escape'); await king.click('[data-act=preview]'); await flat(king); await king.click('[data-act=preview]');
   await king.setViewportSize({ width: 390, height: 844 });
-  const name = king.locator('.slots li', { hasText: 'Raistlin' }).locator('.who');
+  const name = king.locator('.slots li', { hasText: 'Tamsin' }).locator('.who');
   expect((await name.boundingBox()).width).toBeGreaterThan(150);                 // names aren't squeezed by the buttons
   for (const [w, h] of [[768, 1024], [1280, 850]]) { await king.setViewportSize({ width: w, height: h }); for (const t of ['players', 'schedule']) { await king.click(`[data-tab=${t}]`); await flat(king); } }
   await a.goto('/'); await flat(a);

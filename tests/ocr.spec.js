@@ -166,6 +166,16 @@ test('real My Damage History screenshots: every name matched (ø included), and 
   await expect(page.locator('#ocrBody .warnbox', { hasText: 'didn\'t match a leader' })).toHaveCount(0);
 });
 
+test('scraps of junk never match a leader, and a lost separator still reads', async ({ page }) => {
+  const g = state();
+  g.leaders = ['Aldric', 'Norben'].map((name, i) => ({ name, k: 1, count: 1, on: true, id: 'h' + i }));
+  await open(page, g);
+  // "or" is inside Norben, but two letters read off an avatar frame are no name
+  expect(await page.evaluate(() => ['oR', 'en', 'Norben', 'Norb'].map(n => window.__plannerTest.ocr.matchLeader(n)))).toEqual([null, null, 'h1', 'h1']);
+  // "2.741136" is 2,741,136
+  expect(await page.evaluate(() => ['2.741136', '2,744,272', '27411,36'].map(t => (window.__plannerTest.ocr.ocrNum(t) || {}).n ?? null))).toEqual([2741136, 2744272, null]);
+});
+
 test('the guide says which screenshots to take before picking them, can be skipped next time, and comes back when nothing reads', async ({ page }) => {
   await open(page, state());
   await tab(page, 'after');

@@ -117,7 +117,7 @@ test('a save from the old Simple view gets every setting counted: per-leader cap
 // regression: merging plans down to the number of formations used to put a 70k leader into a 45k joiner preset
 test('fitting into fewer formations never squeezes a 70k leader into a 45k preset here (any listed plan)', async ({ page }) => {
   const st = guild({ marches: 6 });
-  for (const n of ['Raistlin', 'MAGVAI', 'Dipa']) st.leaders.find(l => l.name === n).early = true;
+  for (const n of ['Tamsin', 'OSRIC', 'Nessa']) st.leaders.find(l => l.name === n).early = true;
   await open(page, st);
   for (const p of [{ rotJoin: '2:45' }, { rotJoin: '3:30' }, { marches: 7, rotJoin: '3:30' }, { formations: 3, rotJoin: '3:30' }]) {
     const groups = await page.evaluate(p => {
@@ -167,25 +167,25 @@ test('with typical leader stats equal to yours, every march uses the same multip
 
 test('measuring strengths: a row per joining leader plus you, five hits each', async ({ page }) => {
   const st = guild();
-  st.leaders.find(l => l.name === 'Dipa').on = false;
-  st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nRaistlin (70,000)\n  T9 Infantry: 2,000\n  T9 Cavalry: 15,000\n  T9 Archers: 53,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
+  st.leaders.find(l => l.name === 'Nessa').on = false;
+  st.mPresets = 'Lead (120,000)\n  T9 Infantry: 4,000\n  T9 Cavalry: 25,000\n  T9 Archers: 91,000\nTamsin (70,000)\n  T9 Infantry: 2,000\n  T9 Cavalry: 15,000\n  T9 Archers: 53,000\nJoiner ×3 (45,000)\n  T9 Infantry: 1,000\n  T9 Cavalry: 9,000\n  T9 Archers: 35,000';
   await open(page, st);
   await tab(page, 'after');
   const names = await page.$$eval('#mGrid tbody td.mname', t => t.map(x => x.textContent));
   expect(names[0]).toBe('You');
-  expect(names).toContain('Raistlin');
-  expect(names).not.toContain('Dipa');
+  expect(names).toContain('Tamsin');
+  expect(names).not.toContain('Nessa');
   const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   await fill('me', ['10,000,000', '11,000,000', '12,000,000']);
-  await fill(ids.Raistlin, ['6,000,000', '6,500,000']);
-  await fill(ids.Winza, ['2,000,000', '2,200,000']);
+  await fill(ids.Tamsin, ['6,000,000', '6,500,000']);
+  await fill(ids.Pella, ['2,000,000', '2,200,000']);
   const k = row => page.locator(`#mGrid tr[data-row="${row}"] [data-k]`);
   await expect(k('me')).toHaveText('1.00');
-  await expect(k(ids.Raistlin)).not.toHaveText('');
+  await expect(k(ids.Tamsin)).not.toHaveText('');
   await page.click('#mApply');
   const s = await page.evaluate(() => window.__plannerTest.S);
-  const r = s.leaders.find(l => l.name === 'Raistlin').k, w = s.leaders.find(l => l.name === 'Winza').k;
+  const r = s.leaders.find(l => l.name === 'Tamsin').k, w = s.leaders.find(l => l.name === 'Pella').k;
   expect(r).toBeGreaterThan(w);
   expect(s.calHit).toBe(11000000);
 });
@@ -193,13 +193,13 @@ test('measuring strengths: a row per joining leader plus you, five hits each', a
 test('a hit list pasted before the grid existed moves into it, and shorthand like 12.6m works', async ({ page }) => {
   const st = guild();
   st.meName = 'Nines';
-  st.mHits = 'Nines 10,415,137\nRaistlin 6,410,122\nRaistlin 6,298,598\nWinza 2,100,000\nNobody 1,000,000';
+  st.mHits = 'Nines 10,415,137\nTamsin 6,410,122\nTamsin 6,298,598\nPella 2,100,000\nNobody 1,000,000';
   await open(page, st);
   await tab(page, 'after');
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   await expect(page.locator('#mGrid input[data-mid="me"][data-n="0"]')).toHaveValue('10,415,137');
-  await expect(page.locator(`#mGrid input[data-mid="${ids.Raistlin}"][data-n="1"]`)).toHaveValue('6,298,598');
-  await expect(page.locator(`#mGrid input[data-mid="${ids.Winza}"][data-n="0"]`)).toHaveValue('2,100,000');
+  await expect(page.locator(`#mGrid input[data-mid="${ids.Tamsin}"][data-n="1"]`)).toHaveValue('6,298,598');
+  await expect(page.locator(`#mGrid input[data-mid="${ids.Pella}"][data-n="0"]`)).toHaveValue('2,100,000');
   const cell = page.locator('#mGrid input[data-mid="me"][data-n="1"]');
   await cell.fill('12.6m');
   await cell.press('Tab');
@@ -211,8 +211,8 @@ test('a hit list pasted before the grid existed moves into it, and shorthand lik
 // guards against slowdowns: the heaviest common setup (8 queues, 9 leaders, sharing on) must stay well inside a second
 test('a full recalculation stays fast', async ({ page }) => {
   const { leader } = require('./helpers');
-  const L = [leader('Raistlin', 0.75, '30:00', { cap: '70000' }), leader('MAGVAI', 0.13, '30:00'), leader('Jorgen', 1.26, '28:30', { cap: '70000' }), leader('Winza', 0.34, '27:45'),
-    leader('Ferox', 0.21, '27:00'), leader('Dipa', 0.29, '26:15'), leader('Kohljupp', 0.46, '25:45'), leader('Hotzenplotz', 0.62, '25:00'), leader('Rahell', 0.24, '')];
+  const L = [leader('Tamsin', 0.75, '30:00', { cap: '70000' }), leader('OSRIC', 0.13, '30:00'), leader('Torvald', 1.26, '28:30', { cap: '70000' }), leader('Pella', 0.34, '27:45'),
+    leader('Quill', 0.21, '27:00'), leader('Nessa', 0.29, '26:15'), leader('Halvard', 0.46, '25:45'), leader('Grimwald', 0.62, '25:00'), leader('Ysolde', 0.24, '')];
   await open(page, guild({ marches: 8, leaders: L }));
   const ms = await page.evaluate(() => {
     const t = window.__plannerTest, T = [];
@@ -234,12 +234,27 @@ test('hits in two far-apart groups are all averaged and flagged, never NaN', asy
   const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
   const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
   await fill('me', ['13,000,000', '12,000,000']);
-  await fill(ids.Dipa, ['1,089,796', '1,076,745', '493,019', '436,975']);
-  const row = page.locator(`#mGrid tr[data-row="${ids.Dipa}"]`);
+  await fill(ids.Nessa, ['1,089,796', '1,076,745', '493,019', '436,975']);
+  const row = page.locator(`#mGrid tr[data-row="${ids.Nessa}"]`);
   await expect(row.locator('[data-avg]')).toHaveText('774kvs Joiner ×3');   // the preset it was compared with shows under the average
   await expect(row.locator('[data-k]')).toContainText('⚠');
   await expect(row).not.toContainText('NaN');
   await expect(row).not.toContainText('No matching preset');
+});
+
+test('hits with a jump of 25% or more between neighbours count as two groups and are flagged', async ({ page }) => {
+  const st = guild();
+  st.leaders = st.leaders.map((l, i) => ({ ...l, name: ['Aldric', 'Brannoc', 'Corvina', 'Dagny', 'Eldric', 'Fenna', 'Gorm', 'Hilde'][i] }));
+  st.mPresets = 'Lead (120,000)\n  T9 Archers: 120,000\nJoiner ×3 (45,000)\n  T9 Archers: 45,000';
+  await open(page, st);
+  await tab(page, 'after');
+  const ids = await page.evaluate(() => Object.fromEntries(window.__plannerTest.S.leaders.map(l => [l.name, l.id])));
+  const fill = async (row, vals) => { for (let i = 0; i < vals.length; i++) await page.fill(`#mGrid input[data-mid="${row}"][data-n="${i}"]`, vals[i]); };
+  await fill('me', ['35,400,000', '34,700,000', '31,500,000']);
+  await fill(ids.Dagny, ['21,000,000', '23,700,000', '26,700,000', '34,600,000', '36,300,000']);   // 26.7M to 34.6M is a 30% jump
+  await fill(ids.Eldric, ['21,900,000', '20,900,000', '20,800,000', '18,700,000']);                // the biggest step is 12%
+  await expect(page.locator(`#mGrid tr[data-row="${ids.Dagny}"] [data-k]`)).toContainText('⚠');
+  await expect(page.locator(`#mGrid tr[data-row="${ids.Eldric}"] [data-k]`)).not.toContainText('⚠');
 });
 
 test('typical leader stats default to the guild averages, and old untouched defaults switch to them', async ({ page }) => {
