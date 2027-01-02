@@ -1,5 +1,6 @@
 // KvK Rally Command in the browser, against the real server code on port 4174. Each test makes a board of its own.
-const { test, expect } = require('@playwright/test');
+const { test, expect: base } = require('@playwright/test');
+const expect = base.configure({ timeout: 8000 });                // pages here ask every 5 seconds, so news can take that long
 test.use({ baseURL: 'http://127.0.0.1:4174/' });
 
 let next = 0;
@@ -772,6 +773,68 @@ test('a board nobody can see stops working, and is up to date the moment it’s 
   expect(p.errors).toEqual([]);
 });
 
+// Counts every request a page sends to the server. ask.during(ms) skips ahead and says how many that took.
+const counted = async (p) => {
+  let n = 0; await p.clock.install(); p.on('request', (q) => { if (/\/api\/rallies\//.test(q.url())) n++; });
+  return { during: async (ms) => { const was = n; await p.clock.fastForward(ms); await p.waitForTimeout(500); return n - was; } };
+};
+const MIN = 60e3;
+// A rally planned for hours from now. Skipping ahead moves the page's clock and not the server's, so one that's out now would look long gone.
+const planned = () => ({ type: 'call', id: 'c1', target: 'castle', group: 'g1', leaders: ['Ashford'], mode: 'open', at: Date.now() + 11 * 60 * MIN });
+
+test('a page nobody uses asks less and less, then pauses, and one tap brings it back', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), { edit, view } = await board(ally('Ashford', 40)), ask = await counted(p), status = p.locator('.status'), note = p.locator('.cutoff');
+  await p.goto(`/r/${view}`); await expect(status).toHaveText('Watch only'); await p.waitForTimeout(800);
+  expect(await ask.during(5100)).toBe(1);                                                        // every 5 seconds without instant updates
+  await ask.during(10 * MIN); expect(await ask.during(27e3)).toBe(0); expect(await ask.during(3500)).toBe(1);      // quiet now: every 30
+  await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'x1', name: 'Vex', leaves: Date.now() + 200e3 });
+  await ask.during(30500); await expect(p.locator('.rows')).toContainText('Vex'); expect(await ask.during(5100)).toBe(1);      // something happened, so it's back to every 5
+  // it never pauses with a rally on the board
+  await change(edit, planned()); await ask.during(5100); await ask.during(190 * MIN); await ask.during(31e3); await expect(status).toHaveText('Watch only'); await expect(note).toHaveCount(0);
+  await change(edit, { type: 'cancel', ids: (await stateOf(edit)).rallies.map((x) => x.id) }); await ask.during(31e3); await expect(p.locator('.rows')).toHaveCount(0); await expect(note).toHaveCount(0);
+  await ask.during(181 * MIN); await expect(status).toHaveText('Paused'); await expect(note).toContainText('Tap anywhere to reconnect');
+  expect(await ask.during(60 * MIN)).toBe(0); expect(await ask.during(600 * MIN)).toBe(0);
+  await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() + 200e3 });
+  await note.click(); await expect(note).toHaveCount(0); await expect(status).toHaveText('Watch only'); await expect(p.locator('.rows')).toContainText('Orm', { timeout: 2000 });
+  expect(await ask.during(5100)).toBe(1); await flat(p);
+  expect(p.errors).toEqual([]);
+});
+
+test('a paused page comes back by itself when you return to it, and works if the first tap is a button', async ({ browser }) => {
+  for (const back of ['return', 'button']) {
+    const p = await visitor(browser, { viewport: phone }), { edit } = await board(ally('Ashford', 40)), ask = await counted(p), note = p.locator('.cutoff');
+    await p.goto(`/r/${edit}`); await p.locator('.quick').waitFor(); await ask.during(181 * MIN); await ask.during(31e3); await expect(note).toBeVisible();
+    await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'x1', name: 'Vex', leaves: Date.now() + 200e3 });
+    if (back === 'return') await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    else { await p.click('[data-act=spot]'); await expect(p.locator('#sheet')).toContainText('Enemy opened a rally'); }
+    await expect(note).toHaveCount(0); await expect(p.locator('.rows')).toContainText('Vex', { timeout: 2000 });
+    expect(p.errors).toEqual([]);
+  }
+});
+
+test('with instant updates a quiet page hardly asks, still hears news at once, and a blocked connection is tried less and less', async ({ browser }) => {
+  const go = async (onSocket) => {
+    const p = await visitor(browser, { viewport: phone }), b = await board(ally('Ashford', 40)), ask = await counted(p), tries = { n: 0 };
+    await p.route(`**/api/rallies/b/${b.view}*`, async (r) => { const a = await r.fetch(), j = await a.json(); await r.fulfill({ response: a, json: { ...j, live: true } }); });
+    await p.routeWebSocket(/\/live$/, (ws) => { tries.n++; onSocket(ws, tries); });
+    await p.goto(`/r/${b.view}`); await expect(p.locator('.status')).toHaveText('Watch only'); await p.waitForTimeout(1200);
+    return { p, ask, tries, ...b };
+  };
+  const a = await go((ws, t) => { t.ws = ws; ws.onMessage((m) => { if (m === 'ping') ws.send('pong'); }); });
+  await expect(a.p.locator('.status')).toHaveClass(/ok/); await a.ask.during(3 * MIN); expect(await a.ask.during(50e3)).toBe(0);
+  await a.ask.during(10 * MIN); await a.ask.during(1 * MIN); expect(await a.ask.during(8 * MIN)).toBe(0); expect(a.tries.n).toBe(1);
+  const { version, state } = await change(a.edit, planned());
+  a.tries.ws.send(JSON.stringify({ version, state, now: Date.now() })); await expect(a.p.locator('.rows')).toContainText('Ashford', { timeout: 1000 });      // told, not asked
+  // blocked: the waits double up to a minute, and a page nobody can see doesn't try at all
+  const b = await go((ws) => ws.close());
+  for (let i = 0; i < 8; i++) await b.ask.during(61e3);
+  const was = b.tries.n; for (let i = 0; i < 6; i++) await b.ask.during(20e3);
+  expect(b.tries.n - was).toBeLessThanOrEqual(3);
+  await b.p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const hid = b.tries.n; for (let i = 0; i < 4; i++) expect(await b.ask.during(61e3)).toBe(0); expect(b.tries.n).toBe(hid);
+  for (const x of [a.p, b.p]) expect(x.errors).toEqual([]);
+});
+
 test('opening a board asks for it once, and shows it before the clock checks are done', async ({ browser }) => {
   const p = await visitor(browser), { edit } = await board(ally('Ashford', 40)), asked = [];
   p.on('request', (q) => { if (/\/api\/rallies\/b\//.test(q.url())) asked.push(q.url()); });
@@ -787,7 +850,8 @@ test('opening a board asks for it once, and shows it before the clock checks are
 /* ---------- "Join FAE!" now and then ---------- */
 
 const eager = (p) => p.addInitScript(() => { Math.random = () => 0; });                          // always greets you, as soon as it may
-const places = (p) => p.evaluate(() => [...document.querySelectorAll('.rows > li, .quick, .glance, .full, .field')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }));
+const settled = (p) => p.waitForFunction(() => document.documentElement.style.getPropertyValue('--bar') === `${document.getElementById('bar').offsetHeight}px`);      // the page has measured its own bar
+const places = async (p) => { await settled(p); return p.evaluate(() => [...document.querySelectorAll('.rows > li, .quick, .glance, .full, .field')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); })); };
 
 test('the sprite says his line in empty space, moves nothing, lets taps through and leaves again', async ({ browser }) => {
   for (const viewport of [{ width: 412, height: 600 }, { width: 412, height: 780 }]) {

@@ -121,7 +121,7 @@ const AD = { lines: [['Love the tools?\nWant more? Join FAE!', 'Join FAE!']], sh
 const nextAd = () => performance.now() + AD.every[0] + Math.random() * (AD.every[1] - AD.every[0]);
 let ad = { on: false, big: false, line: AD.lines[0] || [], next: nextAd(), ends: 0, last: -AD.apart, rolled: -AD.apart };
 // Not while anything is about to open or land or needs its march time, and never while a form is open or you're typing
-const calm = (now) => document.hasFocus() && $('toast').hidden && !$('sheet').open && S.status !== 'offline' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.nodeName)
+const calm = (now) => document.hasFocus() && $('toast').hidden && !$('sheet').open && !['offline', 'paused'].includes(S.status) && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.nodeName)
   && (mini() || wide.matches || !canEdit() || ui.tab === 'board')
   && !active(board(), now).some((x) => justNow(x, now) || (!known(x) && now >= leavesAt(x)) || [x.open, landsAt(x)].some((t) => t > now && t - now < AD.quiet));
 function adBeat() {
@@ -178,13 +178,13 @@ const eta = (row) => (row.lost ? h`<span class="n">?</span>` : row.sure ? until(
 
 /* ---------- the bar: the UTC clock and who hits next are always in sight ---------- */
 
-const STATUS = { live: ['ok', 'Live'], joining: ['', 'Connecting'], slow: ['ok', '3 s updates'], offline: ['bad', 'Offline'], example: ['', 'Example'] };
+const STATUS = { live: ['ok', 'Live'], joining: ['', 'Connecting'], slow: ['ok', '5 s updates'], offline: ['bad', 'Offline'], paused: ['', 'Paused'], example: ['', 'Example'] };
 const homeLink = h`<a class="tools" href="${window.RALLY_EXAMPLE ? 'https://kingshot.auberon.ph/' : '/'}" aria-label="All Kingshot tools" title="All Kingshot tools">${icon('home')}</a>`;
 const utc = () => h`<div class="utc"><span class="n" data-clock role="timer" aria-label="UTC clock">${fmtClock(clock())}</span><small>UTC</small></div>`;
-const cutoff = () => S.status === 'offline' && h`<p class="cutoff" role="status">You’re offline, so this board may be out of date.${S.unsent > 0 && ` We’ll send your ${plural(S.unsent, 'change')} when you’re back.`}</p>`;
+const cutoff = () => (S.status === 'paused' ? h`<p class="cutoff" role="status">Tap anywhere to reconnect. Nothing happened here for 3 hours, so this board is paused.</p>` : S.status === 'offline' && h`<p class="cutoff" role="status">You’re offline, so this board may be out of date.${S.unsent > 0 && ` We’ll send your ${plural(S.unsent, 'change')} when you’re back.`}</p>`);
 function drawBar() {
   if (mini()) return paint($bar, h`<div class="bar">${utc()}${adLabel()}<button type="button" class="full" data-act="full">${icon('grow')}Full board</button></div>${cutoff()}`);
-  const [cls, state] = STATUS[S.status], label = canEdit() || S.status === 'offline' ? state : 'Watch only', now = clock(), rows = rowsOf(active(board(), now), now), away = canEdit() && ui.tab !== 'board';
+  const [cls, state] = STATUS[S.status], label = canEdit() || ['offline', 'paused'].includes(S.status) ? state : 'Watch only', now = clock(), rows = rowsOf(active(board(), now), now), away = canEdit() && ui.tab !== 'board';
   const cells = [['enemy', 'hits', 'No enemy rally'], ['ally', 'lands', 'No rally of ours']].map(([side, verb, none]) => {
     const mine = rows.filter((x) => x.side === side), r = soonest(mine), where = r && [board().towers ? targetName(r.target) : !r.sure ? 'march unknown' : r.off ? 'on the way' : 'waiting', mine.length > 1 && `+${mine.length - 1}`].filter(Boolean);
     return h`<span class="cell ${side} ${r && r.sure && near(r.lands, now) && 'near'}"><small><i class="mark ${r && r.off && 'solid'}"></i>${r ? h`<b>${r.name}</b><span>${r.lost ? '' : `${verb} in`}</span>` : h`<span>${none}</span>`}</small><span class="num">${r ? eta(r) : h`<span class="n">–</span>`}${where && h`<small class="where">${where.map((w) => h`<span>${w} </span>`)}</small>`}</span></span>`;

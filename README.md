@@ -111,7 +111,9 @@ A small window switches to the **mini view** by itself. It shows the clock, the 
 
 **Idle pages.** The page works once a second, only redraws what you can see, and stops while nobody can see it, as when its bubble is closed.
 
-**Live updates.** The board is one JSON row in D1 with a version number, and each change is made to the newest version. A small Worker in `live/` passes each new version on to everyone who has the board open, over WebSockets. If the Worker isn't there or the connection drops, pages ask for the board every 3 seconds instead. Workers' free plan allows 100,000 requests a day. Over a 5-hour battle, that's about 16 people the slow way and about 200 with live updates. Changes made offline are sent when the connection is back.
+An open connection is free on Cloudflare, but every question a page asks counts towards the daily limit. A page nobody can see asks nothing. A page is quiet when nobody has touched it and nothing on the board has changed for 10 minutes. It then asks every 10 minutes instead of about 90 times an hour, and news still arrives at once over the connection. Without that connection, it asks every 30 seconds instead of every 5. After 3 quiet hours with no rally on the board, the page disconnects and says so. A tap anywhere or coming back to the page reconnects it. The times are at the top of the shared board's part in `rallies/store.js`.
+
+**Live updates.** The board is one JSON row in D1 with a version number, and each change is made to the newest version. A small Worker in `live/` passes each new version on to everyone who has the board open, over WebSockets. If the Worker isn't there or the connection drops, pages ask for the board every 5 seconds instead. Workers' free plan allows 100,000 requests a day. Over a 5-hour battle, that's about 25 people the slow way and about 200 with live updates. Changes made offline are sent when the connection is back.
 
 # Bear Trap March Planner
 
@@ -225,7 +227,7 @@ Once these repository secrets exist, the `Test and deploy` workflow sets up the 
 
 **2. Cloudflare API token**
 1. In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token → Create Custom Token**.
-2. Permissions: **Account · Cloudflare Pages · Edit**, **Account · D1 · Edit** and **Account · Workers Scripts · Edit**. The last one is for KvK Rally Command's live updates. Without it, everything still deploys, and boards refresh every 3 seconds. Account resources: your account.
+2. Permissions: **Account · Cloudflare Pages · Edit**, **Account · D1 · Edit** and **Account · Workers Scripts · Edit**. The last one is for KvK Rally Command's live updates. Without it, everything still deploys, and boards refresh every 5 seconds. Account resources: your account.
 3. Copy the token, and your **Account ID** (shown on the account's home page, or under **Workers & Pages** in the right-hand column).
 
 **3. Repository secrets** (**Settings → Secrets and variables → Actions → New repository secret**)
@@ -286,7 +288,7 @@ KvK Rally Command:
 - changes: tracking twice, calling again, correcting a march time, undo, towers, and sending every change twice without harm
 - boards: commander and watch links, changes made at the same moment, replaced links, guessing limits, and old boards being deleted
 - live updates on Cloudflare's local runtime (`wrangler pages dev`): a call shows up for someone else without their page asking for it, and replacing a link doesn't lock out whoever replaced it
-- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers, a march time nobody knows yet, light and dark, the color blind modes, picking the delays, the mini view at three window sizes, the home screen icon, the clock when the phone's own is wrong or gets changed, every timer ticking together, a hidden page doing nothing, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
+- the page, end to end on desktop and phone: from an empty board to a copied call, lining up an enemy's timer before anyone else sees it, both timers, a march time nobody knows yet, light and dark, the color blind modes, picking the delays, the mini view at three window sizes, the home screen icon, the clock when the phone's own is wrong or gets changed, every timer ticking together, a hidden page doing nothing, a quiet page asking less and then pausing, typing times without a colon, two commanders tracking the same rally, a rally spotted late, waiting and on its way, a tab for each target, planning a call, taking someone out, moving leaders, going offline and back, a phone whose clock is wrong, the clock staying in sight, and no sideways scrolling at 360px
 
 Bear Trap planner, both the optimizer and the page:
 

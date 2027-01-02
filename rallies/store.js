@@ -1,7 +1,7 @@
 // Where a board lives. remote() keeps a page in step with the server; example() is a board that only exists on this page.
 // Both have: state, version, role, links, status, send(op), replaceLink(which), and call onchange() when something moved.
 
-import { apply, OpError } from './core.js';
+import { active, apply, OpError } from './core.js';
 
 /* ---------- the clock: this device's, corrected to the server's ---------- */
 
@@ -55,14 +55,18 @@ export async function api(method, path, body) {
 
 /* ---------- a shared board ---------- */
 
-const POLL = 3000, POLL_LIVE = 60000, BEAT = 20000;
+// How often a page asks, in milliseconds. Every question counts towards Cloudflare's daily limit; an open connection and its pings don't.
+// A board is quiet when nobody has touched this page and nothing on the board has changed for a while. People still watch quiet
+// boards, so a quiet page only asks less often, and news still comes in over the connection. After hours of that, it disconnects.
+const POLL = { slow: 5000, live: 60e3 }, POLL_QUIET = { slow: 30e3, live: 600e3 }, BEAT = 20e3, QUIET = 600e3, PAUSE = 3 * 3600e3, RETRY = 60e3;
 
 export async function remote(code, { onchange, onlost }) {
   const first = await api('GET', `b/${code}`);
-  let base = first.state, version = first.version, waiting = [], sending = false, ws = null, up = false, offline = false, tries = 0, over = false, pollTimer, swapping = false;
+  let base = first.state, version = first.version, waiting = [], sending = false, ws = null, up = false, offline = false, tries = 0, over = false, pollTimer, joinTimer, wait = 1000, swapping = false, paused = false, stirred = performance.now();
+  const still = () => performance.now() - stirred, quiet = () => still() > QUIET;
   const store = {
     code, role: first.role, links: first.links, state: base,
-    get status() { return offline ? 'offline' : up ? 'live' : first.live ? 'joining' : 'slow'; },
+    get status() { return paused ? 'paused' : offline ? 'offline' : up ? 'live' : first.live ? 'joining' : 'slow'; },
     get unsent() { return waiting.length; },
     // Shows the change right away and sends it. failed(message) runs if the server refuses it.
     send(op, failed) {
@@ -86,6 +90,7 @@ export async function remote(code, { onchange, onlost }) {
   }
   function take(j) {
     if (j.now && !j.same && j.version < version) return;
+    if (j.version > version) stirred = performance.now();
     if (j.state && j.version >= version) { base = j.state; version = j.version; redo(); }
   }
   const reach = (ok) => { if (offline === ok) { offline = !ok; onchange(); } };
@@ -111,11 +116,13 @@ export async function remote(code, { onchange, onlost }) {
     }
     sending = false;
   }
-  function lost(e) { if (over) return; over = true; clearTimeout(pollTimer); if (ws) ws.close(); onlost(e); }
+  function lost(e) { if (over) return; over = true; hangUp(); onlost(e); }
+  function hangUp() { clearTimeout(pollTimer); clearTimeout(joinTimer); const was = ws; ws = null; up = false; if (was) was.close(); }
 
   async function look() {
     clearTimeout(pollTimer);
-    if (over) return;
+    if (over || paused) return;
+    if (still() > PAUSE && !active(store.state, clock()).length && !waiting.length) { paused = true; hangUp(); return onchange(); }
     const asked = code;
     if (!document.hidden) {
       try { take(await api('GET', `b/${code}?v=${version}`)); reach(true); } catch (e) {
@@ -123,25 +130,42 @@ export async function remote(code, { onchange, onlost }) {
       }
     }
     clearTimeout(pollTimer);
-    pollTimer = setTimeout(look, up ? POLL_LIVE : POLL);
+    if (!over && !paused) pollTimer = setTimeout(look, document.hidden ? POLL.live : (quiet() ? POLL_QUIET : POLL)[up ? 'live' : 'slow']);
+  }
+  // Somebody touched the page or came back to it
+  function stir() {
+    const was = quiet() || paused;
+    stirred = performance.now();
+    if (!was || over) return;
+    if (paused) return void setTimeout(wake, 300);           // the note goes once the finger has lifted, so nothing moves under a tap
+    look(); checkClock(1);
+  }
+  function wake() {
+    if (!paused || over) return;
+    paused = false; wait = 1000; onchange(); join(); look(); checkClock(3);
   }
 
   let probe = () => {};
-  function join(wait = 1000) {
-    if (over || !first.live) return;
+  function join() {
+    clearTimeout(joinTimer);
+    if (over || paused || ws || document.hidden || !first.live) return;
     const mine = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rallies/b/${code}/live`);
-    let heard = Date.now(), beat;
+    let heard = Date.now(), opened = 0, beat;
     // Phones can take minutes to notice a dead connection, so it's dropped as soon as it stops answering.
     const gone = () => {
+      clearInterval(beat);
       if (ws !== mine) return;
-      ws = null; clearInterval(beat); mine.close();
+      ws = null; mine.close();
       if (over) return;
       if (up) { up = false; onchange(); look(); }
-      setTimeout(() => join(Math.min(15000, wait * 2)), wait);
+      // Somewhere that blocks these connections, or drops them at once, is asked less and less often
+      if (opened && performance.now() - opened > 30e3) wait = 1000;
+      joinTimer = setTimeout(join, wait); wait = Math.min(RETRY, wait * 2);
     };
     const ping = () => { const asked = Date.now(); if (mine.readyState === 1) { mine.send('ping'); setTimeout(() => { if (heard < asked) gone(); }, 5000); } };
-    mine.onopen = () => { up = true; wait = 1000; onchange(); look(); beat = setInterval(ping, BEAT); };     // look: something may have changed while we were joining
+    mine.onopen = () => { if (ws !== mine) return mine.close(); up = true; opened = performance.now(); onchange(); look(); beat = setInterval(ping, BEAT); };     // look: something may have changed while we were joining
     mine.onmessage = (e) => {
+      if (ws !== mine) return;
       heard = Date.now();
       if (e.data === 'rejoin') return gone();               // a link was replaced; ours may be the one that no longer works
       if (e.data !== 'pong') try { take(JSON.parse(e.data)); } catch { /* the next look will catch up */ }
@@ -149,12 +173,17 @@ export async function remote(code, { onchange, onlost }) {
     mine.onclose = gone;
     probe = ping;
   }
-
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !over) { look(); probe(); checkClock(3); } });
-  window.addEventListener('online', () => { if (!over) look(); });
-  setInterval(() => { if (!document.hidden && !over) checkClock(1); }, 120e3);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || over) return;
+    stirred = performance.now();
+    if (paused) return wake();
+    wait = 1000; look(); join(); probe(); checkClock(3);
+  });
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, stir, { capture: true, passive: true });
+  window.addEventListener('online', () => { if (!over) { look(); wait = 1000; join(); } });
+  setInterval(() => { if (!document.hidden && !over && !quiet()) checkClock(1); }, 120e3);
   checkClock(4);                                            // the board is already on screen with the time from its own answer, and this makes it exact
-  pollTimer = setTimeout(look, POLL); join();
+  pollTimer = setTimeout(look, POLL.slow); join();
   return store;
 }
 
