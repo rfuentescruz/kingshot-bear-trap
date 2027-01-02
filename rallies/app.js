@@ -2,7 +2,7 @@
 //   /rallies/   make a board, or go back to one you've opened here
 //   /r/CODE     a board. The code decides whether you can change it or only watch.
 //   /rallies/?app   where the home screen icon starts: the board you had open last
-import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, thisSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, WAIT } from './core.js';
+import { active, callText, DELAYS, delaysOf, etaText, fmtClock, fmtSpan, goneAt, inText, known, landsAt, leavesAt, nextSecond, oneEta, thisSecond, OpError, parseClock, parseSpan, fillSpan, fillClock, plan, TARGETS, targetName, WAIT } from './core.js';
 import { api, checkClock, clock, example, remote, watchClock, whenClockMoves } from './store.js';
 import { closeSheet, copyText, drawSheet, h, hideToast, icon, openSheet, paint, raw, toast } from './ui.js';
 
@@ -304,9 +304,9 @@ function sayCall(rs, now) {
 }
 // Waiting rallies can still be called off, so they look hollow. Ones on their way are filled in and say so.
 const state = (row, now) => (now >= row.lands && row.sure ? '' : h`<b class="state ${row.off && 'off'}">${row.off ? 'On the way' : 'Waiting'}</b>`);
-const line = (row, now, words, glyph) => h`<span class="who"><span class="name"><i class="mark"></i><span class="sr">${row.side === 'enemy' ? 'Enemy rally:' : 'Our rally:'} </span>${row.name}</span><small>${mini() && board().towers && h`<span>${targetName(row.target)}</span>`}${state(row, now)}<span>${words}</span></small></span>
+const line = (row, now, words, glyph) => h`<span class="who"><span class="name"><i class="mark"></i><span class="sr">${row.side === 'enemy' ? 'Enemy rally:' : 'Our rally:'} </span>${row.name}${glyph === 'edit' && h`<span class="pen">${icon('edit')}</span>`}</span><small>${mini() && board().towers && h`<span>${targetName(row.target)}</span>`}${state(row, now)}<span>${words}</span></small></span>
   <span class="eta"><span class="sr">${row.side === 'enemy' ? 'Hits in' : 'Lands in'} </span>${!row.sure ? h`${!(row.lost && canEdit()) && eta(row)}${row.off && canEdit() ? h`<span class="askfor">Enter march time</span>` : h`<small class="unknown">march unknown</small>`}` : h`${row.lands > now ? until(row.lands) : h`<span class="n">${row.side === 'enemy' ? 'Hit' : 'Landed'}</span>`}<small>${fmtClock(row.lands)}</small>`}</span>
-  <span class="glyph">${glyph && icon(glyph)}</span>${track(row, now)}`;
+  <span class="glyph">${glyph && glyph !== 'edit' && icon(glyph)}</span>${track(row, now)}`;
 const born = new Map();                                     // when each row first showed up, so only new ones slide in
 const fresh = (row) => { const t = performance.now(); if (!born.has(row.id)) born.set(row.id, drawn ? t : -1e3); return t - born.get(row.id) < 400; };
 const rowClass = (row, now) => `${fresh(row) ? 'fresh' : ''} ${row.side} ${row.sure && near(row.lands, now) ? 'near' : ''} ${row.off ? 'off' : 'waits'} ${row.sure && now >= row.lands ? 'over' : ''}`;
@@ -322,7 +322,8 @@ function callRow(row, now) {
 }
 // The first time an enemy opens, nobody knows how far they are until they set off. Then the game shows it, and the row asks.
 const sayFoe = (r, now) => (now < leavesAt(r) ? h`marches in ${until(leavesAt(r))}` : !known(r) && h`set off <span class="n" data-since="${leavesAt(r)}">${fmtSpan(Math.max(0, Math.floor((now - leavesAt(r)) / 1000)))}</span> ago`);
-const enemyRow = (row, now) => h`<li class="foe ${rowClass(row, now)}" data-part="r-${row.id}">${canEdit() ? h`<button type="button" class="line" data-act="adjust" data-id="${row.id}">${line(row, now, sayFoe(row.rs[0], now), 'edit')}</button>` : h`<div class="line">${line(row, now, sayFoe(row.rs[0], now))}</div>`}</li>`;
+const enemyRow = (row, now) => h`<li class="foe ${rowClass(row, now)}" data-part="r-${row.id}">${canEdit() ? h`<button type="button" class="line" data-act="adjust" data-id="${row.id}">${line(row, now, sayFoe(row.rs[0], now), 'edit')}</button>` : h`<div class="line">${line(row, now, sayFoe(row.rs[0], now))}</div>`}
+  <button type="button" class="one" data-act="copyOne" data-id="${row.id}" aria-label="Copy ${row.name}’s ETA">${icon('copy')}</button></li>`;
 
 /* ---------- calling a rally ---------- */
 
@@ -397,7 +398,7 @@ const rallySheet = () => {
     ${foe && h`<fieldset data-part="who"><legend>Who is it?</legend>${regulars.length > 0 && h`<div class="into names">${regulars.map((l) => h`<button type="button" data-act="who" data-id="${l.id}" ${pressed(e.leader === l.id)}>${l.name}</button>`)}</div>`}
       <input id="foe-name" name="name" maxlength="24" autocapitalize="off" autocomplete="off" enterkeyhint="done" aria-label="Name" placeholder="${regulars.length ? 'Someone new' : nameless ? mine.name : 'Name, if you know it'}" value="${mine && !nameless ? mine.name : ''}" data-type="foeName"></fieldset>`}
     <div class="acts">${!mine ? h`<button type="button" data-act="close">Cancel</button>` : foe ? h`<button type="button" class="danger" data-act="cancel" data-ids="${e.id}">Remove</button>` : mates.length > 1 ? h`<button type="button" class="danger" data-act="drop" data-id="${e.id}">Take out</button>` : h`<button type="button" class="danger" data-act="cancel" data-ids="${e.id}">Cancel call</button>`}
-      <button class="primary ${!mine && 'foe'}">${mine ? 'Save' : 'Put on the board'}</button></div></form>` };
+      <button class="primary ${!mine && 'foe'}">${!mine ? h`${icon('copy')}Post and copy` : foe && sure && !known(mine) ? h`${icon('copy')}Save and copy` : 'Save'}</button></div></form>` };
 };
 // A moment after the last digit, or when you leave the box, the time you typed starts running.
 function settleTyping() {
@@ -524,6 +525,11 @@ async function share(text, done, buttons) {
   if (await copyText(text)) return toast(done, { buttons });
   openSheet(() => ({ id: 'text', title: 'Copy this and paste it in chat', body: h`<pre class="msg" id="msg">${text}</pre>` }));
 }
+// The same for an enemy's ETA, which is copied when it's posted and when someone syncs the march timer
+async function told(copying, name, done, buttons) {
+  if (await copying) toast(`${done}. ETA copied, paste it in chat.`, { buttons });
+  else toast(`${done}, but the ETA wasn\u2019t copied. Tap the copy button next to ${name}.`, { bad: true, buttons });
+}
 // Back on the board after a call, a message says whether it was copied and offers to take it back.
 async function tell(c, name) {
   undone = c.undo;
@@ -594,7 +600,8 @@ const ACTS = {
     closeSheet(); toast(`${r.name} is out of the call.`, { buttons: [['undo', 'Undo']] });
   },
   recopy: (d) => { const rs = board().rallies.filter((r) => r.call === d.id); return share(callText(rs, rs[0].target, rs[0].group), 'Copied. Paste it in chat.'); },
-  copyEta: (d) => share(etaText(incoming(d.targets.split(','), clock())), 'Enemy ETAs copied. Paste them in chat.'),
+  copyOne: (d) => { const r = board().rallies.find((x) => x.id === d.id); return r && share(oneEta(r, clock()), `${r.name}\u2019s ETA copied. Paste it in chat.`); },
+  copyEta: (d) => { const now = clock(); return share(etaText(incoming(d.targets.split(','), now), now), 'Enemy ETAs copied. Paste them in chat.'); },
   cancel: (d) => {
     const ids = d.ids.split(','), gone = board().rallies.filter((r) => ids.includes(r.id));
     if (!send({ type: 'cancel', ids })) return;
@@ -635,8 +642,9 @@ const ACTS = {
       if (!send({ type: 'track', id, target: e.target, leader: l ? l.id : newId(), ...(l ? {} : { name }), march: e.march, leaves: leavesAt(e) })) return;
       const r = board().rallies.find((x) => x.id === id);
       if (r) ui.show = `r-${id}`;
+      const copying = r && copyText(oneEta(r, clock()));
       closeSheet(); undone = () => send({ type: 'cancel', ids: [id] });
-      return r && toast(`${r.name} is on the board.`, { buttons: [['undo', 'Undo']] });
+      return r && told(copying, r.name, `${r.name} is on the board`, [['undo', 'Undo']]);
     }
     if (e.side === 'enemy' && name && name !== was.name && !send({ type: 'identify', id: e.id, name })) return;
     const r = board().rallies.find((x) => x.id === e.id);
@@ -644,6 +652,8 @@ const ACTS = {
     if (!r) return toast(`${name}\u2019s rally was already on the board.`);
     if (e.open !== was.open) send({ type: 'retime', id: r.id, open: e.open });
     if (e.march && e.march !== was.march) send({ type: 'leader', side: r.side, id: r.leader, ...((r.side === 'enemy' ? board().enemies : board().allies).some((l) => l.id === r.leader) ? {} : { name: r.name }), march: { [r.target]: e.march } });
+    const now = board().rallies.find((x) => x.id === r.id);
+    if (e.side === 'enemy' && !known(was) && now && known(now)) return told(copyText(oneEta(now, clock())), now.name, `${now.name}\u2019s march time is saved`);
   },
   roster: (d) => { ui.roster = d.id; ui.sel = new Set(); },
 

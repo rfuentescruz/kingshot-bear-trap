@@ -84,8 +84,12 @@ test.describe('changes to a board', () => {
     op({ type: 'track', id: 'a', target: 'castle', leader: 'x1', name: '', leaves: NOW + 300 * SEC });
     op({ type: 'track', id: 'b', target: 'castle', leader: 'x2', name: '', leaves: NOW + 310 * SEC });
     expect(s.rallies.map((r) => [r.name, r.march])).toEqual([['Enemy 1', null], ['Enemy 2', null]]);
-    expect(core.etaText(s.rallies)).toBe('Enemy rallies on the castle. Times are UTC:\n14:10:00 Enemy 1 marches, hit time unknown\n14:10:10 Enemy 2 marches, hit time unknown');
+    expect(core.etaText(s.rallies, NOW)).toBe('Enemy rallies on the castle. Times are UTC:\n14:10:00 (in 5:00) - Enemy 1 marches, ETA TBD\n14:10:10 (in 5:10) - Enemy 2 marches, ETA TBD');
+    expect(core.etaText(s.rallies, NOW + 305 * SEC)).toContain('\n14:10:00 (0:05 ago) - Enemy 1 marched, ETA TBD\n14:10:10 (in 0:05) - Enemy 2 marches, ETA TBD');
+    const one = (t) => core.oneEta(s.rallies[0], t), top = 'Enemy rally on the castle\n';
+    expect(one(NOW)).toBe(`${top}Enemy 1 - marches in 5:00. ETA TBD`); expect(one(NOW + 312 * SEC)).toBe(`${top}Enemy 1 - marched 0:12 ago. ETA TBD`);
     op({ type: 'identify', id: 'a', name: 'Vex' }); op({ type: 'leader', side: 'enemy', id: 'x1', march: { castle: 34 } });
+    expect(one(NOW)).toBe(`${top}Vex - marches in 5:00. ETA 14:10:34 UTC`); expect(one(NOW + 312 * SEC)).toBe(`${top}Vex - marching. ETA 14:10:34 UTC`);
     expect(core.fmtClock(core.landsAt(s.rallies[0]))).toBe('14:10:34');
     op({ type: 'identify', id: 'b', name: ' vex ' });                                  // the same rally, tracked twice: the first one stays
     expect(s.rallies.map((r) => r.id)).toEqual(['a']); expect(s.enemies.map((l) => l.name)).toEqual(['Vex']);
@@ -142,9 +146,9 @@ test.describe('changes to a board', () => {
     s = core.apply(s, { type: 'leader', side: 'enemy', id: 'Soon', march: { north: 40 } }, NOW);
     const track = (id, leader, target, left) => { s = core.apply(s, { type: 'track', id, leader, target, leaves: NOW + left * SEC }, NOW); };
     track('a', 'Late', 'castle', 60); track('b', 'Soon', 'castle', 30);
-    expect(core.etaText(s.rallies)).toBe('Enemy rallies on the castle. They hit at (UTC):\n14:05:50 Soon\n14:06:50 Late');
+    expect(core.etaText(s.rallies, NOW)).toBe('Enemy rallies on the castle. They hit at (UTC):\n14:05:50 (in 0:50) - Soon\n14:06:50 (in 1:50) - Late');
     track('c', 'Soon', 'north', 0);
-    expect(core.etaText(s.rallies)).toBe('Enemy rallies. They hit at (UTC):\n14:05:40 Soon, North Tower\n14:05:50 Soon, castle\n14:06:50 Late, castle');
+    expect(core.etaText(s.rallies, NOW)).toBe('Enemy rallies. They hit at (UTC):\n14:05:40 (in 0:40) - Soon, North Tower\n14:05:50 (in 0:50) - Soon, castle\n14:06:50 (in 1:50) - Late, castle');
   });
 
   test('a cancelled call can be brought back as it was', () => {

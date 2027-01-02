@@ -100,14 +100,14 @@ test('no march time: it says so, never says hit or landed, and is synced once th
   await save(p); await done(p);                                                                  // and that's all it takes
   await expect(row).toContainText('march unknown'); await expect(row).toContainText('+'); await expect(row).toContainText('marches in'); await expect(row).not.toContainText(wrong);
   expect((await stateOf(edit)).rallies[0].march).toBe(null);
-  await row.locator('button').click(); await expect(march).toContainText('Sync this once they’re marching');
+  await row.locator('.line').click(); await expect(march).toContainText('Sync this once they’re marching');
   // it runs out while the panel is open
   await left(p, 'rally').fill('3'); await expect(march).toContainText('Tap the timer and type the time left', { timeout: 6000 }); await expect(p.locator('[data-part=t-rally]')).toContainText('set off');
   await shows(p, 'rally', '0:00'); await shows(p, 'march', '–:––'); await expect(p.locator('#sheet')).not.toContainText(/landed|0:17|guess/i); await expect(p.locator('.lands')).toHaveText('Sync the march timer to see when they hit.');
   await save(p); await done(p);
   await expect(row).toContainText('Enter march time'); await expect(row).toContainText('set off'); await expect(row).not.toContainText(wrong);
   expect((await stateOf(edit)).rallies[0].march).toBe(null);                                     // saving doesn't make one up
-  await row.locator('button').click(); await expect(left(p, 'march')).toBeFocused();
+  await row.locator('.line').click(); await expect(left(p, 'march')).toBeFocused();
   for (const [key, says] of [['0', '0'], [':', '0'], ['3', '0:03'], ['7', '0:37']]) {            // one digit at a time, 0:37 is never zero
     await p.keyboard.type(key); await expect(left(p, 'march')).toHaveValue(says); await expect(march).not.toContainText(/landed|\bhit\b/);
   }
@@ -127,7 +127,7 @@ test('the march time can also go in before they set off', async ({ browser }) =>
   await expect.poll(async () => { const s = await stateOf(edit); return [s.rallies[0].march, s.enemies[0].march.castle]; }).toEqual([25, 25]);
   // and once they're on the way, +10 means ten seconds left
   await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() - 20e3 });
-  await p.locator('[data-part=r-t2] button').click(); await nudge(p, 'march', '10'); await shows(p, 'march', /0:(10|09)/); await p.keyboard.press('Escape'); await done(p);
+  await p.locator('[data-part=r-t2] .line').click(); await nudge(p, 'march', '10'); await shows(p, 'march', /0:(10|09)/); await p.keyboard.press('Escape'); await done(p);
   expect(p.errors).toEqual([]);
 });
 
@@ -158,6 +158,34 @@ test('light and dark: it follows the device until you pick one, and it is set be
 test('the shared stylesheet has the same dark colors whether the device or the page asks for them', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '../buffs/style.css'), 'utf8'), lists = [...css.matchAll(/:root(?::not\(\[data-theme=light\]\)|\[data-theme=dark\])\{([^}]*)\}/g)].map((m) => m[1].trim());
   expect(lists).toHaveLength(2); expect(lists[0]).toBe(lists[1]);
+});
+
+test('posting a new enemy copies its ETA, syncing the march copies the new one, and every row can be copied', async ({ browser }) => {
+  const p = await visitor(browser, { viewport: phone }), w = await visitor(browser, { viewport: phone }), { edit, view } = await board(), head = 'Enemy rally on the castle\\n', at = '\\d\\d:\\d\\d:\\d\\d', main = p.locator('.acts .primary'), toast = p.locator('#toast');
+  const says = async (x, text) => expect.poll(() => chat(x)).toMatch(new RegExp(`^${head}${text}$`));
+  await p.goto(`/r/${edit}`); await p.click('[data-act=spot]'); await p.fill('#foe-name', 'Vex'); await expect(main).toHaveText('Post and copy'); await save(p); await done(p);
+  await says(p, `Vex - marches in [45]:\\d\\d\\. ETA TBD`); await expect(toast).toContainText('Vex is on the board. ETA copied'); await expect(toast.locator('[data-act=undo]')).toBeVisible();
+  // the button only promises a copy when there's a new ETA to copy
+  const id = (await stateOf(edit)).rallies[0].id, row = p.locator('.rows .foe');
+  await change(edit, { type: 'retime', id, open: Date.now() - 305e3 }); await expect(row).toContainText('set off'); await row.locator('.line').click(); await expect(main).toHaveText('Save');
+  await left(p, 'march').fill('37'); await expect(main).toHaveText('Save and copy'); await save(p); await done(p);
+  await says(p, `Vex - marching\\. ETA ${at} UTC`); await expect(toast).toContainText('ETA copied');
+  await p.evaluate(() => navigator.clipboard.writeText('x')); await row.locator('.line').click(); await expect(main).toHaveText('Save'); await nudge(p, 'march', '1'); await expect(main).toHaveText('Save'); await save(p); await done(p); expect(await chat(p)).toBe('x');
+  await row.locator('.one').click(); await says(p, `Vex - marching\\. ETA ${at} UTC`); await expect(p.locator('#sheet')).toBeHidden();                 // it copies and doesn't open the panel
+  await w.goto(`/r/${view}`); await w.locator('.rows .foe .one').click(); await says(w, `Vex - marching\\. ETA ${at} UTC`);          // watchers can too
+  // a browser that won't copy says where to tap instead
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; });
+  await p.click('[data-act=spot]'); await p.fill('#foe-name', 'Orm'); await save(p); await done(p); await expect(toast).toContainText('Orm is on the board, but the ETA wasn’t copied'); await expect(p.locator('.rows .foe')).toHaveCount(2);
+  for (const x of [p, w]) { await flat(x); expect(x.errors).toEqual([]); }
+});
+
+test('the copy button sits in the icon column at every size, clear of the numbers', async ({ browser }) => {
+  for (const view of [{ viewport: phone }, onAndroid({ width: 360, height: 520 }), { viewport: { width: 1200, height: 760 } }]) {
+    const p = await visitor(browser, view), { edit } = await board(foe('Vex', 52));
+    await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 200e3 }); await p.goto(`/r/${edit}`);
+    const [icon, slot, eta, hit] = await Promise.all(['.foe .one svg', '.foe .glyph', '.foe .eta', '.foe .one'].map((x) => p.locator(x).boundingBox()));
+    expect(Math.abs(icon.x + icon.width / 2 - slot.x - slot.width / 2)).toBeLessThan(4); expect(icon.x).toBeGreaterThan(eta.x + eta.width); expect(hit.width).toBeGreaterThanOrEqual(38); expect(hit.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test('times need no colon: they fill in from the right, and tapping one replaces it', async ({ browser }) => {
@@ -256,7 +284,7 @@ test('two commanders track the same rally: naming the second one merges them', a
   await change(edit, { type: 'track', id: 't1', target: 'castle', leader: 'Vex', leaves: Date.now() + 280e3 });
   await p.goto(`/r/${edit}`);
   await p.click('[data-act=spot]'); await save(p); await done(p);                                // put on the board without a name
-  await p.locator('.rows .foe', { hasText: 'Enemy 1' }).locator('button').click();
+  await p.locator('.rows .foe', { hasText: 'Enemy 1' }).locator('.line').click();
   await p.fill('#foe-name', 'vex'); await p.press('#foe-name', 'Enter');
   await expect(p.locator('#toast')).toContainText('already on the board'); await done(p);
   await expect.poll(async () => (await stateOf(edit)).rallies.map((r) => r.id)).toEqual(['t1']);
@@ -288,7 +316,9 @@ test('from the board: call the group you called last in two taps, undo it, and c
   await expect(p.locator('.rows')).toContainText('Orm', { timeout: 8000 });
   await expect(p.locator('.quick button')).toHaveText(['Call a rally', 'Enemy opened']);         // always the same two
   await p.click('.field [data-act=copyEta]');
-  expect(await chat(p)).toMatch(/^Enemy rallies on the castle\. They hit at \(UTC\):\n\S+ Orm\n\S+ Vex$/);
+  const etas = await chat(p); expect(etas).toMatch(/^Enemy rallies on the castle\. They hit at \(UTC\):\n\S+ \(in \d+:\d\d\) - Orm\n\S+ \(in \d+:\d\d\) - Vex$/);
+  const secs = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0), [x, y] = [...etas.matchAll(/^(\S+) \(in (\S+)\)/gm)].map((m) => (secs(m[1]) - secs(m[2]) + 86400) % 86400);
+  expect(x).toBe(y);                                                                            // both lines count from the same second
   await w.locator('[data-act=copyEta]').click({ timeout: 8000 });                                // watchers can copy them too
   await expect.poll(() => chat(w)).toContain('Vex');
   await expect(w.locator('.quick, #nav, [data-act=adjust]')).toHaveCount(0);
@@ -650,7 +680,7 @@ for (const [width, height] of [[412, 600], [300, 430], [240, 400]]) {
     await expect(p.locator('.glance .ally')).toContainText('until Ashford opens'); await fits();
     expect(await chat(p)).toContain('Ashford');
     await p.click('[data-act=copyEta]'); await expect.poll(() => chat(p)).toMatch(/Enemy rallies on the castle.*Vex/s);
-    await p.locator('.rows .foe button').click(); await left(p, 'march').fill('41'); await save(p); await done(p);
+    await p.locator('.rows .foe .line').click(); await left(p, 'march').fill('41'); await save(p); await done(p);
     await expect.poll(async () => (await stateOf(edit)).enemies[0].march).toEqual({ castle: 41 });
     expect(p.errors).toEqual([]);
   });
@@ -773,10 +803,11 @@ test('a board nobody can see stops working, and is up to date the moment it’s 
   expect(p.errors).toEqual([]);
 });
 
-// Counts every request a page sends to the server. ask.during(ms) skips ahead and says how many that took.
+// Skips ahead and counts what a page asks the server meanwhile: during() counts questions about the board, any() counts clock checks too.
 const counted = async (p) => {
-  let n = 0; await p.clock.install(); p.on('request', (q) => { if (/\/api\/rallies\//.test(q.url())) n++; });
-  return { during: async (ms) => { const was = n; await p.clock.fastForward(ms); await p.waitForTimeout(500); return n - was; } };
+  let board = 0, all = 0; await p.clock.install(); p.on('request', (q) => { if (/\/api\/rallies\//.test(q.url())) { all++; if (/\/rallies\/b\//.test(q.url())) board++; } });
+  const skip = async (ms) => { await p.clock.fastForward(ms); await p.waitForTimeout(500); };
+  return { during: async (ms) => { const was = board; await skip(ms); return board - was; }, any: async (ms) => { const was = all; await skip(ms); return all - was; } };
 };
 const MIN = 60e3;
 // A rally planned for hours from now. Skipping ahead moves the page's clock and not the server's, so one that's out now would look long gone.
@@ -793,7 +824,7 @@ test('a page nobody uses asks less and less, then pauses, and one tap brings it 
   await change(edit, planned()); await ask.during(5100); await ask.during(190 * MIN); await ask.during(31e3); await expect(status).toHaveText('Watch only'); await expect(note).toHaveCount(0);
   await change(edit, { type: 'cancel', ids: (await stateOf(edit)).rallies.map((x) => x.id) }); await ask.during(31e3); await expect(p.locator('.rows')).toHaveCount(0); await expect(note).toHaveCount(0);
   await ask.during(181 * MIN); await expect(status).toHaveText('Paused'); await expect(note).toContainText('Tap anywhere to reconnect');
-  expect(await ask.during(60 * MIN)).toBe(0); expect(await ask.during(600 * MIN)).toBe(0);
+  expect(await ask.any(60 * MIN)).toBe(0); expect(await ask.any(600 * MIN)).toBe(0);
   await change(edit, { type: 'track', id: 't2', target: 'castle', leader: 'x2', name: 'Orm', leaves: Date.now() + 200e3 });
   await note.click(); await expect(note).toHaveCount(0); await expect(status).toHaveText('Watch only'); await expect(p.locator('.rows')).toContainText('Orm', { timeout: 2000 });
   expect(await ask.during(5100)).toBe(1); await flat(p);
@@ -821,8 +852,8 @@ test('with instant updates a quiet page hardly asks, still hears news at once, a
     return { p, ask, tries, ...b };
   };
   const a = await go((ws, t) => { t.ws = ws; ws.onMessage((m) => { if (m === 'ping') ws.send('pong'); }); });
-  await expect(a.p.locator('.status')).toHaveClass(/ok/); await a.ask.during(3 * MIN); expect(await a.ask.during(50e3)).toBe(0);
-  await a.ask.during(10 * MIN); await a.ask.during(1 * MIN); expect(await a.ask.during(8 * MIN)).toBe(0); expect(a.tries.n).toBe(1);
+  await expect(a.p.locator('.status')).toHaveClass(/ok/); await a.ask.during(3 * MIN); expect(await a.ask.any(50e3)).toBe(0);
+  await a.ask.during(10 * MIN); await a.ask.during(1 * MIN); expect(await a.ask.any(8 * MIN)).toBe(0); expect(a.tries.n).toBe(1);
   const { version, state } = await change(a.edit, planned());
   a.tries.ws.send(JSON.stringify({ version, state, now: Date.now() })); await expect(a.p.locator('.rows')).toContainText('Ashford', { timeout: 1000 });      // told, not asked
   // blocked: the waits double up to a minute, and a page nobody can see doesn't try at all
@@ -831,7 +862,7 @@ test('with instant updates a quiet page hardly asks, still hears news at once, a
   const was = b.tries.n; for (let i = 0; i < 6; i++) await b.ask.during(20e3);
   expect(b.tries.n - was).toBeLessThanOrEqual(3);
   await b.p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
-  const hid = b.tries.n; for (let i = 0; i < 4; i++) expect(await b.ask.during(61e3)).toBe(0); expect(b.tries.n).toBe(hid);
+  const hid = b.tries.n; for (let i = 0; i < 4; i++) expect(await b.ask.any(61e3)).toBe(0); expect(b.tries.n).toBe(hid);
   for (const x of [a.p, b.p]) expect(x.errors).toEqual([]);
 });
 

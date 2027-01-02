@@ -92,11 +92,18 @@ export function callText(marches, target, group) {
 
 // When enemy rallies hit, soonest first, for game chat. It names each target when there's more than one, and says when a
 // rally sets off if nobody knows its march time.
-export function etaText(rallies) {
+// Clock times come first because they stay right however late someone reads them. The rest is counted from when it was copied.
+const fromNow = (t, now) => { const n = Math.floor(t / SEC) - Math.floor(now / SEC); return n < 0 ? `${fmtSpan(-n)} ago` : `in ${fmtSpan(n)}`; };
+export function etaText(rallies, now) {
   const list = [...rallies].sort((a, b) => landsAt(a) - landsAt(b)), many = new Set(list.map((r) => r.target)).size > 1, all = list.every(known);
-  const on = (r) => (many ? `, ${inText(r.target)}` : '');
+  const does = (r) => (known(r) ? 'hits' : now < leavesAt(r) ? 'marches' : 'marched');
   return [`Enemy rallies${many ? '' : ` on the ${inText(list[0].target)}`}. ${all ? 'They hit at (UTC):' : 'Times are UTC:'}`,
-    ...list.map((r) => (all ? `${fmtClock(landsAt(r))} ${r.name}${on(r)}` : `${fmtClock(landsAt(r))} ${r.name} ${known(r) ? 'hits' : 'marches'}${on(r)}${known(r) ? '' : ', hit time unknown'}`))].join('\n');
+    ...list.map((r) => `${fmtClock(landsAt(r))} (${fromNow(landsAt(r), now)}) - ${r.name}${all ? '' : ` ${does(r)}`}${many ? `, ${inText(r.target)}` : ''}${known(r) ? '' : ', ETA TBD'}`)].join('\n');
+}
+// One enemy rally by itself
+export function oneEta(r, now) {
+  const leaves = leavesAt(r), does = now < leaves ? `marches ${fromNow(leaves, now)}` : known(r) ? 'marching' : `marched ${fromNow(leaves, now)}`;
+  return `Enemy rally on the ${inText(r.target)}\n${r.name} - ${does}. ETA ${known(r) ? `${fmtClock(landsAt(r))} UTC` : 'TBD'}`;
 }
 
 /* ---------- changes ---------- */

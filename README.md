@@ -76,12 +76,13 @@ Whoever has a link is trusted with it. If one leaks, replace it under **Settings
 
 **In a battle.** Everything happens on the board. Nothing sends you to another page.
 
-- **Enemy opened** shows two timers, one for the rally and one for the march after it. The rally timer starts at 5:00 with that tap. Match it to the game with −10, −1, +1 and +10 or by typing over it, then tap **Put on the board**. Nobody else sees the rally before that. The name and the march time can wait, and an enemy you've named before is one tap in the same panel.
+- **Enemy opened** shows two timers, one for the rally and one for the march after it. The rally timer starts at 5:00 with that tap. Match it to the game with −10, −1, +1 and +10 or by typing over it, then tap **Post and copy**. That puts it on the board and copies its ETA for chat. Nobody else sees the rally before that. The name and the march time can wait, and an enemy you've named before is one tap in the same panel.
 - **March times come later.** The game only shows how long an enemy marches once they've set off. Until someone enters it, the march timer is empty and the board says it's unknown. A rally that's still waiting shows the time until they march with a `+`, because they can't hit sooner than that. Once they set off, the row asks commanders to **Enter march time** and shows everyone else a `?`. It never says they've hit. The time is kept for that enemy's next rally on the same target.
 - **Call a rally** opens with the group you called last already picked, leaving out anyone whose rally is out. **Call and copy** puts it on the board and copies the opening times for chat. The same panel ticks people one by one, and opens or lands at a set time. Settings decides which delays it offers: 15 and 30 seconds to begin with, and 20, 45 and 60 if you want them.
 - **Waiting or On the way.** A rally that's still waiting is hollow and can be called off. One on its way is filled in.
 - **Tap a rally** to correct it, take someone out of a call, or cancel it. Corrections reach the team when you save them.
-- **Copy enemy ETAs** copies when they hit. People with the watch link can use it too.
+- **Copy enemy ETAs** copies when they hit, as in `14:10:00 (in 3:42) - Vex`. The clock time stays right however late someone reads it. The time in brackets counts from when it was copied. People with the watch link can use it too.
+- **Each enemy rally has its own copy button**, for commanders and people with the watch link. It copies `Vex - marches in 3:42. ETA 14:10:34 UTC`. The ETA says `TBD` until someone syncs the march timer, and saving that copies the new one.
 
 **Towers** are off until you turn them on under Settings. Each target then gets a tab on the board that shows its next hit. You launch on the target you're looking at, and march times are kept for each target.
 
